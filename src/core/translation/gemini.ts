@@ -1,6 +1,12 @@
-import { Language, TextRegion, Translation } from '../types';
+import { Language, Translation } from '../types';
 import { fetchWithRetry } from './index';
 import type { TranslationProviderInterface } from './index';
+import {
+  buildVisionPrompt,
+  extractJsonArray,
+  parseVisionBubbles,
+  type VisionResult,
+} from './vision';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -39,28 +45,7 @@ export function isGeminiModelMissing(error: unknown): boolean {
   return error.status === 404 || /not found|is not supported/i.test(error.message);
 }
 
-export interface GeminiVisionResult {
-  regions: TextRegion[];
-  translations: Translation[];
-}
-
-interface GeminiBubble {
-  original: string;
-  translation: string;
-  box: [number, number, number, number]; // [ymin, xmin, ymax, xmax] normalized to 0-1000
-}
-
-function extractJson(text: string): unknown {
-  // The model sometimes wraps JSON in code fences despite responseMimeType.
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidate = fenced ? fenced[1] : text;
-  const start = candidate.indexOf('[');
-  const end = candidate.lastIndexOf(']');
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error('Gemini response contained no JSON array');
-  }
-  return JSON.parse(candidate.slice(start, end + 1));
-}
+export type GeminiVisionResult = VisionResult;
 
 /** Parse the model's bubble list into pixel-space regions + translations. Exported for unit tests. */
 export function parseGeminiBubbles(
@@ -69,61 +54,7 @@ export function parseGeminiBubbles(
   naturalHeight: number,
   sourceLanguage: string
 ): GeminiVisionResult {
-  if (!Array.isArray(raw)) {
-    throw new Error('Gemini response was not an array');
-  }
-
-  const regions: TextRegion[] = [];
-  const translations: Translation[] = [];
-  const now = Date.now();
-
-  raw.forEach((item, index) => {
-    const bubble = item as Partial<GeminiBubble>;
-    if (!bubble || typeof bubble.original !== 'string' || typeof bubble.translation !== 'string') {
-      return;
-    }
-
-    const original = bubble.original.trim();
-    const translated = bubble.translation.trim();
-    if (!original || !translated) {
-      return;
-    }
-
-    let box = { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
-    if (Array.isArray(bubble.box) && bubble.box.length === 4) {
-      const [ymin, xmin, ymax, xmax] = bubble.box.map((v) => Number(v));
-      if ([ymin, xmin, ymax, xmax].every((v) => Number.isFinite(v)) && ymax > ymin && xmax > xmin) {
-        const clamp = (v: number) => Math.min(1000, Math.max(0, v));
-        box = {
-          x: (clamp(xmin) / 1000) * naturalWidth,
-          y: (clamp(ymin) / 1000) * naturalHeight,
-          width: ((clamp(xmax) - clamp(xmin)) / 1000) * naturalWidth,
-          height: ((clamp(ymax) - clamp(ymin)) / 1000) * naturalHeight,
-        };
-      }
-    }
-
-    const id = `gemini_${now}_${index}`;
-    regions.push({
-      id,
-      text: original,
-      boundingBox: box,
-      confidence: 0.9,
-      orientation: box.height > box.width * 1.5 ? 'vertical' : 'horizontal',
-      fontSize: Math.max(12, Math.round(box.height * 0.2)),
-      language: sourceLanguage,
-    });
-    translations.push({
-      id,
-      originalText: original,
-      translatedText: translated,
-      confidence: 0.9,
-      provider: 'gemini',
-      detectedLanguage: sourceLanguage,
-    });
-  });
-
-  return { regions, translations };
+  return parseVisionBubbles(raw, naturalWidth, naturalHeight, sourceLanguage, 'gemini', 'Gemini');
 }
 
 async function callGemini(
@@ -268,21 +199,7 @@ export async function translateImageWithGemini(params: {
     naturalHeight,
   } = params;
 
-  const sourceHint =
-    sourceLanguage && sourceLanguage !== 'auto'
-      ? `The text is in language code "${sourceLanguage}".`
-      : 'Detect the language of the text automatically.';
-
-  const prompt = [
-    'You are a manga and comic translation engine.',
-    'Find every distinct text region in this image (speech bubbles, captions, sound effects).',
-    sourceHint,
-    `Translate each region into language code "${targetLanguage}".`,
-    'Respond with ONLY a JSON array. Each element:',
-    '{"original": "<text exactly as written>", "translation": "<translated text>", "box": [ymin, xmin, ymax, xmax]}',
-    'Box coordinates are integers normalized to 0-1000 relative to the image.',
-    'Order regions in natural reading order. If there is no text, return [].',
-  ].join('\n');
+  const prompt = buildVisionPrompt(sourceLanguage, targetLanguage);
 
   const { text } = await callGeminiWithFallback(apiKey, model, {
     contents: [
@@ -297,7 +214,12 @@ export async function translateImageWithGemini(params: {
   });
 
   const detected = sourceLanguage === 'auto' ? 'auto' : sourceLanguage;
-  return parseGeminiBubbles(extractJson(text), naturalWidth, naturalHeight, detected);
+  return parseGeminiBubbles(
+    extractJsonArray(text, 'Gemini'),
+    naturalWidth,
+    naturalHeight,
+    detected
+  );
 }
 
 /** Text-only Gemini provider so the AI key also serves the classic pipeline as a fallback. */

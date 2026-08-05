@@ -9,6 +9,8 @@ declare const __PT_SEEDED_KEYS__: {
   google?: string;
   deepl?: string;
   gemini?: string;
+  openai?: string;
+  anthropic?: string;
 } | null;
 
 /**

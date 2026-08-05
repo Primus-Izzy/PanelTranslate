@@ -25,6 +25,19 @@ import {
   checkGeminiKey,
   DEFAULT_GEMINI_MODEL,
 } from '@core/translation/gemini';
+import {
+  OpenAIProvider,
+  translateImageWithOpenAI,
+  checkOpenAIKey,
+  DEFAULT_OPENAI_MODEL,
+} from '@core/translation/openai';
+import {
+  AnthropicProvider,
+  translateImageWithAnthropic,
+  checkAnthropicKey,
+  DEFAULT_ANTHROPIC_MODEL,
+} from '@core/translation/anthropic';
+import type { VisionResult } from '@core/translation/vision';
 import { addHistoryEntry, getHistory, clearHistory } from '@core/history';
 import { initializeAnalytics, trackEvent, trackError } from '@core/analytics';
 import { initializeErrorReporter, reportError } from '@core/error-reporting/error-reporter';
@@ -34,7 +47,13 @@ import { SettingsManager } from './settings-manager';
 import { ContextMenuManager } from './context-menu-manager';
 import { NotificationManager } from './notification-manager';
 
-type ProviderKey = 'google' | 'deepl' | 'gemini';
+type ProviderKey = 'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic';
+
+/** Every provider that accepts a key, in the order the settings page lists them. */
+const PROVIDER_KEYS: ProviderKey[] = ['google', 'deepl', 'gemini', 'openai', 'anthropic'];
+
+/** Providers that can read an image directly, so AI mode can use them. */
+const VISION_PROVIDERS: ProviderKey[] = ['gemini', 'openai', 'anthropic'];
 
 class BackgroundService {
   private messageRouter: MessageRouter;
@@ -180,12 +199,15 @@ class BackgroundService {
     this.translationEngine.clearProviders();
     this.translationEngine.clearCache();
 
-    const [googleApiKey, deeplApiKey, geminiApiKey, flags] = await Promise.all([
-      this.getApiKey('google'),
-      this.getApiKey('deepl'),
-      this.getApiKey('gemini'),
-      chrome.storage.local.get(['pt_test_mode', 'pt_google_endpoint']),
-    ]);
+    const [googleApiKey, deeplApiKey, geminiApiKey, openaiApiKey, anthropicApiKey, flags] =
+      await Promise.all([
+        this.getApiKey('google'),
+        this.getApiKey('deepl'),
+        this.getApiKey('gemini'),
+        this.getApiKey('openai'),
+        this.getApiKey('anthropic'),
+        chrome.storage.local.get(['pt_test_mode', 'pt_google_endpoint']),
+      ]);
 
     const settings = await this.settingsManager.getSettings();
     const availableProviders: TranslationProvider[] = [];
@@ -225,6 +247,22 @@ class BackgroundService {
       availableProviders.push('gemini');
     }
 
+    if (openaiApiKey) {
+      this.translationEngine.addProvider(
+        'openai',
+        new OpenAIProvider(openaiApiKey, settings.openaiModel || DEFAULT_OPENAI_MODEL)
+      );
+      availableProviders.push('openai');
+    }
+
+    if (anthropicApiKey) {
+      this.translationEngine.addProvider(
+        'anthropic',
+        new AnthropicProvider(anthropicApiKey, settings.anthropicModel || DEFAULT_ANTHROPIC_MODEL)
+      );
+      availableProviders.push('anthropic');
+    }
+
     if (availableProviders.length > 0) {
       const preferredProvider = availableProviders.includes(settings.preferredProvider)
         ? settings.preferredProvider
@@ -260,7 +298,7 @@ class BackgroundService {
 
       const seeded = __PT_SEEDED_KEYS__;
       const applied: string[] = [];
-      for (const provider of ['google', 'deepl', 'gemini'] as ProviderKey[]) {
+      for (const provider of PROVIDER_KEYS) {
         const value = seeded[provider];
         if (typeof value === 'string' && value.trim() && !(await this.getApiKey(provider))) {
           await this.setApiKey(provider, value);
@@ -275,6 +313,27 @@ class BackgroundService {
     } catch (error) {
       console.warn('Personal key seeding skipped:', error);
     }
+  }
+
+  /**
+   * Which vision provider AI mode should use. The preferred provider wins when
+   * it can read images and has a key; otherwise the first configured one does,
+   * so a dead quota on one provider does not block a working key on another.
+   */
+  private async resolveVisionProvider(
+    preferred: TranslationProvider
+  ): Promise<{ provider: ProviderKey; apiKey: string } | null> {
+    const order = VISION_PROVIDERS.includes(preferred as ProviderKey)
+      ? [preferred as ProviderKey, ...VISION_PROVIDERS.filter((p) => p !== preferred)]
+      : VISION_PROVIDERS;
+
+    for (const provider of order) {
+      const apiKey = await this.getApiKey(provider);
+      if (apiKey) {
+        return { provider, apiKey };
+      }
+    }
+    return null;
   }
 
   private async getApiKey(provider: ProviderKey): Promise<string | null> {
@@ -311,7 +370,7 @@ class BackgroundService {
     const payload = (message as ApiKeysSaveMessage).payload || {};
     const updatedProviders: string[] = [];
 
-    for (const provider of ['google', 'deepl', 'gemini'] as ProviderKey[]) {
+    for (const provider of PROVIDER_KEYS) {
       if (Object.prototype.hasOwnProperty.call(payload, provider)) {
         await this.setApiKey(provider, payload[provider] ?? null);
         updatedProviders.push(provider);
@@ -328,7 +387,7 @@ class BackgroundService {
     const payload = (message as ApiKeyTestMessage).payload;
     const provider = payload?.provider;
 
-    if (provider !== 'google' && provider !== 'deepl' && provider !== 'gemini') {
+    if (!provider || !PROVIDER_KEYS.includes(provider as ProviderKey)) {
       return { success: false, error: 'Unknown provider' };
     }
 
@@ -347,9 +406,24 @@ class BackgroundService {
     try {
       const settings = await this.settingsManager.getSettings();
 
-      if (provider === 'gemini') {
-        const preferredModel = settings.geminiModel || DEFAULT_GEMINI_MODEL;
-        const check = await checkGeminiKey(apiKey, preferredModel);
+      // The three vision providers all answer with a model list, so a failed
+      // test can report the provider's own words and name the model that will
+      // actually be used rather than the one that was asked for.
+      if (VISION_PROVIDERS.includes(provider as ProviderKey)) {
+        const preferredModel =
+          provider === 'gemini'
+            ? settings.geminiModel || DEFAULT_GEMINI_MODEL
+            : provider === 'openai'
+              ? settings.openaiModel || DEFAULT_OPENAI_MODEL
+              : settings.anthropicModel || DEFAULT_ANTHROPIC_MODEL;
+
+        const check =
+          provider === 'gemini'
+            ? await checkGeminiKey(apiKey, preferredModel)
+            : provider === 'openai'
+              ? await checkOpenAIKey(apiKey, preferredModel)
+              : await checkAnthropicKey(apiKey, preferredModel);
+
         if (!check.ok) {
           return { success: false, error: check.error ?? 'Key rejected', usedOverride };
         }
@@ -745,24 +819,48 @@ class BackgroundService {
       };
     }
 
-    const apiKey = await this.getApiKey('gemini');
-    if (!apiKey) {
-      throw new Error('AI mode needs a Gemini API key. Add one in Settings, or switch to Classic mode.');
+    const settings = await this.settingsManager.getSettings();
+
+    // Pick the vision provider: honour the preferred one when it has a key,
+    // otherwise take the first that does. AI mode used to demand Gemini
+    // specifically, which stranded anyone whose Gemini quota ran out even
+    // when they had another usable key saved.
+    const visionChoice = await this.resolveVisionProvider(settings.preferredProvider);
+    if (!visionChoice) {
+      throw new Error(
+        'AI mode needs a Gemini, OpenAI, or Claude API key. Add one in Settings, or switch to Classic mode.'
+      );
     }
 
-    const settings = await this.settingsManager.getSettings();
+    const { provider, apiKey } = visionChoice;
     const { base64Data, mimeType } = await this.fetchImageAsBase64(source);
-
-    const result = await translateImageWithGemini({
+    const visionParams = {
       apiKey,
-      model: settings.geminiModel || DEFAULT_GEMINI_MODEL,
       base64Data,
       mimeType,
       sourceLanguage,
       targetLanguage,
       naturalWidth,
       naturalHeight,
-    });
+    };
+
+    let result: VisionResult;
+    if (provider === 'openai') {
+      result = await translateImageWithOpenAI({
+        ...visionParams,
+        model: settings.openaiModel || DEFAULT_OPENAI_MODEL,
+      });
+    } else if (provider === 'anthropic') {
+      result = await translateImageWithAnthropic({
+        ...visionParams,
+        model: settings.anthropicModel || DEFAULT_ANTHROPIC_MODEL,
+      });
+    } else {
+      result = await translateImageWithGemini({
+        ...visionParams,
+        model: settings.geminiModel || DEFAULT_GEMINI_MODEL,
+      });
+    }
 
     if (result.regions.length === 0) {
       throw new Error('No text detected in image');
@@ -1052,7 +1150,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 // React to key changes made by any surface (options page, sync, tests).
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return;
-  const providerKeys = ['google_api_key', 'deepl_api_key', 'gemini_api_key', 'pt_test_mode'];
+  const providerKeys = [...PROVIDER_KEYS.map((p) => `${p}_api_key`), 'pt_test_mode'];
   if (providerKeys.some((key) => key in changes)) {
     void backgroundService.ensureInitialized().then(() =>
       backgroundService['setupTranslationProviders']()

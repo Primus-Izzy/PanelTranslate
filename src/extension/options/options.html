@@ -92,8 +92,10 @@
                   <option value="google">Google Translate</option>
                   <option value="deepl">DeepL</option>
                   <option value="gemini">Gemini</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Claude</option>
                 </select>
-                <p class="setting-description">Which service Classic mode uses for detected text</p>
+                <p class="setting-description">Which service Classic mode uses for detected text. In AI mode this also decides which of Gemini, OpenAI or Claude reads the image, falling back to whichever other key you have saved</p>
               </div>
 
               <div class="setting-group">
@@ -158,6 +160,38 @@
                 <label for="geminiModel" class="setting-label">Gemini Model</label>
                 <input type="text" id="geminiModel" name="geminiModel" class="setting-input" placeholder="gemini-2.5-flash">
                 <div class="setting-description">Used for AI mode and Gemini translations. If Google retires a model, PanelTranslate falls back automatically (2.5-flash, then 2.0-flash, flash-latest, 1.5-flash)</div>
+              </div>
+
+              <div class="setting-group">
+                <label for="openaiApiKey" class="setting-label">OpenAI API Key</label>
+                <input type="password" id="openaiApiKey" name="openaiApiKey" class="setting-input" placeholder="sk-...">
+                <div class="setting-description">Also powers AI mode, and works as a Classic-mode translator. Blank removes the stored key. <a class="key-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div id="openaiApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
+                <div class="setting-actions">
+                  <button type="button" id="testOpenAIApi" class="btn btn-secondary">Test OpenAI Key</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label for="openaiModel" class="setting-label">OpenAI Model</label>
+                <input type="text" id="openaiModel" name="openaiModel" class="setting-input" placeholder="gpt-4o-mini">
+                <div class="setting-description">Must be a vision-capable model for AI mode. Falls back automatically (4o-mini, then 4o, 4.1-mini, 4-turbo)</div>
+              </div>
+
+              <div class="setting-group">
+                <label for="anthropicApiKey" class="setting-label">Claude API Key</label>
+                <input type="password" id="anthropicApiKey" name="anthropicApiKey" class="setting-input" placeholder="sk-ant-...">
+                <div class="setting-description">Also powers AI mode, and works as a Classic-mode translator. Blank removes the stored key. <a class="key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div id="anthropicApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
+                <div class="setting-actions">
+                  <button type="button" id="testAnthropicApi" class="btn btn-secondary">Test Claude Key</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label for="anthropicModel" class="setting-label">Claude Model</label>
+                <input type="text" id="anthropicModel" name="anthropicModel" class="setting-input" placeholder="claude-sonnet-4-5">
+                <div class="setting-description">Used for AI mode and Claude translations. Falls back automatically (sonnet-4-5, then haiku-4-5, sonnet-4-0, 3-5-sonnet)</div>
               </div>
             </div>
           </section>

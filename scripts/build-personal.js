@@ -37,7 +37,13 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const keyVars = ['GOOGLE_TRANSLATE_API_KEY', 'DEEPL_API_KEY', 'GEMINI_API_KEY'];
+const keyVars = [
+  'GOOGLE_TRANSLATE_API_KEY',
+  'DEEPL_API_KEY',
+  'GEMINI_API_KEY',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+];
 const present = keyVars.filter((k) => env[k] && env[k].trim().length > 0);
 
 if (present.length === 0) {
@@ -49,7 +55,13 @@ if (present.length === 0) {
   process.exit(1);
 }
 
-const names = { GOOGLE_TRANSLATE_API_KEY: 'google', DEEPL_API_KEY: 'deepl', GEMINI_API_KEY: 'gemini' };
+const names = {
+  GOOGLE_TRANSLATE_API_KEY: 'google',
+  DEEPL_API_KEY: 'deepl',
+  GEMINI_API_KEY: 'gemini',
+  OPENAI_API_KEY: 'openai',
+  ANTHROPIC_API_KEY: 'anthropic',
+};
 console.log(`Personal build: seeding keys for ${present.map((k) => names[k]).join(', ')}\n`);
 
 const result = spawnSync('npx', ['webpack', '--mode', 'production'], {

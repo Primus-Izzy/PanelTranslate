@@ -15,6 +15,8 @@ const seededKeys =
         google: process.env.GOOGLE_TRANSLATE_API_KEY || '',
         deepl: process.env.DEEPL_API_KEY || '',
         gemini: process.env.GEMINI_API_KEY || '',
+        openai: process.env.OPENAI_API_KEY || '',
+        anthropic: process.env.ANTHROPIC_API_KEY || '',
       }
     : null;
 

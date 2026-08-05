@@ -12,10 +12,20 @@ Right-click any image and pick "Translate with PanelTranslate". The extension re
 
 | Mode | How it works | Needs |
 |---|---|---|
-| **Classic** | Tesseract OCR (runs in the extension, on your machine) finds the text, then Google Translate, DeepL, or Gemini translates it | A Google Cloud Translation, DeepL, or Gemini API key |
-| **AI** | Gemini reads and translates the image in one call. Best accuracy on manga, stylized fonts, and vertical text | A Gemini API key (free tier at aistudio.google.com) |
+| **Classic** | Tesseract OCR (runs in the extension, on your machine) finds the text, then a translation provider translates it | A Google Cloud Translation, DeepL, Gemini, OpenAI, or Claude API key |
+| **AI** | Gemini, OpenAI, or Claude reads and translates the image in one call. Best accuracy on manga, stylized fonts, and vertical text | A Gemini, OpenAI, or Claude API key |
 
 Keys are stored in `chrome.storage.local` on your machine, never synced or sent anywhere except the provider you configured.
+
+Five providers are supported, and you only need one. AI mode uses your preferred provider when it can read images and has a key, otherwise it falls back to whichever vision key you have saved, so one provider running out of quota does not take the feature down with it. Each model field has its own fallback chain, so a retired model ID never strands a working key.
+
+| Provider | Classic | AI mode | Get a key |
+|---|---|---|---|
+| Google Translate | yes | no | Google Cloud Console |
+| DeepL | yes | no | DeepL account |
+| Gemini | yes | yes | aistudio.google.com |
+| OpenAI | yes | yes | platform.openai.com |
+| Claude | yes | yes | console.anthropic.com |
 
 ## Architecture (the parts that are easy to get wrong)
 

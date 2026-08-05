@@ -1,4 +1,4 @@
-﻿export type ProviderKey = 'google' | 'deepl' | 'gemini';
+﻿export type ProviderKey = 'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic';
 
 export function sanitizeApiKey(provider: ProviderKey, value: string | null | undefined): string {
   if (typeof value !== 'string') {
@@ -37,6 +37,18 @@ export function isLikelyValidApiKey(provider: ProviderKey, value: string): boole
 
   if (provider === 'deepl') {
     return /^[A-Za-z0-9-]{20,}(?::fx)?$/.test(value);
+  }
+
+  if (provider === 'openai') {
+    // Covers sk-..., sk-proj-... and the other sk- prefixes OpenAI has shipped.
+    // Deliberately loose past the prefix: project and service-account keys
+    // vary in length and alphabet, and rejecting a working key is worse than
+    // letting Test catch a bad one.
+    return /^sk-[A-Za-z0-9_\-]{20,}$/.test(value);
+  }
+
+  if (provider === 'anthropic') {
+    return /^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(value);
   }
 
   return true;

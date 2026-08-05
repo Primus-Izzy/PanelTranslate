@@ -192,6 +192,8 @@ export class SettingsManager {
       preferredProvider: 'google',
       engineMode: 'classic',
       geminiModel: 'gemini-2.5-flash',
+      openaiModel: 'gpt-4o-mini',
+      anthropicModel: 'claude-sonnet-4-5',
       saveTranslatedImages: false,
       overlaySettings: {
         mode: 'overlay',

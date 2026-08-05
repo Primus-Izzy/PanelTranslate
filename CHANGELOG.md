@@ -2,6 +2,12 @@
 
 ## [1.1.6] - 2026-08-04
 
+### Added
+
+- **OpenAI and Claude alongside Gemini.** Both take a key on the settings page, both have a Test button that reports the provider's own error text, and both serve AI mode (reading the image directly) and Classic mode (translating OCR'd text). This matters because a single provider is a single point of failure: a Gemini key whose project has no free-tier allowance fails with `limit: 0` no matter how little you have used it, and until now that left AI mode with nowhere to go.
+- **AI mode picks a provider instead of demanding one.** It uses the preferred provider when that one can read images and has a key, and otherwise falls back to whichever vision key is saved. A dead quota on one provider no longer blocks a working key on another.
+- Model fields for OpenAI and Claude, each with its own fallback chain, so a retired model ID never strands a working key. Personal builds can seed `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` from `.env` too.
+
 ### Fixed
 
 - **Page-spanning overlays from near-empty OCR regions.** Tesseract occasionally returns a region covering most of a panel while holding only a stray character or two; the translation for it rendered as a band of text smeared across the artwork. Regions with three or fewer non-whitespace characters are now dropped when their box exceeds 30% of the image height or 50% of its width. Regions carrying real text are kept regardless of size. The rule now lives in an exported `dropSparseOversizedRegions` helper with its own unit tests, so it cannot go missing again.

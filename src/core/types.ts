@@ -29,7 +29,15 @@ export interface LayoutInfo {
 
 export type Language = string; // ISO 639-1 codes (e.g., 'en', 'ja', 'ko')
 
-export type TranslationProvider = 'google' | 'deepl' | 'gemini' | 'test' | 'custom_llm' | 'offline';
+export type TranslationProvider =
+  | 'google'
+  | 'deepl'
+  | 'gemini'
+  | 'openai'
+  | 'anthropic'
+  | 'test'
+  | 'custom_llm'
+  | 'offline';
 
 export type EngineMode = 'classic' | 'ai';
 
@@ -140,6 +148,8 @@ export interface UserSettings {
   preferredProvider: TranslationProvider;
   engineMode: EngineMode;
   geminiModel: string;
+  openaiModel: string;
+  anthropicModel: string;
   /** Automatically save a PNG of each translated page to Downloads/PanelTranslate. */
   saveTranslatedImages: boolean;
   overlaySettings: RenderOptions;
@@ -222,19 +232,18 @@ export interface ApiKeysRequestMessage extends ExtensionMessage {
   type: 'GET_API_KEYS';
 }
 
+/** Every provider that takes a key. Kept in one place so adding one is a single edit. */
+export type ApiKeyProvider = 'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic';
+
 export interface ApiKeysSaveMessage extends ExtensionMessage {
   type: 'SAVE_API_KEYS';
-  payload: {
-    google?: string | null;
-    deepl?: string | null;
-    gemini?: string | null;
-  };
+  payload: Partial<Record<ApiKeyProvider, string | null>>;
 }
 
 export interface ApiKeyTestMessage extends ExtensionMessage {
   type: 'TEST_API_KEY';
   payload: {
-    provider: 'google' | 'deepl' | 'gemini';
+    provider: ApiKeyProvider;
     /**
      * Test this value instead of the stored key, so the options page can
      * validate what is typed in the field before it is saved. Never persisted.

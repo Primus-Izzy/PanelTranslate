@@ -1,6 +1,8 @@
 import { ExtensionMessage, UserSettings } from '@core/types';
 import { maskApiKey, isLikelyValidApiKey, sanitizeApiKey, type ProviderKey } from '@extension/shared/api-keys';
 import { DEFAULT_GEMINI_MODEL } from '@core/translation/gemini';
+import { DEFAULT_OPENAI_MODEL } from '@core/translation/openai';
+import { DEFAULT_ANTHROPIC_MODEL } from '@core/translation/anthropic';
 
 class OptionsApp {
   private settings: UserSettings | null = null;
@@ -8,13 +10,23 @@ class OptionsApp {
     google: { present: false },
     deepl: { present: false },
     gemini: { present: false },
+    openai: { present: false },
+    anthropic: { present: false },
   };
   private apiKeyTouched: Record<ProviderKey, boolean> = {
     google: false,
     deepl: false,
     gemini: false,
+    openai: false,
+    anthropic: false,
   };
-  private readonly apiProviders: ProviderKey[] = ['google', 'deepl', 'gemini'];
+  private readonly apiProviders: ProviderKey[] = [
+    'google',
+    'deepl',
+    'gemini',
+    'openai',
+    'anthropic',
+  ];
   private isDirty = false;
 
   constructor() {
@@ -114,6 +126,8 @@ class OptionsApp {
       ['testGoogleApi', 'google'],
       ['testDeepLApi', 'deepl'],
       ['testGeminiApi', 'gemini'],
+      ['testOpenAIApi', 'openai'],
+      ['testAnthropicApi', 'anthropic'],
     ];
     testButtons.forEach(([id, provider]) => {
       const btn = document.getElementById(id);
@@ -191,6 +205,8 @@ class OptionsApp {
     this.setInputValue('preferredProvider', this.settings.preferredProvider);
     this.setInputValue('engineMode', this.settings.engineMode ?? 'classic');
     this.setInputValue('geminiModel', this.settings.geminiModel ?? DEFAULT_GEMINI_MODEL);
+    this.setInputValue('openaiModel', this.settings.openaiModel ?? DEFAULT_OPENAI_MODEL);
+    this.setInputValue('anthropicModel', this.settings.anthropicModel ?? DEFAULT_ANTHROPIC_MODEL);
     this.setInputValue('saveTranslatedImages', this.settings.saveTranslatedImages ?? false);
 
     // Overlay settings
@@ -534,6 +550,12 @@ class OptionsApp {
     settings.engineMode = (getString('engineMode') === 'ai' ? 'ai' : 'classic') as UserSettings['engineMode'];
     const geminiModel = getString('geminiModel').trim();
     settings.geminiModel = geminiModel || DEFAULT_GEMINI_MODEL;
+
+    const openaiModel = getString('openaiModel').trim();
+    settings.openaiModel = openaiModel || DEFAULT_OPENAI_MODEL;
+
+    const anthropicModel = getString('anthropicModel').trim();
+    settings.anthropicModel = anthropicModel || DEFAULT_ANTHROPIC_MODEL;
     settings.saveTranslatedImages = formData.has('saveTranslatedImages');
 
     // Overlay settings
@@ -864,6 +886,8 @@ class OptionsApp {
       preferredProvider: 'google',
       engineMode: 'classic',
       geminiModel: DEFAULT_GEMINI_MODEL,
+      openaiModel: DEFAULT_OPENAI_MODEL,
+      anthropicModel: DEFAULT_ANTHROPIC_MODEL,
       saveTranslatedImages: false,
       overlaySettings: {
         mode: 'overlay',
