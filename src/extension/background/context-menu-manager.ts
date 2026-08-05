@@ -10,44 +10,71 @@ export interface ContextMenuItem {
 
 export class ContextMenuManager {
   private menuItems: Map<string, ContextMenuItem> = new Map();
-  private initialized = false;
+  private installPromise: Promise<void> | null = null;
 
-  async initialize(): Promise<void> {
-    if (this.initialized) return;
-
-    try {
-      // Clear existing menu items
-      await this.clearAll();
-      
-      // Create default menu items
-      await this.createDefaultMenus();
-      
-      // Set up click handler
-      chrome.contextMenus.onClicked.addListener(this.handleMenuClick.bind(this));
-      
-      this.initialized = true;
-      console.log('Context menu manager initialized');
-    } catch (error) {
-      console.error('Failed to initialize context menu manager:', error);
-    }
+  constructor() {
+    // MV3 wants event listeners attached while the worker script is still
+    // evaluating. One attached later, from an async init, does not wake a
+    // sleeping worker, so the click would land on nothing.
+    chrome.contextMenus.onClicked.addListener(this.handleMenuClick.bind(this));
   }
 
-  async addMenuItem(item: ContextMenuItem): Promise<void> {
-    try {
-      await chrome.contextMenus.create({
+  /** Record a definition. Nothing reaches the browser until install() runs. */
+  register(item: ContextMenuItem): void {
+    this.menuItems.set(item.id, item);
+  }
+
+  /**
+   * Create every registered item, once per worker lifetime.
+   *
+   * Context menus belong to the browser rather than to the service worker, so
+   * they outlive it. Creating them as a side effect of worker startup threw
+   * "Cannot create item with duplicate id" on every restart after the first.
+   * Clearing first makes this idempotent whatever state we woke up into.
+   */
+  install(): Promise<void> {
+    if (!this.installPromise) {
+      this.installPromise = this.installOnce().catch((error) => {
+        this.installPromise = null;
+        throw error;
+      });
+    }
+    return this.installPromise;
+  }
+
+  private async installOnce(): Promise<void> {
+    await chrome.contextMenus.removeAll();
+
+    for (const item of this.menuItems.values()) {
+      this.createMenuItem(item);
+    }
+
+    console.log(`Context menus installed (${this.menuItems.size} items)`);
+  }
+
+  /**
+   * create() returns without waiting, so there is nothing to await here. The
+   * callback exists purely to surface failures: creation reports them through
+   * runtime.lastError instead of throwing, which is why a try/catch around it
+   * saw nothing and Chrome logged "Unchecked runtime.lastError" instead.
+   */
+  private createMenuItem(item: ContextMenuItem): void {
+    chrome.contextMenus.create(
+      {
         id: item.id,
         title: item.title,
         contexts: item.contexts,
         parentId: item.parentId,
         enabled: item.enabled !== false,
-        visible: item.visible !== false
-      });
-
-      this.menuItems.set(item.id, item);
-      console.log(`Added context menu item: ${item.id}`);
-    } catch (error) {
-      console.error(`Failed to add context menu item ${item.id}:`, error);
-    }
+        visible: item.visible !== false,
+      },
+      () => {
+        const failure = chrome.runtime.lastError;
+        if (failure) {
+          console.error(`Failed to add context menu item ${item.id}:`, failure.message);
+        }
+      }
+    );
   }
 
   async removeMenuItem(id: string): Promise<void> {
@@ -108,100 +135,6 @@ export class ContextMenuManager {
     }
   }
 
-  private async createDefaultMenus(): Promise<void> {
-    // Main translation menu
-    await this.addMenuItem({
-      id: 'paneltranslate-main',
-      title: 'PanelTranslate',
-      contexts: ['image', 'page'],
-      onclick: () => {} // Parent menu, no action
-    });
-
-    // Translate image submenu
-    await this.addMenuItem({
-      id: 'translate-image',
-      title: 'Translate this image',
-      contexts: ['image'],
-      parentId: 'paneltranslate-main',
-      onclick: this.handleTranslateImage.bind(this)
-    });
-
-    // Translate all images on page
-    await this.addMenuItem({
-      id: 'translate-all-images',
-      title: 'Translate all images on page',
-      contexts: ['page'],
-      parentId: 'paneltranslate-main',
-      onclick: this.handleTranslateAllImages.bind(this)
-    });
-
-    // Separator
-    await this.addMenuItem({
-      id: 'separator-1',
-      title: '───────────',
-      contexts: ['image', 'page'],
-      parentId: 'paneltranslate-main',
-      onclick: () => {},
-      enabled: false
-    });
-
-    // Auto-translate toggle for site
-    await this.addMenuItem({
-      id: 'toggle-auto-translate',
-      title: 'Enable auto-translate for this site',
-      contexts: ['page'],
-      parentId: 'paneltranslate-main',
-      onclick: this.handleToggleAutoTranslate.bind(this)
-    });
-
-    // Settings
-    await this.addMenuItem({
-      id: 'open-settings',
-      title: 'Settings',
-      contexts: ['page'],
-      parentId: 'paneltranslate-main',
-      onclick: this.handleOpenSettings.bind(this)
-    });
-
-    // Language submenu
-    await this.createLanguageSubmenu();
-  }
-
-  private async createLanguageSubmenu(): Promise<void> {
-    // Language submenu parent
-    await this.addMenuItem({
-      id: 'language-menu',
-      title: 'Translate to...',
-      contexts: ['image'],
-      parentId: 'paneltranslate-main',
-      onclick: () => {} // Parent menu
-    });
-
-    // Common languages
-    const commonLanguages = [
-      { code: 'en', name: 'English' },
-      { code: 'es', name: 'Spanish' },
-      { code: 'fr', name: 'French' },
-      { code: 'de', name: 'German' },
-      { code: 'ja', name: 'Japanese' },
-      { code: 'ko', name: 'Korean' },
-      { code: 'zh', name: 'Chinese' },
-      { code: 'ru', name: 'Russian' },
-      { code: 'pt', name: 'Portuguese' },
-      { code: 'it', name: 'Italian' }
-    ];
-
-    for (const lang of commonLanguages) {
-      await this.addMenuItem({
-        id: `translate-to-${lang.code}`,
-        title: lang.name,
-        contexts: ['image'],
-        parentId: 'language-menu',
-        onclick: (info, tab) => this.handleTranslateToLanguage(info, tab, lang.code)
-      });
-    }
-  }
-
   private handleMenuClick(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): void {
     const item = this.menuItems.get(info.menuItemId as string);
     if (item && item.onclick) {
@@ -213,90 +146,12 @@ export class ContextMenuManager {
     }
   }
 
-  private async handleTranslateImage(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): Promise<void> {
-    if (!tab?.id || !info.srcUrl) return;
-
-    try {
-      // Send message to content script to translate the specific image
-      await chrome.tabs.sendMessage(tab.id, {
-        type: 'TRANSLATE_CONTEXT_IMAGE',
-        payload: {
-          srcUrl: info.srcUrl,
-          pageUrl: info.pageUrl
-        }
-      });
-    } catch (error) {
-      console.error('Failed to send translate image message:', error);
-    }
-  }
-
-  private async handleTranslateAllImages(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): Promise<void> {
-    if (!tab?.id) return;
-
-    try {
-      // Send message to content script to translate all images
-      await chrome.tabs.sendMessage(tab.id, {
-        type: 'TRANSLATE_ALL_IMAGES',
-        payload: {}
-      });
-    } catch (error) {
-      console.error('Failed to send translate all images message:', error);
-    }
-  }
-
-  private async handleToggleAutoTranslate(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): Promise<void> {
-    if (!tab?.id || !tab.url) return;
-
-    try {
-      const hostname = new URL(tab.url).hostname;
-      
-      // Send message to background script to toggle auto-translate
-      chrome.runtime.sendMessage({
-        type: 'TOGGLE_SITE_AUTO_TRANSLATE',
-        payload: { hostname, tabId: tab.id }
-      });
-    } catch (error) {
-      console.error('Failed to toggle auto-translate:', error);
-    }
-  }
-
-  private async handleTranslateToLanguage(
-    info: chrome.contextMenus.OnClickData, 
-    tab: chrome.tabs.Tab | undefined, 
-    languageCode: string
-  ): Promise<void> {
-    if (!tab?.id || !info.srcUrl) return;
-
-    try {
-      // Send message to content script with specific target language
-      await chrome.tabs.sendMessage(tab.id, {
-        type: 'TRANSLATE_CONTEXT_IMAGE',
-        payload: {
-          srcUrl: info.srcUrl,
-          pageUrl: info.pageUrl,
-          targetLanguage: languageCode
-        }
-      });
-    } catch (error) {
-      console.error(`Failed to translate to ${languageCode}:`, error);
-    }
-  }
-
-  private async handleOpenSettings(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): Promise<void> {
-    try {
-      // Open the extension's options page
-      await chrome.runtime.openOptionsPage();
-    } catch (error) {
-      console.error('Failed to open settings:', error);
-    }
-  }
-
   async updateAutoTranslateMenuState(hostname: string, isEnabled: boolean): Promise<void> {
-    const title = isEnabled 
+    const title = isEnabled
       ? `Disable auto-translate for ${hostname}`
       : `Enable auto-translate for ${hostname}`;
-    
-    await this.updateMenuItem('toggle-auto-translate', { title });
+
+    await this.updateMenuItem('auto-translate-site', { title });
   }
 
   async setMenuItemsVisibility(visible: boolean): Promise<void> {

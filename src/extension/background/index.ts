@@ -93,7 +93,7 @@ class BackgroundService {
 
     await this.seedPersonalKeys();
     await this.setupTranslationProviders();
-    await this.contextMenuManager.initialize();
+    await this.contextMenuManager.install();
 
     console.log('PanelTranslate background service initialized');
   }
@@ -137,15 +137,20 @@ class BackgroundService {
     });
   }
 
+  /**
+   * Declare the menu, do not build it. Creating menu items here ran on every
+   * worker start, and because menus outlive the worker that meant a duplicate
+   * id error on every restart after the first. install() does the creating.
+   */
   private setupContextMenus(): void {
-    this.contextMenuManager.addMenuItem({
+    this.contextMenuManager.register({
       id: 'translate-image',
       title: 'Translate with PanelTranslate',
       contexts: ['image'],
       onclick: this.handleContextMenuTranslate.bind(this),
     });
 
-    this.contextMenuManager.addMenuItem({
+    this.contextMenuManager.register({
       id: 'auto-translate-site',
       title: 'Enable auto-translate for this site',
       contexts: ['page'],

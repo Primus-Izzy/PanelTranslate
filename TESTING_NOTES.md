@@ -5,11 +5,11 @@ Updated: 4 August 2026. This replaces the old CHROME_TEST_RESULTS.md, which was 
 ## Automated coverage (run these, believe these)
 
 ```bash
-npm test               # 11 Jest suites, 153 tests
+npm test               # 11 Jest suites, 154 tests
 npx playwright test    # 4 e2e tests against the built extension in real Chromium
 ```
 
-Jest stands at 144 passing and 9 failing as of 4 August 2026. Every suite under
+Jest stands at 145 passing and 9 failing as of 5 August 2026. Every suite under
 `tests/unit/` and `tests/extension/` passes; all nine failures sit in the older
 `tests/core/` tree and none of them indicate a broken product:
 

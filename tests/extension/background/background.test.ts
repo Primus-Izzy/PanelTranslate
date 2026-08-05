@@ -397,50 +397,67 @@ describe('SettingsManager', () => {
 describe('ContextMenuManager', () => {
   let contextMenuManager: ContextMenuManager;
 
-  beforeEach(async () => {
+  const sampleItem = (id: string, title: string) => ({
+    id,
+    title,
+    contexts: ['image'] as chrome.contextMenus.ContextType[],
+    onclick: jest.fn()
+  });
+
+  beforeEach(() => {
     contextMenuManager = new ContextMenuManager();
     mockChrome.contextMenus.create.mockClear();
     mockChrome.contextMenus.removeAll.mockClear();
-    await contextMenuManager.initialize();
   });
 
-  describe('initialization', () => {
-    it('should create default menu items', async () => {
+  describe('installation', () => {
+    it('clears whatever is already there, then creates the registered items', async () => {
+      contextMenuManager.register(sampleItem('translate-image', 'Translate with PanelTranslate'));
+
+      await contextMenuManager.install();
+
       expect(mockChrome.contextMenus.removeAll).toHaveBeenCalled();
       expect(mockChrome.contextMenus.create).toHaveBeenCalledWith(
         expect.objectContaining({
           id: 'translate-image',
-          title: 'Translate this image',
+          title: 'Translate with PanelTranslate',
           contexts: ['image']
-        })
+        }),
+        // The callback is where creation failures surface; create() reports
+        // them through runtime.lastError rather than throwing.
+        expect.any(Function)
       );
     });
 
-    it('should set up click handler', async () => {
+    it('registering alone does not touch the browser', () => {
+      contextMenuManager.register(sampleItem('translate-image', 'Translate with PanelTranslate'));
+
+      expect(mockChrome.contextMenus.create).not.toHaveBeenCalled();
+      expect(mockChrome.contextMenus.removeAll).not.toHaveBeenCalled();
+    });
+
+    // The regression this guards: menus belong to the browser and outlive the
+    // service worker, so creating them again on a later wake threw "Cannot
+    // create item with duplicate id translate-image".
+    it('installs once however many times it is asked', async () => {
+      contextMenuManager.register(sampleItem('translate-image', 'Translate with PanelTranslate'));
+
+      await contextMenuManager.install();
+      await contextMenuManager.install();
+      await contextMenuManager.install();
+
+      expect(mockChrome.contextMenus.removeAll).toHaveBeenCalledTimes(1);
+      expect(mockChrome.contextMenus.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('subscribes to clicks while constructing, not while installing', () => {
+      // MV3 only routes an event to a dormant worker when the listener was
+      // attached as the worker script was first evaluated.
       expect(mockChrome.contextMenus.onClicked.addListener).toHaveBeenCalled();
     });
   });
 
   describe('menu management', () => {
-    it('should add custom menu items', async () => {
-      const menuItem = {
-        id: 'custom-item',
-        title: 'Custom Action',
-        contexts: ['page'] as chrome.contextMenus.ContextType[],
-        onclick: jest.fn()
-      };
-
-      await contextMenuManager.addMenuItem(menuItem);
-
-      expect(mockChrome.contextMenus.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: 'custom-item',
-          title: 'Custom Action',
-          contexts: ['page']
-        })
-      );
-    });
-
     it('should remove menu items', async () => {
       mockChrome.contextMenus.remove.mockResolvedValue(undefined);
 
@@ -469,20 +486,17 @@ describe('ContextMenuManager', () => {
 
       await contextMenuManager.updateAutoTranslateMenuState('example.com', true);
 
+      // Targets the item the background actually registers. It used to name
+      // 'toggle-auto-translate', which only ever existed in the competing
+      // menu definition that has since been removed.
       expect(mockChrome.contextMenus.update).toHaveBeenCalledWith(
-        'toggle-auto-translate',
+        'auto-translate-site',
         { title: 'Disable auto-translate for example.com' }
       );
     });
 
     it('should set menu visibility', async () => {
-      const menuItem = {
-        id: 'test-item',
-        title: 'Test',
-        contexts: ['page'] as chrome.contextMenus.ContextType[],
-        onclick: jest.fn()
-      };
-      await contextMenuManager.addMenuItem(menuItem);
+      contextMenuManager.register(sampleItem('test-item', 'Test'));
       mockChrome.contextMenus.update.mockResolvedValue(undefined);
 
       await contextMenuManager.setMenuItemsVisibility(false);

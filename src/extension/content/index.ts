@@ -68,6 +68,8 @@ class ContentScript {
   }
 
   private setupMessageHandlers(): void {
+    if (!extensionContextAlive()) return;
+
     chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
       this.handleMessage(message, sender, sendResponse);
       return true; // Will respond asynchronously
@@ -716,18 +718,53 @@ class ContentScript {
 
   private sendMessage(message: ExtensionMessage): Promise<any> {
     return new Promise((resolve) => {
-      chrome.runtime.sendMessage(message, (response) => {
-        resolve(response);
-      });
+      if (!extensionContextAlive()) {
+        resolve(undefined);
+        return;
+      }
+
+      try {
+        chrome.runtime.sendMessage(message, (response) => {
+          // Touching lastError marks it handled. Without this, a send that
+          // fails (worker asleep, context torn down) logs "Unchecked
+          // runtime.lastError" on every call.
+          void chrome.runtime.lastError;
+          resolve(response);
+        });
+      } catch {
+        // The context died between the check above and the send.
+        resolve(undefined);
+      }
     });
   }
 }
 
+/**
+ * A content script outlives the extension that injected it. Reloading or
+ * updating the extension orphans every copy already sitting in an open tab:
+ * the code keeps running but its `chrome.runtime` is torn away, so touching it
+ * throws. That is not hypothetical, it happens on every update. Check before
+ * every entry point so an orphaned script goes quiet instead of throwing an
+ * uncaught TypeError into the page's console.
+ */
+function extensionContextAlive(): boolean {
+  try {
+    return typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
+  } catch {
+    return false;
+  }
+}
+
 // Initialize content script when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    new ContentScript();
-  });
-} else {
+function startContentScript(): void {
+  if (!extensionContextAlive()) return;
   new ContentScript();
+}
+
+if (document.readyState === 'loading') {
+  // The extension can be reloaded between now and DOMContentLoaded, which is
+  // exactly when this fires into a context that no longer exists.
+  document.addEventListener('DOMContentLoaded', startContentScript);
+} else {
+  startContentScript();
 }
