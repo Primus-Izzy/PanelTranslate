@@ -1,0 +1,293 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Offline Mode</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:14px; padding:0 24px; height:56px; background:var(--surface); border-bottom:1px solid var(--border); }
+  .logo-icon { width:28px; height:28px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .logo-text { font-size:16px; font-weight:700; } .logo-text span { color:var(--accent); }
+  .nav-spacer { flex:1; }
+  .btn { padding:7px 16px; border-radius:var(--radius); font-size:12px; font-weight:600; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:11px; border-radius:5px; }
+  .btn-success { background:var(--success); color:#fff; }
+
+  .main { max-width:900px; margin:0 auto; padding:28px 24px; }
+  .section-label { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; }
+
+  /* Status banner -->
+  .status-banner { display:flex; align-items:center; gap:16px; padding:18px 22px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.25); border-radius:var(--radius); margin-bottom:20px; }
+  .status-icon { font-size:36px; flex-shrink:0; }
+  .status-title { font-size:18px; font-weight:700; color:var(--success); margin-bottom:4px; }
+  .status-sub { font-size:13px; color:var(--ink3); }
+
+  /* Download progress -->
+  .download-item { display:flex; align-items:center; gap:14px; padding:12px 16px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; margin-bottom:10px; }
+  .dl-icon { font-size:24px; flex-shrink:0; }
+  .dl-info { flex:1; }
+  .dl-name { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:3px; }
+  .dl-meta { font-size:11px; color:var(--ink3); margin-bottom:6px; }
+  .dl-bar { height:5px; background:var(--border); border-radius:100px; overflow:hidden; }
+  .dl-fill { height:100%; border-radius:100px; }
+  .dl-fill-done { background:var(--success); }
+  .dl-fill-pending { background:var(--border); }
+  .dl-size { font-size:11px; color:var(--ink3); text-align:right; }
+  .dl-status { font-size:10px; font-weight:700; padding:2px 8px; border-radius:100px; flex-shrink:0; }
+  .ds-done { background:rgba(34,197,94,0.12); color:var(--success); }
+  .ds-pending { background:rgba(100,116,139,0.12); color:var(--ink3); }
+  .ds-required { background:rgba(59,130,246,0.15); color:var(--primary); }
+
+  /* Language grid -->
+  .lang-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .lang-card { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px; text-align:center; cursor:pointer; transition:all 0.15s; }
+  .lang-card.available { border-color:rgba(34,197,94,0.3); }
+  .lang-card.available:hover { border-color:var(--success); }
+  .lang-card:not(.available) { opacity:0.6; }
+  .lang-flag { font-size:22px; margin-bottom:6px; }
+  .lang-name { font-size:11px; font-weight:600; color:var(--ink); }
+  .lang-status { font-size:9px; margin-top:3px; }
+  .ls-downloaded { color:var(--success); font-weight:700; }
+  .ls-online { color:var(--ink3); }
+
+  /* Quality comparison -->
+  .quality-compare { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; }
+  .qc-col { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:14px; }
+  .qc-title { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px; }
+  .qc-score { font-size:28px; font-weight:700; margin-bottom:4px; }
+  .qc-bar { height:6px; background:var(--border); border-radius:100px; overflow:hidden; margin-bottom:6px; }
+  .qc-fill { height:100%; border-radius:100px; }
+  .qc-desc { font-size:11px; color:var(--ink3); line-height:1.4; }
+
+  /* Mode selector -->
+  .mode-options { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .mode-option { background:var(--surface2); border:2px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; text-align:center; transition:all 0.15s; }
+  .mode-option.selected { border-color:var(--primary); background:rgba(59,130,246,0.06); }
+  .mode-option:hover:not(.selected) { border-color:var(--primary); }
+  .mode-option-icon { font-size:24px; margin-bottom:8px; }
+  .mode-option-name { font-size:13px; font-weight:700; color:var(--ink); margin-bottom:4px; }
+  .mode-option-desc { font-size:11px; color:var(--ink3); }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="logo-icon">🌐</div>
+  <div class="logo-text">Panel<span>Translate</span></div>
+  <span style="color:var(--ink3);">›</span>
+  <span style="font-size:14px;font-weight:600;color:var(--ink2);">Offline Mode</span>
+  <div class="nav-spacer"></div>
+  <button class="btn btn-ghost btn-sm">← Settings</button>
+</div>
+
+<div class="main">
+
+  <!-- Status banner -->
+  <div class="status-banner">
+    <div class="status-icon">✈️</div>
+    <div>
+      <div class="status-title">Offline Mode Ready</div>
+      <div class="status-sub">Works without internet · All required models downloaded · Japanese, Korean, Chinese, Spanish, English active</div>
+    </div>
+    <div style="margin-left:auto;text-align:center;">
+      <div style="font-size:24px;font-weight:700;color:var(--success);">5</div>
+      <div style="font-size:11px;color:var(--ink3);">languages offline</div>
+    </div>
+  </div>
+
+  <!-- Use case -->
+  <div style="display:flex;align-items:center;gap:14px;padding:14px 18px;background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.2);border-radius:var(--radius);margin-bottom:20px;">
+    <div style="font-size:22px;">💡</div>
+    <div style="font-size:13px;color:var(--ink2);">Translate manga while on an airplane / poor connection. Offline mode uses on-device AI models, no data sent to any server.</div>
+  </div>
+
+  <!-- OCR Engine download -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px;">One-Time Setup, Download OCR & Translation Models</div>
+    <div style="font-size:12px;color:var(--ink3);margin-bottom:16px;">Required for offline mode. Downloaded once, then works forever without internet.</div>
+
+    <div class="download-item">
+      <div class="dl-icon">🔍</div>
+      <div class="dl-info">
+        <div class="dl-name">Tesseract OCR v5.3, Japanese / Korean / Chinese</div>
+        <div class="dl-meta">Language packs for East Asian text detection · Required for offline OCR</div>
+        <div class="dl-bar"><div class="dl-fill dl-fill-done" style="width:100%;"></div></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="dl-size">142 MB</div>
+        <div class="dl-status ds-done">Downloaded ✓</div>
+      </div>
+    </div>
+
+    <div class="download-item">
+      <div class="dl-icon">🤖</div>
+      <div class="dl-info">
+        <div class="dl-name">Offline Translation Model, Japanese → English</div>
+        <div class="dl-meta">Helsinki-NLP OPUS-MT model · Compact, optimized for manga text</div>
+        <div class="dl-bar"><div class="dl-fill dl-fill-done" style="width:100%;"></div></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="dl-size">54 MB</div>
+        <div class="dl-status ds-done">Downloaded ✓</div>
+      </div>
+    </div>
+
+    <div class="download-item">
+      <div class="dl-icon">🤖</div>
+      <div class="dl-info">
+        <div class="dl-name">Offline Translation Model, Korean → English</div>
+        <div class="dl-meta">Helsinki-NLP OPUS-MT model · Compact Korean model</div>
+        <div class="dl-bar"><div class="dl-fill dl-fill-done" style="width:100%;"></div></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="dl-size">28 MB</div>
+        <div class="dl-status ds-done">Downloaded ✓</div>
+      </div>
+    </div>
+
+    <div class="download-item">
+      <div class="dl-icon">🤖</div>
+      <div class="dl-info">
+        <div class="dl-name">Offline Translation Model, Chinese → English</div>
+        <div class="dl-meta">Supports Traditional + Simplified Chinese</div>
+        <div class="dl-bar"><div class="dl-fill dl-fill-done" style="width:100%;"></div></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="dl-size">32 MB</div>
+        <div class="dl-status ds-done">Downloaded ✓</div>
+      </div>
+    </div>
+
+    <div class="download-item">
+      <div class="dl-icon">🤖</div>
+      <div class="dl-info">
+        <div class="dl-name">Offline Translation Model, Spanish → English</div>
+        <div class="dl-meta">For Latin American comic readers</div>
+        <div class="dl-bar"><div class="dl-fill dl-fill-done" style="width:100%;"></div></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="dl-size">22 MB</div>
+        <div class="dl-status ds-done">Downloaded ✓</div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;margin-top:4px;border-top:1px solid var(--border);">
+      <div style="font-size:12px;color:var(--ink3);">Total downloaded: <strong style="color:var(--ink);">278 MB</strong> of 240 MB est.</div>
+      <button class="btn btn-ghost btn-sm">+ Download More Languages</button>
+    </div>
+  </div>
+
+  <!-- Language availability -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Offline Language Support</div>
+    <div class="lang-grid">
+      <div class="lang-card available">
+        <div class="lang-flag">🇯🇵</div>
+        <div class="lang-name">Japanese</div>
+        <div class="lang-status ls-downloaded">✓ Offline</div>
+      </div>
+      <div class="lang-card available">
+        <div class="lang-flag">🇰🇷</div>
+        <div class="lang-name">Korean</div>
+        <div class="lang-status ls-downloaded">✓ Offline</div>
+      </div>
+      <div class="lang-card available">
+        <div class="lang-flag">🇨🇳</div>
+        <div class="lang-name">Chinese (Simp.)</div>
+        <div class="lang-status ls-downloaded">✓ Offline</div>
+      </div>
+      <div class="lang-card available">
+        <div class="lang-flag">🇹🇼</div>
+        <div class="lang-name">Chinese (Trad.)</div>
+        <div class="lang-status ls-downloaded">✓ Offline</div>
+      </div>
+      <div class="lang-card available">
+        <div class="lang-flag">🇪🇸</div>
+        <div class="lang-name">Spanish</div>
+        <div class="lang-status ls-downloaded">✓ Offline</div>
+      </div>
+      <div class="lang-card">
+        <div class="lang-flag">🇫🇷</div>
+        <div class="lang-name">French</div>
+        <div class="lang-status ls-online">Requires internet</div>
+      </div>
+      <div class="lang-card">
+        <div class="lang-flag">🇩🇪</div>
+        <div class="lang-name">German</div>
+        <div class="lang-status ls-online">Requires internet</div>
+      </div>
+      <div class="lang-card">
+        <div class="lang-flag">🇵🇹</div>
+        <div class="lang-name">Portuguese</div>
+        <div class="lang-status ls-online">Requires internet</div>
+      </div>
+      <div class="lang-card">
+        <div class="lang-flag">🇮🇹</div>
+        <div class="lang-name">Italian</div>
+        <div class="lang-status ls-online">Requires internet</div>
+      </div>
+      <div class="lang-card">
+        <div class="lang-flag">🇷🇺</div>
+        <div class="lang-name">Russian</div>
+        <div class="lang-status ls-online">Requires internet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quality comparison -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Offline vs Online Accuracy</div>
+    <div class="quality-compare">
+      <div class="qc-col">
+        <div class="qc-title">Offline OCR Accuracy</div>
+        <div class="qc-score" style="color:var(--warning);">78%</div>
+        <div class="qc-bar"><div class="qc-fill" style="width:78%;background:var(--warning);"></div></div>
+        <div class="qc-desc">On-device Tesseract. Fast, private, works anywhere. Lower accuracy on stylized fonts.</div>
+      </div>
+      <div class="qc-col">
+        <div class="qc-title">Online OCR Accuracy</div>
+        <div class="qc-score" style="color:var(--success);">94%</div>
+        <div class="qc-bar"><div class="qc-fill" style="width:94%;background:var(--success);"></div></div>
+        <div class="qc-desc">Google Cloud Vision API. Highest accuracy for all font styles including complex manga lettering.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode preference -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Offline/Online Preference</div>
+    <div class="mode-options">
+      <div class="mode-option">
+        <div class="mode-option-icon">✈️</div>
+        <div class="mode-option-name">Prefer Offline</div>
+        <div class="mode-option-desc">Always use offline models first, regardless of connection</div>
+      </div>
+      <div class="mode-option">
+        <div class="mode-option-icon">🌐</div>
+        <div class="mode-option-name">Prefer Online</div>
+        <div class="mode-option-desc">Use online APIs when connected for best quality</div>
+      </div>
+      <div class="mode-option selected">
+        <div class="mode-option-icon">🔄</div>
+        <div class="mode-option-name">Auto-Detect</div>
+        <div class="mode-option-desc">Use online when available, fall back to offline when not</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

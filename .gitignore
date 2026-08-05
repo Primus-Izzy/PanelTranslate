@@ -1,0 +1,10 @@
+# Secrets: personal API keys for scripts/build-personal.js. Never commit.
+.env
+
+node_modules/
+dist/
+dist-live/
+coverage/
+*.zip
+playwright-report/
+test-results/

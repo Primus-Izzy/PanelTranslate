@@ -1,0 +1,278 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Font Matching</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bangers&family=Permanent+Marker&family=Oswald:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:14px; padding:0 24px; height:56px; background:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:50; }
+  .logo-row { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; }
+  .logo-icon { width:28px; height:28px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .logo-text span { color:var(--accent); }
+  .nav-spacer { flex:1; }
+  .btn { padding:7px 16px; border-radius:var(--radius); font-size:12px; font-weight:600; border:none; cursor:pointer; transition:all 0.15s; font-family:'Inter',sans-serif; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:11px; border-radius:5px; }
+
+  /* Layout */
+  .layout { display:grid; grid-template-columns:1fr 320px; min-height:calc(100vh - 56px); }
+  .main { padding:24px; overflow-y:auto; }
+  .preview-panel { background:var(--surface); border-left:1px solid var(--border); padding:20px; overflow-y:auto; }
+
+  /* Section */
+  .section-label { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; margin-bottom:16px; }
+  input[type="range"] { width:100%; height:4px; accent-color:var(--primary); cursor:pointer; }
+  input[type="number"] { padding:6px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--ink); font-size:12px; outline:none; width:80px; }
+  input[type="number"]:focus { border-color:var(--primary); }
+
+  /* Site selector */
+  .site-selector { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .site-btn { padding:6px 14px; border-radius:100px; font-size:12px; font-weight:600; border:1px solid var(--border); background:var(--surface2); color:var(--ink3); cursor:pointer; transition:all 0.15s; }
+  .site-btn.active { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .site-btn:hover:not(.active) { border-color:var(--primary); color:var(--primary); }
+
+  /* Font detection bar */
+  .detected-bar { display:flex; align-items:center; gap:12px; padding:12px 16px; background:rgba(34,197,94,0.06); border:1px solid rgba(34,197,94,0.2); border-radius:8px; margin-bottom:16px; }
+  .detected-label { font-size:11px; color:var(--success); font-weight:600; text-transform:uppercase; letter-spacing:0.05em; }
+  .detected-font { font-size:16px; font-weight:700; color:var(--ink); font-family:'Bangers',cursive; }
+  .detected-source { font-size:11px; color:var(--ink3); }
+  .toggle { width:36px; height:20px; border-radius:100px; cursor:pointer; position:relative; flex-shrink:0; }
+  .toggle-on { background:var(--success); }
+  .toggle-off { background:var(--border); }
+  .toggle::after { content:''; position:absolute; top:3px; width:14px; height:14px; border-radius:50%; background:#fff; }
+  .toggle-on::after { left:19px; }
+  .toggle-off::after { left:3px; }
+
+  /* Font library grid */
+  .font-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .font-card { background:var(--surface2); border:2px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; transition:all 0.15s; text-align:center; }
+  .font-card:hover { border-color:var(--primary); }
+  .font-card.selected { border-color:var(--primary); background:rgba(59,130,246,0.08); }
+  .font-preview { font-size:20px; margin-bottom:6px; line-height:1.2; }
+  .font-name { font-size:11px; font-weight:600; color:var(--ink2); }
+  .font-style { font-size:10px; color:var(--ink3); margin-top:2px; }
+
+  /* Settings sliders */
+  .slider-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .slider-label { font-size:12px; color:var(--ink2); width:130px; flex-shrink:0; }
+  .slider-val { font-size:12px; font-weight:600; color:var(--primary); width:50px; text-align:right; }
+
+  /* Speech bubble preview */
+  .bubble-preview { background:#fff; border-radius:12px; border:2px solid #222; padding:12px 16px; position:relative; display:inline-block; margin:16px auto; }
+  .bubble-preview::after { content:''; position:absolute; bottom:-14px; left:20px; border:8px solid transparent; border-top-color:#222; }
+  .bubble-text-preview { color:#111; line-height:1.3; font-size:16px; }
+
+  /* Fallback */
+  .fallback-row { display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="logo-row">
+    <div class="logo-icon">🌐</div>
+    <div class="logo-text">Panel<span>Translate</span></div>
+  </div>
+  <span style="color:var(--ink3);">›</span>
+  <span style="font-size:14px;font-weight:600;color:var(--ink2);">Font Matching</span>
+  <div class="nav-spacer"></div>
+  <button class="btn btn-ghost btn-sm">Reset All</button>
+  <button class="btn btn-primary btn-sm">Save Font Settings</button>
+</nav>
+
+<div class="layout">
+  <div class="main">
+
+    <div style="font-size:14px;color:var(--ink2);margin-bottom:16px;">Match the original font style of each site so translated overlays feel native and immersive.</div>
+
+    <!-- Site selector -->
+    <div class="section-label">Configure Per Site</div>
+    <div class="site-selector">
+      <div class="site-btn active">mangadex.org</div>
+      <div class="site-btn">webtoons.com</div>
+      <div class="site-btn">rawkuma.com</div>
+      <div class="site-btn">mangaplus.shueisha.com</div>
+      <div class="site-btn">+ Add Site</div>
+    </div>
+
+    <!-- Detected font -->
+    <div class="detected-bar">
+      <div>
+        <div class="detected-label">Detected Site Font</div>
+        <div class="detected-font">Bangers</div>
+        <div class="detected-source">Loaded from Google Fonts · Comic/manga style</div>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+        <div style="font-size:12px;color:var(--ink3);">Use detected font automatically</div>
+        <div class="toggle toggle-on"></div>
+      </div>
+    </div>
+
+    <!-- Per-font settings -->
+    <div class="card" style="margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:14px;">Font Settings for mangadex.org</div>
+      <div class="slider-row">
+        <div class="slider-label">Size multiplier</div>
+        <input type="range" min="0.6" max="1.8" step="0.1" value="1.0" />
+        <input type="number" value="1.0" step="0.1" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Letter spacing</div>
+        <input type="range" min="-2" max="4" step="0.5" value="0.5" />
+        <input type="number" value="0.5" step="0.5" />
+        <span style="font-size:11px;color:var(--ink3);">px</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Line height</div>
+        <input type="range" min="1.0" max="2.0" step="0.1" value="1.3" />
+        <input type="number" value="1.3" step="0.1" />
+      </div>
+      <div class="slider-row" style="margin-bottom:0;">
+        <div class="slider-label">Text color</div>
+        <div style="display:flex;gap:8px;">
+          <div style="width:26px;height:26px;border-radius:5px;background:#1a1a1a;border:2px solid var(--border);cursor:pointer;"></div>
+          <div style="width:26px;height:26px;border-radius:5px;background:#fff;border:2px solid rgba(59,130,246,0.5);cursor:pointer;"></div>
+          <div style="width:26px;height:26px;border-radius:5px;background:#f5e6c8;border:2px solid var(--border);cursor:pointer;"></div>
+          <div style="width:26px;height:26px;border-radius:5px;background:#3a1f0d;border:2px solid var(--border);cursor:pointer;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Font library -->
+    <div class="section-label">Available Manga Fonts (12)</div>
+    <div class="font-grid">
+      <div class="font-card selected">
+        <div class="font-preview" style="font-family:'Bangers',cursive;">Abc 123</div>
+        <div class="font-name">Bangers</div>
+        <div class="font-style">Comic, Energetic</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-family:'Permanent Marker',cursive;">Abc 123</div>
+        <div class="font-name">Permanent Marker</div>
+        <div class="font-style">Handwritten, Bold</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-family:'Oswald',sans-serif;font-weight:700;">Abc 123</div>
+        <div class="font-name">Oswald Bold</div>
+        <div class="font-style">Clean, Strong</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-style:italic;font-weight:800;">Abc 123</div>
+        <div class="font-name">Anton</div>
+        <div class="font-style">Display, Condensed</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-weight:700;letter-spacing:1px;">Abc 123</div>
+        <div class="font-name">Righteous</div>
+        <div class="font-style">Retro, Bold</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-family:serif;font-weight:900;font-style:italic;">Abc 123</div>
+        <div class="font-name">Alfa Slab One</div>
+        <div class="font-style">Slab Serif, Heavy</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-weight:800;text-transform:uppercase;letter-spacing:2px;font-size:14px;">Abc 123</div>
+        <div class="font-name">Black Ops One</div>
+        <div class="font-style">Military, Bold</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-weight:700;font-style:italic;">Abc 123</div>
+        <div class="font-name">Fredoka One</div>
+        <div class="font-style">Rounded, Friendly</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-family:monospace;font-weight:700;font-size:15px;">Abc 123</div>
+        <div class="font-name">Share Tech Mono</div>
+        <div class="font-style">Sci-Fi, Digital</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-weight:900;font-size:18px;">Abc</div>
+        <div class="font-name">Ultra</div>
+        <div class="font-style">Impact, Massive</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-weight:400;font-style:italic;font-family:serif;">Abc 123</div>
+        <div class="font-name">Kalam</div>
+        <div class="font-style">Casual Handwriting</div>
+      </div>
+      <div class="font-card">
+        <div class="font-preview" style="font-weight:700;">Inter Bold</div>
+        <div class="font-name">Inter Bold</div>
+        <div class="font-style">Clean, Modern</div>
+      </div>
+    </div>
+
+    <!-- Global fallback -->
+    <div class="card" style="margin-top:16px;">
+      <div class="fallback-row" style="padding-top:0;border-top:none;">
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:3px;">Global Fallback Font</div>
+          <div style="font-size:11px;color:var(--ink3);">Used when no font is detected or no site-specific setting exists.</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="font-size:14px;font-family:'Bangers',cursive;color:var(--ink);">Bangers</div>
+          <button class="btn btn-ghost btn-sm">Change</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding-top:12px;margin-top:12px;border-top:1px solid var(--border);">
+        <div style="flex:1;font-size:12px;color:var(--ink2);">Reset site-specific fonts to global fallback</div>
+        <button class="btn btn-ghost btn-sm">Reset mangadex.org</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger);">Reset All Sites</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Preview panel -->
+  <div class="preview-panel">
+    <div class="section-label">Preview Panel</div>
+    <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">Speech bubble with your current settings applied for mangadex.org</div>
+
+    <!-- Bubble preview -->
+    <div style="background:linear-gradient(135deg,#1a0a2e,#2d1045);border-radius:10px;padding:20px;text-align:center;margin-bottom:16px;">
+      <div style="display:inline-block;background:#fff;border-radius:16px;border:2px solid #222;padding:14px 18px;position:relative;max-width:180px;">
+        <div style="color:#111;font-family:'Bangers',cursive;font-size:18px;line-height:1.3;letter-spacing:0.5px;">Wait... that can't be right!</div>
+        <div style="position:absolute;bottom:-14px;left:24px;width:0;height:0;border:8px solid transparent;border-top-color:#222;"></div>
+      </div>
+    </div>
+
+    <!-- Preview controls -->
+    <div style="margin-bottom:16px;">
+      <div style="font-size:11px;font-weight:600;color:var(--ink3);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em;">Preview Text</div>
+      <input type="text" value="Wait... that can't be right!" style="width:100%;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--ink);font-size:12px;outline:none;" />
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <div style="font-size:11px;font-weight:600;color:var(--ink3);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em;">Current Settings</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Font</span><span style="color:var(--primary);font-family:'Bangers',cursive;font-size:14px;">Bangers</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Size multiplier</span><span>1.0×</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Letter spacing</span><span>0.5px</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Line height</span><span>1.3</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Text color</span><span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:12px;border-radius:2px;background:#1a1a1a;"></span>#1a1a1a</span></div>
+      </div>
+    </div>
+
+    <div style="padding-top:14px;border-top:1px solid var(--border);">
+      <div style="font-size:11px;font-weight:600;color:var(--ink3);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em;">Site Detection Status</div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--success);margin-bottom:6px;">✓ Font detected automatically from CSS</div>
+      <div style="font-size:11px;color:var(--ink3);">Detected: Bangers (Google Fonts CDN, loaded on mangadex.org)</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

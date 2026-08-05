@@ -1,0 +1,256 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Manga Reader Mode</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bangers&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:12px; padding:0 20px; height:52px; background:#111827; border-bottom:1px solid #1a2744; position:sticky; top:0; z-index:100; }
+  .logo-icon { width:26px; height:26px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:13px; }
+  .logo-text { font-size:14px; font-weight:700; color:var(--ink); }
+  .logo-text span { color:var(--accent); }
+  .chapter-info { flex:1; text-align:center; }
+  .chapter-name { font-size:13px; font-weight:600; color:var(--ink); }
+  .chapter-meta { font-size:10px; color:var(--ink3); margin-top:1px; }
+  .btn { padding:6px 14px; border-radius:6px; font-size:11px; font-weight:600; border:none; cursor:pointer; transition:all 0.15s; font-family:'Inter',sans-serif; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-ghost { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:10px; }
+  .btn-accent { background:var(--accent); color:#0F172A; }
+
+  /* Mode toggle bar */
+  .mode-bar { display:flex; align-items:center; justify-content:center; gap:16px; padding:10px 20px; background:#0d1526; border-bottom:1px solid #1a2744; }
+  .mode-chip { padding:5px 14px; border-radius:100px; font-size:11px; font-weight:700; cursor:pointer; transition:all 0.15s; text-transform:uppercase; letter-spacing:0.05em; }
+  .mode-chip.active { background:var(--primary); color:#fff; }
+  .mode-chip:not(.active) { color:var(--ink3); }
+  .progress-row { display:flex; align-items:center; gap:10px; font-size:11px; color:var(--ink3); }
+  .progress-pill { background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); color:var(--primary); padding:3px 10px; border-radius:100px; font-size:10px; font-weight:700; }
+
+  /* Main layout */
+  .layout { display:flex; min-height:calc(100vh - 94px); }
+  .reader { flex:1; display:flex; flex-direction:column; align-items:center; padding:20px; overflow-y:auto; }
+  .sidebar { width:280px; background:var(--surface); border-left:1px solid var(--border); padding:16px; overflow-y:auto; flex-shrink:0; }
+
+  /* Page display */
+  .page-wrap { position:relative; margin-bottom:12px; width:100%; max-width:680px; }
+  .page-img { width:100%; border-radius:6px; background:linear-gradient(to bottom,#1a1a2e,#0d0d1a); display:flex; flex-direction:column; overflow:hidden; }
+
+  /* Mock manga panels */
+  .manga-page { background:#f5f0e8; border-radius:4px; padding:0; overflow:hidden; position:relative; }
+  .panels-grid { display:grid; gap:2px; }
+  .panel { background:#e8e4d8; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .panel-content { font-size:11px; color:#444; text-align:center; font-style:italic; opacity:0.6; }
+
+  /* Speech bubble overlays */
+  .speech-overlay { position:absolute; background:rgba(255,255,255,0.95); border-radius:8px; border:2px solid #222; padding:6px 10px; font-family:'Bangers',cursive; font-size:14px; color:#111; line-height:1.2; text-align:center; box-shadow:2px 2px 0 rgba(0,0,0,0.2); cursor:pointer; transition:all 0.15s; z-index:10; }
+  .speech-overlay:hover { transform:scale(1.03); box-shadow:0 4px 12px rgba(0,0,0,0.3); }
+  .speech-overlay .conf-badge { position:absolute; top:-8px; right:-8px; background:var(--success); color:#fff; font-size:8px; font-weight:700; padding:2px 5px; border-radius:100px; font-family:'Inter',sans-serif; }
+
+  /* Page nav -->
+  .page-nav { display:flex; align-items:center; gap:12px; padding:12px 20px; background:#0d1526; border-top:1px solid #1a2744; position:sticky; bottom:0; }
+  .nav-arrow { width:36px; height:36px; border-radius:50%; background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.3); display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer; transition:all 0.15s; }
+  .nav-arrow:hover { background:var(--primary); }
+  .page-counter { font-size:13px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .page-dots { display:flex; gap:4px; }
+  .page-dot { width:8px; height:8px; border-radius:50%; cursor:pointer; }
+  .dot-active { background:var(--primary); }
+  .dot-inactive { background:var(--border); }
+
+  /* Sidebar -->
+  .section-label { font-size:10px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:10px; }
+  .stat-row { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid rgba(30,58,95,0.5); font-size:12px; }
+  .stat-label { color:var(--ink3); }
+  .stat-val { color:var(--ink); font-weight:600; }
+  .toggle { width:34px; height:18px; border-radius:100px; cursor:pointer; position:relative; flex-shrink:0; }
+  .toggle-on { background:var(--primary); }
+  .toggle-off { background:var(--border); }
+  .toggle::after { content:''; position:absolute; top:2px; width:14px; height:14px; border-radius:50%; background:#fff; }
+  .toggle-on::after { left:17px; }
+  .toggle-off::after { left:2px; }
+  .toggle-row { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid rgba(30,58,95,0.5); }
+  .toggle-label { font-size:12px; color:var(--ink2); flex:1; }
+  .cache-bar { height:5px; background:var(--border); border-radius:100px; overflow:hidden; margin-top:5px; }
+  .cache-fill { height:100%; background:var(--primary); border-radius:100px; }
+</style>
+</head>
+<body>
+
+<!-- Nav bar -->
+<div class="nav">
+  <div class="logo-icon">🌐</div>
+  <div class="logo-text">Panel<span>T</span></div>
+  <div class="chapter-info">
+    <div class="chapter-name">The Rising of the Shield Hero, Chapter 47</div>
+    <div class="chapter-meta">Reading right-to-left · Japanese → English · MangaDex</div>
+  </div>
+  <div style="display:flex;gap:6px;">
+    <button class="btn btn-ghost btn-sm">Settings</button>
+    <button class="btn btn-accent btn-sm">Chapter Mode ON</button>
+  </div>
+</div>
+
+<!-- Mode bar -->
+<div class="mode-bar">
+  <div class="mode-chip active">Chapter Mode</div>
+  <div class="progress-row">
+    <span class="progress-pill">128 / 47 pages</span>
+    <span>Page 47 of 128 · Chapter 47 of 314</span>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:8px;">
+    <div style="font-size:11px;color:var(--ink3);">Panels on this page:</div>
+    <div style="font-size:11px;font-weight:700;color:var(--success);">6 translated / 8 total</div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="reader">
+
+    <!-- Manga page simulation -->
+    <div class="page-wrap">
+      <div style="background:#f5f0e8;border-radius:6px;overflow:hidden;position:relative;min-height:600px;">
+        <!-- Panel grid simulation -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:280px 160px 160px;gap:3px;height:600px;">
+          <!-- Panel 1 (large) -->
+          <div style="grid-column:1/2;grid-row:1/2;background:#e8e0cc;display:flex;align-items:center;justify-content:center;position:relative;">
+            <div style="font-size:12px;color:#999;font-style:italic;">Action scene, character running</div>
+            <!-- Speech bubble overlay -->
+            <div class="speech-overlay" style="top:20px;left:20px;max-width:110px;">
+              Wait! I won't let you get away!
+              <span class="conf-badge">94%</span>
+            </div>
+          </div>
+          <!-- Panel 2 -->
+          <div style="grid-column:2/3;grid-row:1/2;background:#ddd7c5;display:flex;align-items:center;justify-content:center;position:relative;">
+            <div style="font-size:12px;color:#999;font-style:italic;">Character close-up</div>
+            <div class="speech-overlay" style="bottom:20px;right:10px;max-width:100px;">
+              Naofumi-dono...
+              <span class="conf-badge">98%</span>
+            </div>
+          </div>
+          <!-- Panel 3 -->
+          <div style="grid-column:1/2;grid-row:2/3;background:#e0d9c8;display:flex;align-items:center;justify-content:center;position:relative;">
+            <div style="font-size:12px;color:#999;font-style:italic;">Reaction panel</div>
+            <div class="speech-overlay" style="top:10px;left:10px;max-width:120px;font-size:11px;">
+              This power... it's incredible!
+              <span class="conf-badge">91%</span>
+            </div>
+          </div>
+          <!-- Panel 4 -->
+          <div style="grid-column:2/3;grid-row:2/3;background:#d8d2be;display:flex;align-items:center;justify-content:center;position:relative;">
+            <div style="font-size:12px;color:#999;font-style:italic;">Background panel</div>
+            <!-- untranslated indicator -->
+            <div style="position:absolute;inset:0;border:2px solid rgba(245,158,11,0.5);border-radius:3px;pointer-events:none;display:flex;align-items:center;justify-content:center;">
+              <div style="background:rgba(245,158,11,0.15);padding:6px 10px;border-radius:4px;font-size:11px;color:#FCD34D;font-weight:600;">Translating...</div>
+            </div>
+          </div>
+          <!-- Panel 5 (wide) -->
+          <div style="grid-column:1/3;grid-row:3/4;background:#ccc6b4;display:flex;align-items:center;justify-content:center;position:relative;padding:10px;">
+            <div style="font-size:12px;color:#999;font-style:italic;">Wide establishing shot</div>
+            <div class="speech-overlay" style="left:30px;top:15px;max-width:140px;">
+              The Wave has finally begun...
+              <span class="conf-badge">96%</span>
+            </div>
+            <div class="speech-overlay" style="right:30px;top:15px;max-width:130px;">
+              Prepare yourselves, everyone!
+              <span class="conf-badge">93%</span>
+            </div>
+          </div>
+        </div>
+        <!-- Right-to-left indicator -->
+        <div style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.6);padding:4px 8px;border-radius:4px;font-size:10px;color:#aaa;">Reading ← RTL</div>
+      </div>
+    </div>
+
+    <!-- Page nav -->
+    <div style="display:flex;align-items:center;gap:14px;padding:14px 0;">
+      <div class="nav-arrow">←</div>
+      <div style="display:flex;gap:4px;">
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-active"></div>
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-inactive"></div>
+      </div>
+      <div style="font-size:13px;font-weight:600;color:var(--ink);">Page 47 / 128</div>
+      <div style="display:flex;gap:4px;">
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-inactive"></div>
+        <div class="page-dot dot-inactive"></div>
+      </div>
+      <div class="nav-arrow">→</div>
+    </div>
+
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="section-label">Chapter Mode Settings</div>
+
+    <div class="toggle-row">
+      <div class="toggle-label">Chapter Mode active</div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-label">Translate page at once</div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-label">Right-to-left reading order</div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-label">Preserve panel borders</div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-label">Manga bubble detection</div>
+      <div class="toggle toggle-on"></div>
+    </div>
+
+    <div style="padding-top:14px;border-top:1px solid var(--border);margin-top:6px;">
+      <div class="section-label">Page Stats</div>
+      <div class="stat-row"><div class="stat-label">Panels detected</div><div class="stat-val">8</div></div>
+      <div class="stat-row"><div class="stat-label">Translated</div><div class="stat-val" style="color:var(--success);">6</div></div>
+      <div class="stat-row"><div class="stat-label">In progress</div><div class="stat-val" style="color:var(--warning);">1</div></div>
+      <div class="stat-row"><div class="stat-label">No text</div><div class="stat-val" style="color:var(--ink3);">1</div></div>
+      <div class="stat-row" style="border-bottom:none;"><div class="stat-label">Avg confidence</div><div class="stat-val" style="color:var(--success);">94.4%</div></div>
+    </div>
+
+    <div style="padding-top:14px;border-top:1px solid var(--border);margin-top:6px;">
+      <div class="section-label">Chapter Cache</div>
+      <div style="font-size:11px;color:var(--ink3);margin-bottom:8px;">This chapter is cached, works offline</div>
+      <div class="stat-row"><div class="stat-label">Cache size</div><div class="stat-val">47 MB</div></div>
+      <div class="stat-row"><div class="stat-label">Pages cached</div><div class="stat-val">128 / 128</div></div>
+      <div class="cache-bar"><div class="cache-fill" style="width:100%;background:var(--success);"></div></div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-ghost btn-sm" style="width:100%;margin-bottom:6px;font-size:11px;">📦 Pre-translate Next Chapter</button>
+        <button class="btn btn-ghost btn-sm" style="width:100%;font-size:11px;color:var(--danger);">🗑 Clear Cache</button>
+      </div>
+    </div>
+
+    <div style="padding-top:14px;border-top:1px solid var(--border);margin-top:6px;">
+      <div class="section-label">Keyboard Shortcuts (Chapter Mode)</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Previous page</span><span style="background:var(--surface2);padding:2px 7px;border-radius:3px;font-family:monospace;font-size:10px;">←</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Next page</span><span style="background:var(--surface2);padding:2px 7px;border-radius:3px;font-family:monospace;font-size:10px;">→</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Translate all panels</span><span style="background:var(--surface2);padding:2px 7px;border-radius:3px;font-family:monospace;font-size:10px;">Ctrl+A</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:var(--ink3);">Toggle overlays</span><span style="background:var(--surface2);padding:2px 7px;border-radius:3px;font-family:monospace;font-size:10px;">T</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

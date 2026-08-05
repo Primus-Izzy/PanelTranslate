@@ -1,0 +1,157 @@
+import { ExtensionMessage, ImageSource, OcrRegionResult, TextRegion, Translation } from '@core/types';
+import { TesseractOCREngine, DEFAULT_TESSDATA_URL } from '@core/ocr';
+import { drawTranslationsOnCanvas } from '@core/render-utils';
+
+/**
+ * Offscreen OCR host.
+ *
+ * MV3 service workers cannot spawn Web Workers, so Tesseract runs here, in an
+ * offscreen document the background creates on demand. The background sends
+ * OFFSCREEN_OCR messages with an image source (never pixels); this page fetches
+ * and decodes the image itself (extension pages hold the host permissions), runs
+ * OCR, and replies with positioned text regions.
+ */
+
+const engine = new TesseractOCREngine();
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+const IDLE_SHUTDOWN_MS = 90_000;
+
+// Auto-translate can request several images at once; a single Tesseract worker
+// must process one job at a time, so OCR requests queue through this chain.
+let ocrQueue: Promise<unknown> = Promise.resolve();
+function enqueueOcr<T>(job: () => Promise<T>): Promise<T> {
+  const next = ocrQueue.then(job, job);
+  ocrQueue = next.catch(() => undefined);
+  return next;
+}
+
+function scheduleIdleShutdown(): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    engine.cleanup().catch(() => undefined);
+  }, IDLE_SHUTDOWN_MS);
+}
+
+async function fetchImageData(source: ImageSource): Promise<{ data: ImageData; width: number; height: number }> {
+  const url = source.kind === 'url' ? source.url : source.dataUrl;
+  const response = await fetch(url, { credentials: 'omit' });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image (${response.status})`);
+  }
+
+  const blob = await response.blob();
+  const bitmap = await createImageBitmap(blob);
+
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to acquire 2d context');
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    return {
+      data: ctx.getImageData(0, 0, bitmap.width, bitmap.height),
+      width: bitmap.width,
+      height: bitmap.height,
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function runOcr(payload: {
+  source: ImageSource;
+  languages: string;
+  minConfidence: number;
+  langPath?: string;
+}): Promise<OcrRegionResult> {
+  const { source, languages, minConfidence, langPath } = payload;
+
+  // Offscreen documents only get chrome.runtime, so any storage-backed
+  // overrides (test/offline tessdata hosts) arrive in the payload.
+  await engine.initialize({
+    workerPath: chrome.runtime.getURL('tesseract/worker.min.js'),
+    corePath: chrome.runtime.getURL('tesseract/core/tesseract-core-simd.wasm.js'),
+    langPath: langPath || DEFAULT_TESSDATA_URL,
+    languages,
+  });
+
+  const { data, width, height } = await fetchImageData(source);
+  const regions: TextRegion[] = await engine.detectText(data, { minConfidence });
+  scheduleIdleShutdown();
+
+  return { regions, width, height };
+}
+
+/** Compose the translated result over the original image and return a data URL
+ *  (for the save-translated-pages feature). */
+async function composeImage(payload: {
+  source: ImageSource;
+  regions: TextRegion[];
+  translations: Translation[];
+  fontScale?: number;
+}): Promise<string> {
+  const url = payload.source.kind === 'url' ? payload.source.url : payload.source.dataUrl;
+  const response = await fetch(url, { credentials: 'omit' });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image (${response.status})`);
+  }
+  const bitmap = await createImageBitmap(await response.blob());
+
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Failed to acquire 2d context');
+    ctx.drawImage(bitmap, 0, 0);
+    drawTranslationsOnCanvas(canvas, payload.regions, payload.translations, {
+      fontScale: payload.fontScale,
+    });
+
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Failed to encode result'));
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
+chrome.runtime.onMessage.addListener(
+  (message: ExtensionMessage, _sender, sendResponse: (response: unknown) => void) => {
+    if (message.type === 'OFFSCREEN_PING') {
+      sendResponse({ pong: true });
+      return false;
+    }
+
+    if (message.type === 'OFFSCREEN_OCR') {
+      enqueueOcr(() => runOcr(message.payload))
+        .then((result) => sendResponse({ success: true, result }))
+        .catch((error: unknown) => {
+          console.error('Offscreen OCR failed:', error);
+          sendResponse({
+            success: false,
+            error: error instanceof Error ? error.message : 'OCR failed',
+          });
+        });
+      return true; // async response
+    }
+
+    if (message.type === 'OFFSCREEN_COMPOSE') {
+      composeImage(message.payload)
+        .then((dataUrl) => sendResponse({ success: true, dataUrl }))
+        .catch((error: unknown) => {
+          console.error('Offscreen compose failed:', error);
+          sendResponse({
+            success: false,
+            error: error instanceof Error ? error.message : 'Compose failed',
+          });
+        });
+      return true; // async response
+    }
+
+    return false;
+  }
+);

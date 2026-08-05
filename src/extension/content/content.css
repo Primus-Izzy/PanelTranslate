@@ -1,0 +1,542 @@
+/* Content Script Styles for PanelTranslate */
+
+/* Overlay styles that get injected into pages.
+   No top/left here: the renderer positions the canvas per-image with inline
+   styles, and !important geometry in this file would pin every overlay to the
+   page origin (the bug that shipped in 0.1.0). */
+.paneltranslate-overlay {
+  position: absolute !important;
+  pointer-events: none !important;
+  z-index: 9999 !important;
+  user-select: none !important;
+}
+
+/* Translation indicators */
+.paneltranslate-indicator {
+  position: absolute !important;
+  background: rgba(0, 0, 0, 0.8) !important;
+  color: white !important;
+  padding: 8px 12px !important;
+  border-radius: 4px !important;
+  font-size: 12px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  pointer-events: none !important;
+  z-index: 10000 !important;
+  animation: paneltranslate-fade-in 0.3s ease-out !important;
+}
+
+.paneltranslate-spinner {
+  width: 16px !important;
+  height: 16px !important;
+  border: 2px solid rgba(255, 255, 255, 0.3) !important;
+  border-top: 2px solid white !important;
+  border-radius: 50% !important;
+  animation: paneltranslate-spin 1s linear infinite !important;
+}
+
+.paneltranslate-complete {
+  position: absolute !important;
+  background: rgba(0, 128, 0, 0.9) !important;
+  color: white !important;
+  padding: 8px 12px !important;
+  border-radius: 4px !important;
+  font-size: 12px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  pointer-events: none !important;
+  z-index: 10000 !important;
+  animation: paneltranslate-fade-out 3s ease-out forwards !important;
+}
+
+.paneltranslate-check {
+  font-size: 16px !important;
+  font-weight: bold !important;
+}
+
+/* Side-by-side container */
+.paneltranslate-sidebyside {
+  display: flex !important;
+  gap: 10px !important;
+  align-items: flex-start !important;
+}
+
+.paneltranslate-sidebyside img {
+  max-width: 50% !important;
+  height: auto !important;
+}
+
+/* Replaced image */
+.paneltranslate-replaced {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+/* Notification bar (Chrome Translate style) */
+.paneltranslate-notification-bar {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  background: #1a73e8 !important;
+  color: white !important;
+  padding: 12px 16px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  font-size: 14px !important;
+  z-index: 10001 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+  animation: paneltranslate-slide-down 0.3s ease-out !important;
+}
+
+.paneltranslate-notification-content {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+}
+
+.paneltranslate-notification-text {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.paneltranslate-notification-icon {
+  font-size: 18px !important;
+}
+
+.paneltranslate-notification-actions {
+  display: flex !important;
+  gap: 12px !important;
+  align-items: center !important;
+}
+
+.paneltranslate-notification-button {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: white !important;
+  padding: 6px 12px !important;
+  border-radius: 4px !important;
+  font-size: 12px !important;
+  cursor: pointer !important;
+  transition: background-color 0.2s !important;
+}
+
+.paneltranslate-notification-button:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+.paneltranslate-notification-button.primary {
+  background: white !important;
+  color: #1a73e8 !important;
+  border-color: white !important;
+}
+
+.paneltranslate-notification-button.primary:hover {
+  background: rgba(255, 255, 255, 0.9) !important;
+}
+
+.paneltranslate-notification-close {
+  background: none !important;
+  border: none !important;
+  color: white !important;
+  font-size: 18px !important;
+  cursor: pointer !important;
+  padding: 4px !important;
+  margin-left: 8px !important;
+}
+
+/* Progress overlay */
+.paneltranslate-progress-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 10002 !important;
+  animation: paneltranslate-fade-in 0.3s ease-out !important;
+}
+
+.paneltranslate-progress-card {
+  background: white !important;
+  border-radius: 8px !important;
+  padding: 24px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
+  min-width: 320px !important;
+  max-width: 480px !important;
+  text-align: center !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+}
+
+.paneltranslate-progress-title {
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #333 !important;
+  margin-bottom: 8px !important;
+}
+
+.paneltranslate-progress-message {
+  font-size: 14px !important;
+  color: #666 !important;
+  margin-bottom: 16px !important;
+}
+
+.paneltranslate-progress-bar {
+  width: 100% !important;
+  height: 8px !important;
+  background: #f0f0f0 !important;
+  border-radius: 4px !important;
+  overflow: hidden !important;
+  margin-bottom: 12px !important;
+}
+
+.paneltranslate-progress-fill {
+  height: 100% !important;
+  background: linear-gradient(90deg, #1a73e8 0%, #4285f4 100%) !important;
+  border-radius: 4px !important;
+  transition: width 0.3s ease !important;
+}
+
+.paneltranslate-progress-text {
+  font-size: 12px !important;
+  color: #666 !important;
+}
+
+.paneltranslate-progress-cancel {
+  background: #f1f3f4 !important;
+  border: 1px solid #dadce0 !important;
+  color: #5f6368 !important;
+  padding: 8px 16px !important;
+  border-radius: 4px !important;
+  font-size: 14px !important;
+  cursor: pointer !important;
+  margin-top: 16px !important;
+  transition: background-color 0.2s !important;
+}
+
+.paneltranslate-progress-cancel:hover {
+  background: #e8eaed !important;
+}
+
+/* Error states */
+.paneltranslate-error {
+  position: fixed !important;
+  top: 20px !important;
+  right: 20px !important;
+  background: white !important;
+  border: 1px solid #ff4444 !important;
+  border-left: 4px solid #ff4444 !important;
+  border-radius: 4px !important;
+  padding: 16px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  max-width: 400px !important;
+  z-index: 10001 !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  animation: paneltranslate-slide-in 0.3s ease-out !important;
+}
+
+.paneltranslate-error-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #ff4444 !important;
+  margin-bottom: 4px !important;
+}
+
+.paneltranslate-error-message {
+  font-size: 12px !important;
+  color: #666 !important;
+  line-height: 1.4 !important;
+}
+
+.paneltranslate-error-close {
+  position: absolute !important;
+  top: 8px !important;
+  right: 8px !important;
+  background: none !important;
+  border: none !important;
+  font-size: 16px !important;
+  color: #999 !important;
+  cursor: pointer !important;
+  padding: 4px !important;
+}
+
+/* Image hover effects */
+.paneltranslate-image-hover {
+  outline: 2px solid #1a73e8 !important;
+  outline-offset: 2px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+.paneltranslate-image-translated {
+  position: relative !important;
+}
+
+.paneltranslate-image-translated::after {
+  content: "✓" !important;
+  position: absolute !important;
+  top: 8px !important;
+  right: 8px !important;
+  background: #4caf50 !important;
+  color: white !important;
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+  font-weight: bold !important;
+  z-index: 10 !important;
+}
+
+/* Language selector */
+.paneltranslate-language-selector {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  background: white !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
+  padding: 24px !important;
+  z-index: 10002 !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  min-width: 300px !important;
+}
+
+.paneltranslate-selector-title {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: #333 !important;
+  margin-bottom: 16px !important;
+}
+
+.paneltranslate-language-select {
+  width: 100% !important;
+  padding: 8px 12px !important;
+  border: 1px solid #dadce0 !important;
+  border-radius: 4px !important;
+  font-size: 14px !important;
+  margin-bottom: 16px !important;
+}
+
+.paneltranslate-selector-actions {
+  display: flex !important;
+  gap: 8px !important;
+  justify-content: flex-end !important;
+}
+
+.paneltranslate-selector-ok {
+  background: #1a73e8 !important;
+  color: white !important;
+  border: none !important;
+  padding: 8px 16px !important;
+  border-radius: 4px !important;
+  cursor: pointer !important;
+}
+
+.paneltranslate-selector-cancel {
+  background: #f1f3f4 !important;
+  color: #5f6368 !important;
+  border: 1px solid #dadce0 !important;
+  padding: 8px 16px !important;
+  border-radius: 4px !important;
+  cursor: pointer !important;
+}
+
+/* Animations */
+@keyframes paneltranslate-spin {
+  0% { transform: rotate(0deg) !important; }
+  100% { transform: rotate(360deg) !important; }
+}
+
+@keyframes paneltranslate-fade-in {
+  from { 
+    opacity: 0 !important; 
+    transform: scale(0.9) !important; 
+  }
+  to { 
+    opacity: 1 !important; 
+    transform: scale(1) !important; 
+  }
+}
+
+@keyframes paneltranslate-fade-out {
+  0%, 70% { opacity: 1 !important; }
+  100% { opacity: 0 !important; }
+}
+
+@keyframes paneltranslate-slide-down {
+  from { transform: translateY(-100%) !important; }
+  to { transform: translateY(0) !important; }
+}
+
+@keyframes paneltranslate-slide-in {
+  from { 
+    transform: translateX(100%) !important; 
+    opacity: 0 !important; 
+  }
+  to { 
+    transform: translateX(0) !important; 
+    opacity: 1 !important; 
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .paneltranslate-indicator,
+  .paneltranslate-complete {
+    border: 2px solid white !important;
+  }
+  
+  .paneltranslate-notification-bar {
+    border-bottom: 2px solid white !important;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .paneltranslate-spinner {
+    animation: none !important;
+    border: 2px solid white !important;
+    border-radius: 50% !important;
+  }
+  
+  .paneltranslate-indicator,
+  .paneltranslate-complete,
+  .paneltranslate-notification-bar,
+  .paneltranslate-progress-overlay,
+  .paneltranslate-error {
+    animation: none !important;
+  }
+  
+  .paneltranslate-progress-fill {
+    transition: none !important;
+  }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .paneltranslate-progress-card {
+    background: #2d3748 !important;
+    color: #e2e8f0 !important;
+  }
+  
+  .paneltranslate-progress-title {
+    color: #e2e8f0 !important;
+  }
+  
+  .paneltranslate-progress-message {
+    color: #a0aec0 !important;
+  }
+  
+  .paneltranslate-progress-bar {
+    background: #4a5568 !important;
+  }
+  
+  .paneltranslate-language-selector {
+    background: #2d3748 !important;
+    color: #e2e8f0 !important;
+  }
+  
+  .paneltranslate-selector-title {
+    color: #e2e8f0 !important;
+  }
+  
+  .paneltranslate-language-select {
+    background: #4a5568 !important;
+    border-color: #718096 !important;
+    color: #e2e8f0 !important;
+  }
+  
+  .paneltranslate-error {
+    background: #2d3748 !important;
+    color: #e2e8f0 !important;
+  }
+  
+  .paneltranslate-error-message {
+    color: #a0aec0 !important;
+  }
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+  .paneltranslate-notification-bar {
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+  
+  .paneltranslate-notification-content {
+    flex-direction: column !important;
+    gap: 8px !important;
+    align-items: flex-start !important;
+  }
+  
+  .paneltranslate-progress-card {
+    margin: 16px !important;
+    min-width: auto !important;
+  }
+  
+  .paneltranslate-error {
+    left: 16px !important;
+    right: 16px !important;
+    max-width: none !important;
+  }
+  
+  .paneltranslate-language-selector {
+    left: 16px !important;
+    right: 16px !important;
+    transform: translateY(-50%) !important;
+    min-width: auto !important;
+  }
+}
+/* Action buttons in toasts (retry / save) */
+.paneltranslate-action-btn,
+.paneltranslate-save-btn {
+  margin-top: 6px;
+  margin-left: 8px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #2f6bff;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.paneltranslate-action-btn:hover,
+.paneltranslate-save-btn:hover {
+  background: #2456d6;
+}
+
+.paneltranslate-save-btn {
+  margin-top: 0;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.paneltranslate-save-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.paneltranslate-save-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* Complete toast variant that hosts a Save button must accept clicks and
+   stay up long enough to use it */
+.paneltranslate-complete.pt-has-save {
+  pointer-events: auto !important;
+  animation: paneltranslate-fade-out 6s ease-out forwards !important;
+}

@@ -1,0 +1,368 @@
+// Core type definitions for PanelTranslate
+
+export interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface TextRegion {
+  id: string;
+  text: string;
+  boundingBox: BoundingBox;
+  confidence: number;
+  orientation: 'horizontal' | 'vertical' | 'curved';
+  fontSize: number;
+  fontFamily?: string;
+  backgroundColor?: string;
+  textColor?: string;
+  language?: string;
+}
+
+export interface LayoutInfo {
+  regions: TextRegion[];
+  readingDirection: 'ltr' | 'rtl' | 'ttb';
+  bubbleType: 'speech' | 'thought' | 'narrative' | 'sound_effect';
+  layoutComplexity: 'simple' | 'medium' | 'complex';
+}
+
+export type Language = string; // ISO 639-1 codes (e.g., 'en', 'ja', 'ko')
+
+export type TranslationProvider = 'google' | 'deepl' | 'gemini' | 'test' | 'custom_llm' | 'offline';
+
+export type EngineMode = 'classic' | 'ai';
+
+/** Where the pixels for a translation request come from. Never raw pixel data:
+ *  pixels do not survive chrome message serialization and bloat the channel. */
+export type ImageSource =
+  | { kind: 'url'; url: string }
+  | { kind: 'dataUrl'; dataUrl: string };
+
+export interface HistoryEntry {
+  id: string;
+  time: number;
+  pageUrl: string;
+  imageUrl: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+  provider: TranslationProvider;
+  engineMode: EngineMode;
+  pairs: Array<{ original: string; translated: string }>;
+}
+
+export interface OcrRegionResult {
+  regions: TextRegion[];
+  width: number;
+  height: number;
+}
+
+export interface Translation {
+  id: string;
+  originalText: string;
+  translatedText: string;
+  confidence: number;
+  provider: TranslationProvider;
+  alternatives?: string[];
+  detectedLanguage?: string;
+  processingTime?: number;
+}
+
+export interface OCROptions {
+  language?: string;
+  minConfidence?: number;
+  preserveInterwordSpaces?: boolean;
+  tesseractOptions?: {
+    tessjs_create_hocr?: '0' | '1';
+    tessjs_create_tsv?: '0' | '1';
+    preserve_interword_spaces?: '0' | '1';
+  };
+}
+
+export interface TranslationOptions {
+  sourceLanguage?: Language;
+  targetLanguage: Language;
+  provider?: TranslationProvider;
+  contextAware?: boolean;
+  preserveFormatting?: boolean;
+  fallbackProviders?: TranslationProvider[];
+  concurrency?: number;
+}
+
+export interface RenderOptions {
+  mode: 'overlay' | 'side-by-side' | 'replace';
+  preserveOriginal?: boolean;
+  fontMatching?: boolean;
+  bubbleDetection?: boolean;
+  opacity?: number;
+  backgroundColor?: string;
+  textColor?: string;
+  /** Overlay text size multiplier chosen by the user (0.6-1.6, 1 = auto fit). */
+  fontScale?: number;
+}
+
+export interface ProcessingTask {
+  id: string;
+  type: 'ocr' | 'translation' | 'rendering';
+  priority: 'low' | 'normal' | 'high';
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  imageData?: ImageData;
+  textRegions?: TextRegion[];
+  translations?: Translation[];
+  options?: OCROptions | TranslationOptions | RenderOptions;
+  startTime?: Date;
+  endTime?: Date;
+  error?: string;
+}
+
+export interface TranslationSession {
+  sessionId: string;
+  tabId: number;
+  url: string;
+  imageElements: Map<string, HTMLImageElement>;
+  translations: Map<string, Translation[]>;
+  status: 'active' | 'paused' | 'completed';
+  startTime: Date;
+  settings: SessionSettings;
+}
+
+export interface SessionSettings {
+  autoTranslate: boolean;
+  targetLanguage: Language;
+  provider: TranslationProvider;
+  renderMode: RenderOptions['mode'];
+  preserveOriginal: boolean;
+}
+
+export interface UserSettings {
+  defaultLanguage: Language;
+  autoTranslateEnabled: boolean;
+  preferredProvider: TranslationProvider;
+  engineMode: EngineMode;
+  geminiModel: string;
+  /** Automatically save a PNG of each translated page to Downloads/PanelTranslate. */
+  saveTranslatedImages: boolean;
+  overlaySettings: RenderOptions;
+  rateLimits: RateLimitSettings;
+  privacySettings: PrivacySettings;
+  keyboardShortcuts: KeyboardShortcuts;
+  autoTranslateSites: string[];
+  siteSpecificSettings: Record<string, SessionSettings>;
+  performance: PerformanceStats;
+}
+
+export interface RateLimitSettings {
+  dailyLimit: number;
+  monthlyLimit: number;
+  requestsPerMinute: number;
+  charactersPerDay: number;
+}
+
+export interface PrivacySettings {
+  saveTranslationHistory: boolean;
+  shareUsageData: boolean;
+  enableTelemetry: boolean;
+  cacheTranslations: boolean;
+  cacheDuration: number; // days
+}
+
+export interface KeyboardShortcuts {
+  toggleAutoTranslate: string;
+  translateCurrentImage: string;
+  showHideOriginal: string;
+  openSettings: string;
+}
+
+export interface ExtensionMessage {
+  type: string;
+  payload?: any;
+  tabId?: number;
+  timestamp?: number;
+}
+
+export interface TranslateImageMessage extends ExtensionMessage {
+  type: 'TRANSLATE_IMAGE';
+  payload: {
+    imageId: string;
+    source: ImageSource;
+    naturalWidth: number;
+    naturalHeight: number;
+    targetLanguage: Language;
+    options: TranslationOptions;
+  };
+}
+
+export interface TranslationCompleteMessage extends ExtensionMessage {
+  type: 'TRANSLATION_COMPLETE';
+  payload: {
+    sessionId: string;
+    imageId: string;
+    translations: Translation[];
+    regions: TextRegion[];
+  };
+}
+
+export interface SettingsUpdateMessage extends ExtensionMessage {
+  type: 'SETTINGS_UPDATE';
+  payload: {
+    settings: Partial<UserSettings>;
+  };
+}
+
+export interface ErrorMessage extends ExtensionMessage {
+  type: 'ERROR';
+  payload: {
+    error: string;
+    code: string;
+    details?: any;
+  };
+}
+
+export interface ApiKeysRequestMessage extends ExtensionMessage {
+  type: 'GET_API_KEYS';
+}
+
+export interface ApiKeysSaveMessage extends ExtensionMessage {
+  type: 'SAVE_API_KEYS';
+  payload: {
+    google?: string | null;
+    deepl?: string | null;
+    gemini?: string | null;
+  };
+}
+
+export interface ApiKeyTestMessage extends ExtensionMessage {
+  type: 'TEST_API_KEY';
+  payload: {
+    provider: 'google' | 'deepl' | 'gemini';
+    /**
+     * Test this value instead of the stored key, so the options page can
+     * validate what is typed in the field before it is saved. Never persisted.
+     */
+    keyOverride?: string;
+  };
+}
+
+export interface TranslateTextsMessage extends ExtensionMessage {
+  type: 'TRANSLATE_TEXTS';
+  payload: {
+    texts: string[];
+    sourceLanguage: Language;
+    targetLanguage: Language;
+  };
+}
+
+export interface OffscreenOcrRequest extends ExtensionMessage {
+  type: 'OFFSCREEN_OCR';
+  payload: {
+    source: ImageSource;
+    languages: string; // tesseract language string, e.g. 'jpn+eng'
+    minConfidence: number;
+    langPath?: string;
+  };
+}
+
+export interface OffscreenComposeRequest extends ExtensionMessage {
+  type: 'OFFSCREEN_COMPOSE';
+  payload: {
+    source: ImageSource;
+    regions: TextRegion[];
+    translations: Translation[];
+    fontScale?: number;
+  };
+}
+
+export interface SaveTranslatedImageMessage extends ExtensionMessage {
+  type: 'SAVE_TRANSLATED_IMAGE';
+  payload: {
+    source: ImageSource;
+    regions: TextRegion[];
+    translations: Translation[];
+    pageUrl?: string;
+  };
+}
+
+export interface CacheEntry<T> {
+  key: string;
+  value: T;
+  timestamp: number;
+  ttl: number; // time to live in milliseconds
+  size?: number; // for memory management
+}
+
+export interface ProcessingMetrics {
+  ocrAccuracy: number;
+  translationTime: number;
+  renderingTime: number;
+  totalProcessingTime: number;
+  memoryUsage: number;
+  cacheHitRate: number;
+}
+
+export interface PerformanceStats {
+  session: ProcessingMetrics;
+  overall: ProcessingMetrics;
+  lastUpdated: Date;
+}
+
+// Event types for the extension
+export type ExtensionEventType = 
+  | 'TRANSLATE_IMAGE'
+  | 'TRANSLATION_COMPLETE'
+  | 'SETTINGS_UPDATE'
+  | 'ERROR'
+  | 'GET_API_KEYS'
+  | 'SAVE_API_KEYS'
+  | 'TEST_API_KEY'
+  | 'SESSION_START'
+  | 'SESSION_END'
+  | 'OCR_COMPLETE'
+  | 'OVERLAY_RENDERED'
+  | 'CACHE_UPDATED';
+
+// API Response types
+export interface APIResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: any;
+  };
+  meta?: {
+    requestId: string;
+    timestamp: number;
+    processingTime: number;
+  };
+}
+
+export interface TranslationAPIResponse extends APIResponse<Translation[]> {
+  data: Translation[];
+}
+
+export interface LanguageDetectionResponse extends APIResponse<Language> {
+  data: Language;
+  confidence: number;
+}
+
+export interface UsageStatsResponse extends APIResponse {
+  data: {
+    currentPeriod: {
+      imagesTranslated: number;
+      charactersTranslated: number;
+      apiCalls: number;
+    };
+    limits: RateLimitSettings;
+    remaining: {
+      images: number;
+      characters: number;
+      apiCallsToday: number;
+    };
+  };
+}
+
+
+
+
+
+

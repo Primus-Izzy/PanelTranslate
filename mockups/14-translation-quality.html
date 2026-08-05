@@ -1,0 +1,242 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Translation Quality</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:14px; padding:0 24px; height:56px; background:var(--surface); border-bottom:1px solid var(--border); }
+  .logo-icon { width:28px; height:28px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .logo-text { font-size:16px; font-weight:700; } .logo-text span { color:var(--accent); }
+  .nav-spacer { flex:1; }
+  .btn { padding:7px 16px; border-radius:var(--radius); font-size:12px; font-weight:600; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:11px; border-radius:5px; }
+  .btn-success { background:var(--success); color:#fff; }
+  textarea { padding:9px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); color:var(--ink); font-family:'Inter',sans-serif; font-size:13px; outline:none; width:100%; resize:vertical; min-height:60px; }
+  textarea:focus { border-color:var(--primary); }
+
+  .main { max-width:1000px; margin:0 auto; padding:28px 24px; }
+  .section-label { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; }
+
+  /* Quality mode cards -->
+  .mode-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
+  .mode-card { background:var(--surface2); border:2px solid var(--border); border-radius:var(--radius); padding:16px; cursor:pointer; transition:all 0.15s; }
+  .mode-card:hover { border-color:var(--primary); }
+  .mode-card.selected { border-color:var(--primary); background:rgba(59,130,246,0.08); }
+  .mode-icon { font-size:28px; margin-bottom:10px; }
+  .mode-name { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+  .mode-price { font-size:10px; padding:2px 7px; border-radius:100px; font-weight:700; }
+  .mp-free { background:rgba(34,197,94,0.15); color:var(--success); }
+  .mp-free-hybrid { background:rgba(6,182,212,0.15); color:var(--accent); }
+  .mp-premium { background:rgba(245,158,11,0.15); color:var(--warning); }
+  .mode-desc { font-size:12px; color:var(--ink3); line-height:1.5; }
+  .mode-quality-bar { height:5px; background:var(--border); border-radius:100px; overflow:hidden; margin-top:10px; }
+  .mode-quality-fill { height:100%; border-radius:100px; }
+  .mq-low { background:var(--warning); }
+  .mq-med { background:var(--primary); }
+  .mq-high { background:var(--success); }
+
+  /* Side-by-side comparison */
+  .compare-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  .compare-col { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:14px; }
+  .compare-header { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px; }
+  .original-text { font-size:14px; color:#ddd; font-style:italic; background:rgba(0,0,0,0.2); padding:8px 10px; border-radius:6px; line-height:1.5; }
+  .translated-text { font-size:14px; color:var(--ink); background:rgba(59,130,246,0.06); padding:8px 10px; border-radius:6px; line-height:1.5; border:1px solid rgba(59,130,246,0.15); }
+  .quality-score { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; margin-top:8px; padding:3px 8px; border-radius:100px; }
+  .qs-good { background:rgba(34,197,94,0.12); color:var(--success); }
+  .qs-ok { background:rgba(59,130,246,0.12); color:var(--primary); }
+  .qs-poor { background:rgba(245,158,11,0.12); color:var(--warning); }
+
+  /* Corrections -->
+  .correction-item { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid rgba(30,58,95,0.5); }
+  .corr-num { width:24px; height:24px; border-radius:50%; background:rgba(59,130,246,0.15); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--primary); flex-shrink:0; }
+  .corr-info { flex:1; }
+  .corr-original { font-size:12px; color:var(--ink3); margin-bottom:3px; }
+  .corr-correction { font-size:12px; color:var(--success); margin-bottom:3px; }
+  .corr-meta { font-size:10px; color:var(--ink3); }
+  .corr-status { font-size:10px; font-weight:700; padding:2px 7px; border-radius:100px; }
+  .cs-pending { background:rgba(245,158,11,0.12); color:var(--warning); }
+  .cs-approved { background:rgba(34,197,94,0.12); color:var(--success); }
+
+  /* Score -->
+  .score-display { display:flex; align-items:center; gap:20px; }
+  .score-num { font-size:56px; font-weight:800; color:var(--primary); line-height:1; }
+  .score-out { font-size:20px; color:var(--ink3); font-weight:400; margin-top:8px; }
+  .stars { font-size:24px; color:var(--warning); letter-spacing:3px; }
+  .score-based { font-size:12px; color:var(--ink3); margin-top:4px; }
+  .trend-chart { display:flex; align-items:flex-end; gap:6px; height:50px; }
+  .trend-bar { flex:1; border-radius:3px 3px 0 0; min-height:2px; background:rgba(59,130,246,0.3); }
+
+  /* Confidence badge -->
+  .conf-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:100px; font-size:10px; font-weight:700; }
+  .conf-high { background:rgba(34,197,94,0.12); color:var(--success); }
+  .conf-low { background:rgba(245,158,11,0.12); color:var(--warning); }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="logo-icon">🌐</div>
+  <div class="logo-text">Panel<span>Translate</span></div>
+  <span style="color:var(--ink3);">›</span>
+  <span style="font-size:14px;font-weight:600;color:var(--ink2);">Translation Quality Settings</span>
+  <div class="nav-spacer"></div>
+  <button class="btn btn-primary btn-sm">Save Quality Settings</button>
+</div>
+
+<div class="main">
+
+  <!-- Quality modes -->
+  <div class="section-label">Translation Quality Mode</div>
+  <div class="mode-grid">
+    <div class="mode-card">
+      <div class="mode-icon">⚡</div>
+      <div class="mode-name">Fast <span class="mode-price mp-free">Free</span></div>
+      <div class="mode-desc">Google Translate API. Instant results, lower quality for nuanced text. Best for action captions and simple dialogue.</div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:6px;">Response time: ~300ms</div>
+      <div class="mode-quality-bar"><div class="mode-quality-fill mq-low" style="width:55%;"></div></div>
+      <div style="font-size:10px;color:var(--ink3);margin-top:3px;">Quality: 55%</div>
+    </div>
+    <div class="mode-card selected">
+      <div class="mode-icon">⚖️</div>
+      <div class="mode-name">Balanced <span class="mode-price mp-free-hybrid">Hybrid</span></div>
+      <div class="mode-desc">Google Translate + post-processing pipeline. Improves contextual accuracy. Currently active.</div>
+      <div style="font-size:11px;color:var(--primary);margin-top:6px;">Response time: ~600ms · <strong>Currently active</strong></div>
+      <div class="mode-quality-bar"><div class="mode-quality-fill mq-med" style="width:78%;"></div></div>
+      <div style="font-size:10px;color:var(--ink3);margin-top:3px;">Quality: 78%</div>
+    </div>
+    <div class="mode-card">
+      <div class="mode-icon">💎</div>
+      <div class="mode-name">Premium <span class="mode-price mp-premium">DeepL</span></div>
+      <div class="mode-desc">DeepL Pro API. Best quality for natural-sounding dialogue. Ideal for story-heavy manga. Requires API key.</div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:6px;">Response time: ~800ms</div>
+      <div class="mode-quality-bar"><div class="mode-quality-fill mq-high" style="width:94%;"></div></div>
+      <div style="font-size:10px;color:var(--ink3);margin-top:3px;">Quality: 94%</div>
+    </div>
+  </div>
+
+  <!-- Side-by-side comparison -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Quality Comparison, Same Text, 3 Engines</div>
+    <div class="compare-grid">
+      <div class="compare-col">
+        <div class="compare-header">Original (Japanese)</div>
+        <div class="original-text">「待て！お前はまだ本当の力を見せていない。なぜ隠している？」</div>
+      </div>
+      <div class="compare-col">
+        <div class="compare-header">Fast (Google)</div>
+        <div class="translated-text">"Wait! You haven't shown your real power yet. Why are you hiding it?"</div>
+        <span class="quality-score qs-ok">78%, Accurate but stiff</span>
+      </div>
+      <div class="compare-col">
+        <div class="compare-header">Premium (DeepL)</div>
+        <div class="translated-text">"Hold on! You still haven't revealed your true strength. What are you hiding?"</div>
+        <span class="quality-score qs-good">96%, Natural, dramatic</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overall quality score -->
+  <div class="card">
+    <div style="display:flex;gap:24px;align-items:flex-start;">
+      <div>
+        <div class="section-label">Your Quality Score</div>
+        <div class="score-display">
+          <div>
+            <div class="score-num">8.4<span class="score-out">/10</span></div>
+            <div class="stars">★★★★½</div>
+            <div class="score-based">Based on 312 user ratings this month</div>
+          </div>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <div class="section-label">Monthly Trend</div>
+        <div class="trend-chart">
+          <div class="trend-bar" style="height:60%;"></div>
+          <div class="trend-bar" style="height:72%;"></div>
+          <div class="trend-bar" style="height:68%;"></div>
+          <div class="trend-bar" style="height:75%;"></div>
+          <div class="trend-bar" style="height:70%;"></div>
+          <div class="trend-bar" style="height:80%;background:rgba(59,130,246,0.6);"></div>
+          <div class="trend-bar" style="height:84%;background:var(--primary);"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink3);margin-top:3px;"><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span></div>
+      </div>
+      <div style="flex:1;">
+        <div class="section-label">Settings</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="flex:1;font-size:12px;color:var(--ink2);">Flag uncertain translations</div>
+            <div style="width:36px;height:20px;border-radius:100px;background:var(--primary);cursor:pointer;position:relative;"><div style="position:absolute;top:3px;left:19px;width:14px;height:14px;border-radius:50%;background:#fff;"></div></div>
+          </div>
+          <div style="font-size:11px;color:var(--ink3);">Shows a confidence badge on each overlay when confidence is below 80%</div>
+          <div class="conf-badge conf-high" style="align-self:flex-start;">✓ High confidence (95%)</div>
+          <div class="conf-badge conf-low" style="align-self:flex-start;">⚠ Low confidence (62%)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Community corrections -->
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-size:14px;font-weight:600;color:var(--ink);">Community Corrections</div>
+      <button class="btn btn-ghost btn-sm">View All 3 My Corrections</button>
+    </div>
+    <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">Report bad translations. Accepted corrections improve quality for everyone.</div>
+    <div class="correction-item">
+      <div class="corr-num">1</div>
+      <div class="corr-info">
+        <div class="corr-original">Original translation: "I will fight you to death!"</div>
+        <div class="corr-correction">Your correction: "I'll fight you to the last breath!"</div>
+        <div class="corr-meta">One Piece Chapter 1112 · Panel 3 · May 15, 2026</div>
+      </div>
+      <span class="corr-status cs-approved">✓ Accepted</span>
+    </div>
+    <div class="correction-item">
+      <div class="corr-num">2</div>
+      <div class="corr-info">
+        <div class="corr-original">Original translation: "Your swordsmanship is amazing"</div>
+        <div class="corr-correction">Your correction: "Your swordsmanship is truly extraordinary"</div>
+        <div class="corr-meta">Demon Slayer Chapter 89 · Panel 5 · May 8, 2026</div>
+      </div>
+      <span class="corr-status cs-pending">Pending review</span>
+    </div>
+    <div class="correction-item" style="border-bottom:none;">
+      <div class="corr-num">3</div>
+      <div class="corr-info">
+        <div class="corr-original">Original translation: "He was dangerous from the start"</div>
+        <div class="corr-correction">Your correction: "He was a threat from the very beginning"</div>
+        <div class="corr-meta">Attack on Titan Chapter 139 · Panel 8 · Apr 28, 2026</div>
+      </div>
+      <span class="corr-status cs-pending">Pending review</span>
+    </div>
+
+    <!-- Report form -->
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+      <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:8px;">Submit a Correction</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <div><label style="font-size:11px;color:var(--ink2);display:block;margin-bottom:4px;">Incorrect translation</label><textarea placeholder="What does it currently say?" rows="2"></textarea></div>
+        <div><label style="font-size:11px;color:var(--ink2);display:block;margin-bottom:4px;">Correct translation</label><textarea placeholder="What should it say?" rows="2"></textarea></div>
+      </div>
+      <button class="btn btn-primary btn-sm">Submit Correction</button>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

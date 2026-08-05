@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background gradient -->
+  <defs>
+    <linearGradient id="bg-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Main background -->
+  <rect width="128" height="128" rx="16" ry="16" fill="url(#bg-gradient)"/>
+  
+  <!-- Panel/Comic bubble shape -->
+  <rect x="16" y="32" width="96" height="64" rx="8" ry="8" 
+        fill="white" opacity="0.9" stroke="none"/>
+  
+  <!-- Translation arrows -->
+  <g stroke="white" stroke-width="8" fill="none" opacity="0.8">
+    <!-- Left arrow -->
+    <line x1="32" y1="64" x2="48" y2="64"/>
+    <polyline points="40,56 48,64 40,72"/>
+    
+    <!-- Right arrow -->
+    <line x1="80" y1="64" x2="96" y2="64"/>
+    <polyline points="88,56 96,64 88,72"/>
+  </g>
+  
+  <!-- Text representation -->
+  <g fill="#667eea" opacity="0.6">
+    <!-- Original text (wavy lines representing Japanese/other scripts) -->
+    <path d="M32 56 Q40 57.6 48 56" 
+          stroke="#667eea" stroke-width="4" fill="none"/>
+    <path d="M32 64 Q40 70.4 48 64" 
+          stroke="#667eea" stroke-width="4" fill="none"/>
+    
+    <!-- Translated text (straight lines representing Latin) -->
+    <line x1="80" y1="56" x2="96" y2="56" 
+          stroke="#667eea" stroke-width="4"/>
+    <line x1="80" y1="64" x2="96" y2="64" 
+          stroke="#667eea" stroke-width="4"/>
+  </g>
+  
+  
+  <!-- Small "PT" text for larger icons -->
+  <text x="64" y="112" text-anchor="middle" 
+        font-family="Arial, sans-serif" font-size="16" 
+        font-weight="bold" fill="white" opacity="0.8">PT</text>
+  
+</svg>

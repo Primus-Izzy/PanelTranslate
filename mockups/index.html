@@ -1,0 +1,467 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelTranslate, Mockup Gallery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0F172A; --surface: #1E293B; --surface2: #0F2240;
+      --primary: #3B82F6; --primary-dark: #2563EB; --primary-light: #DBEAFE;
+      --accent: #06B6D4; --accent2: #22D3EE;
+      --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+      --ink: #F8FAFC; --ink2: #CBD5E1; --ink3: #64748B;
+      --border: #1E3A5F; --radius: 8px; --radius-popup: 12px;
+    }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+    /* Header */
+    .gallery-header {
+      background: linear-gradient(135deg, #0F172A 0%, #0F2240 60%, #1a1040 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 48px 32px 40px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .gallery-header::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(59,130,246,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .logo-row {
+      display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 16px;
+    }
+    .logo-icon {
+      width: 52px; height: 52px; background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 14px; display: flex; align-items: center; justify-content: center;
+      font-size: 26px; box-shadow: 0 0 24px rgba(59,130,246,0.4);
+    }
+    .logo-text { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent); }
+    .gallery-tagline { font-size: 15px; color: var(--ink3); margin-bottom: 6px; }
+    .gallery-stats {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25);
+      padding: 8px 20px; border-radius: 40px; font-size: 13px; color: var(--ink2);
+      margin-top: 10px;
+    }
+    .gallery-stats .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+
+    /* Filters */
+    .filter-bar {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 24px 32px 8px; flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 8px 20px; border-radius: 40px; font-family: 'Inter', sans-serif;
+      font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink2); transition: all 0.2s;
+    }
+    .filter-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-btn.active {
+      background: var(--primary); border-color: var(--primary); color: #fff;
+      box-shadow: 0 0 16px rgba(59,130,246,0.35);
+    }
+
+    /* Grid */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px; padding: 28px 32px;
+      max-width: 1400px; margin: 0 auto;
+    }
+    .section-heading {
+      grid-column: 1 / -1;
+      font-size: 10px; font-weight: 700; color: var(--ink3);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      display: flex; align-items: center; gap: 10px;
+      padding-top: 8px;
+    }
+    .section-heading::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-popup); overflow: hidden;
+      transition: all 0.25s; position: relative;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary);
+      box-shadow: 0 16px 48px rgba(59,130,246,0.15);
+    }
+    .card-thumb {
+      height: 200px; position: relative; overflow: hidden;
+      background: var(--surface2); display: flex; align-items: center; justify-content: center;
+    }
+    .thumb-inner {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      font-size: 56px; position: relative;
+    }
+    .thumb-label {
+      position: absolute; bottom: 10px; left: 10px;
+      background: rgba(15,23,42,0.85); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 20px; font-size: 11px; color: var(--ink2);
+    }
+    .card-body { padding: 20px; }
+    .card-num {
+      font-size: 11px; font-weight: 600; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
+    }
+    .card-title { font-size: 16px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+    .card-desc { font-size: 13px; color: var(--ink3); line-height: 1.55; margin-bottom: 14px; }
+    .card-footer {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .badge {
+      padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    }
+    .badge-success { background: rgba(34,197,94,0.15); color: var(--success); }
+    .badge-primary { background: rgba(59,130,246,0.15); color: var(--primary); }
+    .tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag {
+      padding: 3px 9px; border-radius: 20px; font-size: 11px;
+      background: rgba(255,255,255,0.05); color: var(--ink3); border: 1px solid var(--border);
+    }
+    .open-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--primary); font-size: 13px; font-weight: 500;
+      text-decoration: none; transition: color 0.2s;
+    }
+    .open-link:hover { color: var(--accent); }
+    .open-link svg { width: 14px; height: 14px; }
+
+    /* Thumb backgrounds */
+    .t1 { background: linear-gradient(135deg, #0F2240 0%, #1E3A5F 100%); }
+    .t2 { background: linear-gradient(135deg, #1a1040 0%, #2d1b69 100%); }
+    .t3 { background: linear-gradient(135deg, #0c2a1a 0%, #1a4a2e 100%); }
+    .t4 { background: linear-gradient(135deg, #1a2240 0%, #0F2240 100%); }
+    .t5 { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); }
+    .t6 { background: linear-gradient(135deg, #0d1b2a 0%, #1b2838 100%); }
+    .t7 { background: linear-gradient(135deg, #0f1923 0%, #1e2d3d 100%); }
+    .t8 { background: linear-gradient(135deg, #0a1628 0%, #112240 100%); }
+    .t9 { background: linear-gradient(135deg, #1a0a2e 0%, #2d1b47 100%); }
+    .t10 { background: linear-gradient(135deg, #0a2218 0%, #1a3828 100%); }
+    .t11 { background: linear-gradient(135deg, #1a1040 0%, #0f1a40 100%); }
+    .t12 { background: linear-gradient(135deg, #0f1423 0%, #1e2845 100%); }
+    .t13 { background: linear-gradient(135deg, #0a1830 0%, #112048 100%); }
+    .t14 { background: linear-gradient(135deg, #1a2a10 0%, #2a3820 100%); }
+    .t15 { background: linear-gradient(135deg, #180a28 0%, #2d1540 100%); }
+    .t16 { background: linear-gradient(135deg, #0a2030 0%, #1b3a4e 100%); }
+    .t17 { background: linear-gradient(135deg, #1a0a18 0%, #2a1530 100%); }
+    .t18 { background: linear-gradient(135deg, #0a1a30 0%, #122040 100%); }
+
+    /* Footer */
+    .gallery-footer {
+      text-align: center; padding: 40px 32px;
+      border-top: 1px solid var(--border); color: var(--ink3); font-size: 13px;
+    }
+    .gallery-footer strong { color: var(--ink2); }
+
+    svg-ico { display: inline-block; }
+  </style>
+</head>
+<body>
+
+  <header class="gallery-header">
+    <div class="logo-row">
+      <div class="logo-icon">🌐</div>
+      <div class="logo-text">Panel<span>Translate</span></div>
+    </div>
+    <p class="gallery-tagline">Auto-translate manga panels, memes, infographics &amp; screenshots, right in your browser</p>
+    <div class="gallery-stats">
+      <span class="dot"></span>
+      19 screens &nbsp;·&nbsp; OCR + Translation &nbsp;·&nbsp; For Manga Readers Worldwide
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <button class="filter-btn active">All</button>
+    <button class="filter-btn">Extension UI</button>
+    <button class="filter-btn">Settings</button>
+    <button class="filter-btn">Marketing</button>
+  </div>
+
+  <div class="gallery-grid">
+
+    <div class="section-heading">Original Screens (01–08)</div>
+
+    <div class="card">
+      <div class="card-thumb t1"><div class="thumb-inner">🔌<div class="thumb-label">Extension Popup · 380px wide</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 01</div>
+        <div class="card-title">Extension Popup</div>
+        <div class="card-desc">Quick-access popup panel with auto-translate toggle, language selector, engine choice, live page stats, and session counters.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Extension UI</span><span class="tag">OCR</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="01-popup.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t2"><div class="thumb-inner">⚙️<div class="thumb-label">Options Page · Full Settings</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 02</div>
+        <div class="card-title">Options Settings</div>
+        <div class="card-desc">Full browser-style settings page with tabs for General, Translation Engines, Overlay Style, Performance, Advanced, and About.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Config</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="02-options.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t3"><div class="thumb-inner">📖<div class="thumb-label">Live Demo · Manga Reader</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 03</div>
+        <div class="card-title">Auto-Translate Demo</div>
+        <div class="card-desc">Extension active on a manga page, panels with translated speech bubble overlays, confidence scores, and the translation indicator bar.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Extension UI</span><span class="tag">Demo</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="03-demo-page.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t4"><div class="thumb-inner">📂<div class="thumb-label">Local File Translator</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 04</div>
+        <div class="card-title">Local File Translator</div>
+        <div class="card-desc">Drag-and-drop local image/PDF translator with overlay preview, language detection, confidence scores, and download options.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Extension UI</span><span class="tag">Upload</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="04-local-file.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t5"><div class="thumb-inner">🕐<div class="thumb-label">Translation History</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 05</div>
+        <div class="card-title">Translation History</div>
+        <div class="card-desc">Searchable, filterable history log of all past translations, with thumbnails, source URLs, language pairs, word counts, and export tools.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Data</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="05-history.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t6"><div class="thumb-inner">🚀<div class="thumb-label">Marketing Landing Page</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 06</div>
+        <div class="card-title">Marketing Landing</div>
+        <div class="card-desc">Public install page with hero, features, how-it-works, supported sites, testimonials, and browser install CTAs.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Marketing</span><span class="tag">Public</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="06-landing.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t7"><div class="thumb-inner">👋<div class="thumb-label">Onboarding Flow</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 07</div>
+        <div class="card-title">Onboarding Flow</div>
+        <div class="card-desc">Post-install first-run experience, 4-step wizard for language selection, engine setup, and initial translation trial.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Marketing</span><span class="tag">UX Flow</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="07-onboarding.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t8"><div class="thumb-inner">📊<div class="thumb-label">API Status Dashboard</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 08</div>
+        <div class="card-title">API Status Dashboard</div>
+        <div class="card-desc">Advanced engine health dashboard, quota usage, request latency charts, live request log, and error tracking for all translation engines.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Advanced</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="08-api-status.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="section-heading">New Screens (09–18)</div>
+
+    <div class="card">
+      <div class="card-thumb t9"><div class="thumb-inner">🌐<div class="thumb-label">Site Rules Manager</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 09</div>
+        <div class="card-title">Site Whitelist & Blacklist</div>
+        <div class="card-desc">Per-site translation rules: 8 manga sites on whitelist, 5 blocked, custom CSS selector rules, browser history import.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Sites</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="09-site-whitelist.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t10"><div class="thumb-inner">⌨️<div class="thumb-label">Keyboard Shortcuts</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 10</div>
+        <div class="card-title">Keyboard Shortcuts</div>
+        <div class="card-desc">8 default shortcuts, click-to-remap interface, conflict detection, mobile gestures (swipe right, long press).</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">UX</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="10-keyboard-shortcuts.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t11"><div class="thumb-inner">🔤<div class="thumb-label">Font Matching</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 11</div>
+        <div class="card-title">Font Matching & Overlay Style</div>
+        <div class="card-desc">Match site fonts (Bangers detected on MangaDex), 12 manga font library, size/spacing/color sliders, live bubble preview.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Style</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="11-font-matching.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t12"><div class="thumb-inner">📖<div class="thumb-label">Manga Reader Mode</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 12</div>
+        <div class="card-title">Manga Reader Mode</div>
+        <div class="card-desc">Chapter Mode with RTL reading, full-page translation, panel border detection, chapter cache, keyboard nav.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Extension UI</span><span class="tag">Manga</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="12-manga-reader-mode.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t13"><div class="thumb-inner">📦<div class="thumb-label">Batch Pre-Translation</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 13</div>
+        <div class="card-title">Batch Chapter Pre-Translation</div>
+        <div class="card-desc">Pre-translate 47 pages × 282 images before reading. Progress grid, volume mode, 5-chapter cache history.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Extension UI</span><span class="tag">Batch</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="13-batch-chapter.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t14"><div class="thumb-inner">⭐<div class="thumb-label">Quality Settings</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 14</div>
+        <div class="card-title">Translation Quality & Feedback</div>
+        <div class="card-desc">Fast/Balanced/Premium quality modes, side-by-side comparison, community corrections, confidence badges, rating 8.4/10.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Quality</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="14-translation-quality.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t15"><div class="thumb-inner">✈️<div class="thumb-label">Offline Mode Setup</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 15</div>
+        <div class="card-title">Offline OCR & Translation</div>
+        <div class="card-desc">Download 278MB of models, 5 languages offline (JP/KR/CN/ES/EN), 78% vs 94% accuracy comparison, auto-detect mode.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Offline</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="15-offline-mode.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t16"><div class="thumb-inner">🤝<div class="thumb-label">Community Cache</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 16</div>
+        <div class="card-title">Community Translation Sharing</div>
+        <div class="card-desc">2.4M cached translations, your 847 contributions, vote up/down, private scanlation groups with invite links.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Community</span><span class="tag">Settings</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="16-collaboration.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t17"><div class="thumb-inner">🔒<div class="thumb-label">Privacy Controls</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 17</div>
+        <div class="card-title">Privacy & Data Settings</div>
+        <div class="card-desc">Collected vs not collected, data flow diagram, GDPR rights (delete/export), local storage inspector, opt-out controls.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Privacy</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="17-privacy-settings.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t18"><div class="thumb-inner">📤<div class="thumb-label">Export Options</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 18</div>
+        <div class="card-title">Translation Export Formats</div>
+        <div class="card-desc">Plain text / JSON / CSV / SRT / ePub export. Session selector, API endpoints, translator workflow (Weblate/Transifex).</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Settings</span><span class="tag">Export</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="18-export-formats.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-thumb t18"><div class="thumb-inner">📊<div class="thumb-label">Business Case</div></div></div>
+      <div class="card-body">
+        <div class="card-num">Screen 19</div>
+        <div class="card-title">Business Case</div>
+        <div class="card-desc">Translation-software market size, Free/Pro/Lifetime pricing, unit economics, and a TAM/SAM/SOM sizing for the product.</div>
+        <div class="card-footer">
+          <div class="tag-row"><span class="tag">Market</span><span class="tag">Model</span></div>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div style="margin-top:14px;"><a class="open-link" href="19-business-case.html">Open Screen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer class="gallery-footer">
+    <p><strong>PanelTranslate</strong>, Browser Extension Mockup Gallery &nbsp;·&nbsp; 19 Screens &nbsp;·&nbsp; OCR + Translation</p>
+    <p style="margin-top:8px; font-size:12px;">Built with pure HTML &amp; CSS, no frameworks · Designed for Manga Readers Worldwide</p>
+  </footer>
+
+</body>
+</html>

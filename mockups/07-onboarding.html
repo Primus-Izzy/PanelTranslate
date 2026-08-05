@@ -1,0 +1,360 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelTranslate, Welcome! Let's Get Started</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0F172A; --surface: #1E293B; --surface2: #0F2240;
+      --primary: #3B82F6; --primary-dark: #2563EB;
+      --accent: #06B6D4; --accent2: #22D3EE;
+      --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+      --ink: #F8FAFC; --ink2: #CBD5E1; --ink3: #64748B;
+      --border: #1E3A5F; --radius: 8px; --radius-popup: 12px;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg); color: var(--ink); min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+
+    /* Top bar */
+    .top-bar {
+      padding: 20px 48px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .top-logo { display: flex; align-items: center; gap: 12px; }
+    .top-logo-icon {
+      width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px;
+      box-shadow: 0 0 14px rgba(59,130,246,0.4);
+    }
+    .top-logo-text { font-size: 18px; font-weight: 700; }
+    .top-logo-text span { color: var(--accent); }
+    .skip-link { font-size: 13px; color: var(--ink3); text-decoration: none; transition: color 0.2s; }
+    .skip-link:hover { color: var(--ink2); }
+
+    /* Progress steps */
+    .progress-bar {
+      display: flex; align-items: center; justify-content: center; gap: 0;
+      padding: 28px 48px 0; max-width: 640px; margin: 0 auto; width: 100%;
+    }
+    .step {
+      display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1; position: relative;
+    }
+    .step-circle {
+      width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; position: relative; z-index: 1; transition: all 0.3s;
+    }
+    .step.done .step-circle {
+      background: var(--success); color: #fff;
+      box-shadow: 0 0 16px rgba(34,197,94,0.4);
+    }
+    .step.active .step-circle {
+      background: var(--primary); color: #fff;
+      box-shadow: 0 0 20px rgba(59,130,246,0.5);
+    }
+    .step.pending .step-circle {
+      background: var(--surface); border: 2px solid var(--border); color: var(--ink3);
+    }
+    .step-label { font-size: 12px; font-weight: 500; text-align: center; white-space: nowrap; }
+    .step.done .step-label { color: var(--success); }
+    .step.active .step-label { color: var(--primary); }
+    .step.pending .step-label { color: var(--ink3); }
+    /* Connector line */
+    .step:not(:last-child)::after {
+      content: ''; position: absolute; top: 20px; left: calc(50% + 20px);
+      width: calc(100% - 40px); height: 2px;
+      background: var(--border); z-index: 0; transition: background 0.3s;
+    }
+    .step.done:not(:last-child)::after { background: var(--success); }
+
+    /* Main area */
+    .main-area {
+      flex: 1; display: flex; align-items: flex-start;
+      justify-content: center; padding: 48px 32px; gap: 48px;
+      max-width: 1100px; margin: 0 auto; width: 100%;
+    }
+
+    /* Left panel, illustration */
+    .illus-panel {
+      width: 340px; flex-shrink: 0;
+    }
+    .illus-box {
+      width: 100%; height: 340px; border-radius: 16px;
+      background: linear-gradient(135deg, #1a3a6b 0%, #0f2240 60%, #1a1040 100%);
+      border: 1px solid var(--border); position: relative; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .illus-box::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 50% at 50% 40%, rgba(59,130,246,0.2) 0%, transparent 70%);
+    }
+    .illus-content { text-align: center; position: relative; z-index: 1; padding: 24px; }
+    .illus-emoji { font-size: 72px; display: block; margin-bottom: 16px; }
+    .illus-caption { font-size: 16px; font-weight: 600; color: var(--ink2); line-height: 1.5; }
+    .illus-subcap { font-size: 13px; color: var(--ink3); margin-top: 8px; line-height: 1.55; }
+
+    /* Right panel, content */
+    .content-panel { flex: 1; max-width: 560px; }
+    .step-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.25);
+      color: var(--primary); font-size: 12px; font-weight: 600;
+      padding: 5px 14px; border-radius: 40px; margin-bottom: 20px;
+    }
+    .content-title { font-size: 28px; font-weight: 700; margin-bottom: 10px; line-height: 1.2; }
+    .content-desc { font-size: 15px; color: var(--ink2); margin-bottom: 32px; line-height: 1.6; }
+
+    /* Language grid */
+    .lang-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 32px; }
+    .lang-btn {
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 12px 8px; text-align: center;
+      cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+    }
+    .lang-btn:hover { border-color: var(--primary); background: rgba(59,130,246,0.06); }
+    .lang-btn.selected { border-color: var(--primary); background: rgba(59,130,246,0.12); }
+    .lang-btn.selected .lang-flag { transform: scale(1.15); }
+    .lang-flag { font-size: 22px; display: block; transition: transform 0.2s; }
+    .lang-name { font-size: 11px; font-weight: 500; color: var(--ink2); }
+    .lang-btn.selected .lang-name { color: var(--primary); font-weight: 600; }
+    .selected-check {
+      display: none; position: absolute; top: 6px; right: 6px;
+      width: 16px; height: 16px; border-radius: 50%; background: var(--primary);
+      color: #fff; font-size: 9px; align-items: center; justify-content: center;
+    }
+    .lang-btn { position: relative; }
+    .lang-btn.selected .selected-check { display: flex; }
+
+    /* Selected display */
+    .selected-display {
+      background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.25);
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 28px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .selected-display-flag { font-size: 28px; }
+    .selected-display-text { flex: 1; }
+    .selected-display-label { font-size: 12px; color: var(--ink3); }
+    .selected-display-lang { font-size: 16px; font-weight: 600; color: var(--ink); }
+    .change-link { font-size: 12px; color: var(--primary); cursor: pointer; text-decoration: none; }
+
+    /* Action row */
+    .action-row { display: flex; align-items: center; gap: 12px; }
+    .btn-continue {
+      background: var(--primary); color: #fff; font-family: 'Inter', sans-serif;
+      font-size: 15px; font-weight: 600; padding: 13px 32px; border-radius: 40px;
+      border: none; cursor: pointer; transition: all 0.2s;
+      box-shadow: 0 4px 20px rgba(59,130,246,0.35); display: flex; align-items: center; gap: 8px;
+    }
+    .btn-continue:hover { background: var(--primary-dark); box-shadow: 0 6px 28px rgba(59,130,246,0.5); }
+    .btn-back { background: transparent; color: var(--ink3); font-family: 'Inter', sans-serif; font-size: 14px; padding: 12px 20px; border-radius: 40px; border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; }
+    .btn-back:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* Back link */
+    .gallery-link { position: fixed; bottom: 24px; right: 24px; color: var(--ink3); font-size: 12px; text-decoration: none; background: rgba(30,41,59,0.9); border: 1px solid var(--border); padding: 7px 14px; border-radius: 40px; backdrop-filter: blur(8px); transition: all 0.2s; }
+    .gallery-link:hover { color: var(--primary); border-color: var(--primary); }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="top-logo">
+      <div class="top-logo-icon">🌐</div>
+      <div class="top-logo-text">Panel<span>Translate</span></div>
+    </div>
+    <a class="skip-link" href="index.html">Skip onboarding →</a>
+  </div>
+
+  <!-- Progress Steps -->
+  <div class="progress-bar">
+    <div class="step done">
+      <div class="step-circle">✓</div>
+      <div class="step-label">Installed</div>
+    </div>
+    <div class="step active">
+      <div class="step-circle">2</div>
+      <div class="step-label">Configure Language</div>
+    </div>
+    <div class="step pending">
+      <div class="step-circle">3</div>
+      <div class="step-label">Set Up Engine</div>
+    </div>
+    <div class="step pending">
+      <div class="step-circle">4</div>
+      <div class="step-label">Try It</div>
+    </div>
+  </div>
+
+  <!-- Main Area -->
+  <div class="main-area">
+
+    <!-- Illustration -->
+    <div class="illus-panel">
+      <div class="illus-box">
+        <div class="illus-content">
+          <span class="illus-emoji">🌏</span>
+          <div class="illus-caption">Read manga in any language</div>
+          <div class="illus-subcap">PanelTranslate will auto-detect and translate every image you encounter as you browse.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step Content -->
+    <div class="content-panel">
+      <div class="step-badge">Step 2 of 4</div>
+      <h1 class="content-title">Choose your primary language</h1>
+      <p class="content-desc">All images and manga panels will be translated into this language. You can change it anytime from the extension popup.</p>
+
+      <!-- Selected Language Display -->
+      <div class="selected-display" id="selected-display">
+        <div class="selected-display-flag" id="sel-flag">🇬🇧</div>
+        <div class="selected-display-text">
+          <div class="selected-display-label">Your primary language is:</div>
+          <div class="selected-display-lang" id="sel-name">English</div>
+        </div>
+        <a class="change-link" id="change-link">Change ↓</a>
+      </div>
+
+      <!-- Language Grid -->
+      <div class="lang-grid" id="lang-grid">
+        <div class="lang-btn selected" data-flag="🇬🇧" data-name="English">
+          <span class="lang-flag">🇬🇧</span>
+          <span class="lang-name">English</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇪🇸" data-name="Spanish">
+          <span class="lang-flag">🇪🇸</span>
+          <span class="lang-name">Spanish</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇫🇷" data-name="French">
+          <span class="lang-flag">🇫🇷</span>
+          <span class="lang-name">French</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇩🇪" data-name="German">
+          <span class="lang-flag">🇩🇪</span>
+          <span class="lang-name">German</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇧🇷" data-name="Portuguese">
+          <span class="lang-flag">🇧🇷</span>
+          <span class="lang-name">Portuguese</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇮🇹" data-name="Italian">
+          <span class="lang-flag">🇮🇹</span>
+          <span class="lang-name">Italian</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇷🇺" data-name="Russian">
+          <span class="lang-flag">🇷🇺</span>
+          <span class="lang-name">Russian</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇨🇳" data-name="Chinese">
+          <span class="lang-flag">🇨🇳</span>
+          <span class="lang-name">Chinese</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇯🇵" data-name="Japanese">
+          <span class="lang-flag">🇯🇵</span>
+          <span class="lang-name">Japanese</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇰🇷" data-name="Korean">
+          <span class="lang-flag">🇰🇷</span>
+          <span class="lang-name">Korean</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇸🇦" data-name="Arabic">
+          <span class="lang-flag">🇸🇦</span>
+          <span class="lang-name">Arabic</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇮🇳" data-name="Hindi">
+          <span class="lang-flag">🇮🇳</span>
+          <span class="lang-name">Hindi</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇹🇭" data-name="Thai">
+          <span class="lang-flag">🇹🇭</span>
+          <span class="lang-name">Thai</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇻🇳" data-name="Vietnamese">
+          <span class="lang-flag">🇻🇳</span>
+          <span class="lang-name">Vietnamese</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇮🇩" data-name="Indonesian">
+          <span class="lang-flag">🇮🇩</span>
+          <span class="lang-name">Indonesian</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇵🇱" data-name="Polish">
+          <span class="lang-flag">🇵🇱</span>
+          <span class="lang-name">Polish</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇳🇱" data-name="Dutch">
+          <span class="lang-flag">🇳🇱</span>
+          <span class="lang-name">Dutch</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇸🇪" data-name="Swedish">
+          <span class="lang-flag">🇸🇪</span>
+          <span class="lang-name">Swedish</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇹🇷" data-name="Turkish">
+          <span class="lang-flag">🇹🇷</span>
+          <span class="lang-name">Turkish</span>
+          <div class="selected-check">✓</div>
+        </div>
+        <div class="lang-btn" data-flag="🇺🇦" data-name="Ukrainian">
+          <span class="lang-flag">🇺🇦</span>
+          <span class="lang-name">Ukrainian</span>
+          <div class="selected-check">✓</div>
+        </div>
+      </div>
+
+      <!-- Action Row -->
+      <div class="action-row">
+        <button class="btn-back">← Back</button>
+        <button class="btn-continue" id="continue-btn">Continue → Set Up Engine</button>
+      </div>
+    </div>
+
+  </div><!-- /main-area -->
+
+  <a class="gallery-link" href="index.html">← Mockup Gallery</a>
+
+  <script>
+    const langBtns = document.querySelectorAll('.lang-btn');
+    const selFlag = document.getElementById('sel-flag');
+    const selName = document.getElementById('sel-name');
+
+    langBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        langBtns.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selFlag.textContent = btn.dataset.flag;
+        selName.textContent = btn.dataset.name;
+      });
+    });
+
+    document.getElementById('continue-btn').addEventListener('click', () => {
+      // Navigate to next step in a real app
+      alert('Great choice! Next: Set Up Translation Engine...\n(Demo, navigate to next screen in real flow)');
+    });
+  </script>
+</body>
+</html>

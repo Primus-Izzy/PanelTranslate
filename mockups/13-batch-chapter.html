@@ -1,0 +1,289 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Batch Chapter Pre-Translation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:14px; padding:0 24px; height:56px; background:var(--surface); border-bottom:1px solid var(--border); }
+  .logo-icon { width:28px; height:28px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .logo-text { font-size:16px; font-weight:700; } .logo-text span { color:var(--accent); }
+  .nav-spacer { flex:1; }
+  .btn { padding:7px 16px; border-radius:var(--radius); font-size:12px; font-weight:600; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-primary:hover { opacity:0.9; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:11px; border-radius:5px; }
+  .btn-success { background:var(--success); color:#fff; }
+  input { padding:9px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); color:var(--ink); font-family:'Inter',sans-serif; font-size:13px; outline:none; }
+  input:focus { border-color:var(--primary); }
+  input::placeholder { color:var(--ink3); }
+
+  .main { max-width:900px; margin:0 auto; padding:28px 24px; }
+  .section-label { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; }
+
+  /* URL input */
+  .url-input-row { display:flex; gap:8px; margin-bottom:12px; }
+  .url-input { flex:1; }
+
+  /* Detected info -->
+  .detect-info { display:flex; align-items:center; gap:14px; padding:14px 16px; background:rgba(34,197,94,0.06); border:1px solid rgba(34,197,94,0.2); border-radius:8px; margin-bottom:14px; }
+  .detect-icon { font-size:24px; }
+  .detect-details { flex:1; }
+  .detect-title { font-size:14px; font-weight:600; color:var(--ink); margin-bottom:3px; }
+  .detect-meta { font-size:11px; color:var(--ink3); }
+
+  /* Queue info */
+  .queue-stat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .queue-stat { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px; text-align:center; }
+  .queue-stat-val { font-size:22px; font-weight:700; color:var(--primary); }
+  .queue-stat-lbl { font-size:10px; color:var(--ink3); font-weight:600; text-transform:uppercase; letter-spacing:0.05em; margin-top:3px; }
+
+  /* Progress -->
+  .progress-bar { height:10px; background:var(--border); border-radius:100px; overflow:hidden; margin-bottom:6px; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,var(--primary),var(--accent)); border-radius:100px; }
+  .progress-meta { display:flex; justify-content:space-between; font-size:11px; color:var(--ink3); }
+
+  /* History -->
+  .hist-item { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid rgba(30,58,95,0.5); }
+  .hist-item:last-child { border-bottom:none; }
+  .hist-manga { font-size:13px; font-weight:600; color:var(--ink); flex:1; }
+  .hist-chapter { font-size:11px; color:var(--ink3); margin-top:2px; }
+  .hist-size { font-size:11px; color:var(--accent); font-weight:600; }
+  .hist-date { font-size:10px; color:var(--ink3); }
+  .hist-status { font-size:10px; font-weight:700; padding:2px 7px; border-radius:100px; }
+  .hs-ready { background:rgba(34,197,94,0.12); color:var(--success); }
+  .hs-expired { background:rgba(100,116,139,0.12); color:var(--ink3); }
+
+  /* Toggle -->
+  .toggle { width:38px; height:22px; border-radius:100px; cursor:pointer; position:relative; flex-shrink:0; }
+  .toggle-on { background:var(--primary); }
+  .toggle-off { background:var(--border); }
+  .toggle::after { content:''; position:absolute; top:3px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  .toggle-on::after { left:19px; }
+  .toggle-off::after { left:3px; }
+  .toggle-row { display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid rgba(30,58,95,0.4); }
+  .toggle-label { font-size:13px; color:var(--ink2); flex:1; }
+  .toggle-sub { font-size:11px; color:var(--ink3); margin-top:2px; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="logo-icon">🌐</div>
+  <div class="logo-text">Panel<span>Translate</span></div>
+  <span style="color:var(--ink3);">›</span>
+  <span style="font-size:14px;font-weight:600;color:var(--ink2);">Batch Chapter Pre-Translation</span>
+  <div class="nav-spacer"></div>
+  <button class="btn btn-ghost btn-sm">← Back to Settings</button>
+</div>
+
+<div class="main">
+
+  <!-- Header -->
+  <div style="margin-bottom:20px;">
+    <div style="font-size:18px;font-weight:700;color:var(--ink);margin-bottom:6px;">Pre-translate an entire chapter or volume</div>
+    <div style="font-size:13px;color:var(--ink3);">Download and translate all pages in a chapter before you start reading. Works offline after first load.</div>
+  </div>
+
+  <!-- URL input -->
+  <div class="card">
+    <div class="section-label">Chapter URL</div>
+    <div class="url-input-row">
+      <input class="url-input" value="https://mangadex.org/chapter/a1b2c3d4-e5f6-7890-abcd-ef1234567890" />
+      <button class="btn btn-primary">🔍 Detect Pages</button>
+    </div>
+
+    <!-- Detection result -->
+    <div class="detect-info">
+      <div class="detect-icon">📖</div>
+      <div class="detect-details">
+        <div class="detect-title">The Rising of the Shield Hero, Chapter 47</div>
+        <div class="detect-meta">47 pages detected · MangaDex · Japanese · Est. 6 panels/page avg</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px;color:var(--ink3);">Est. images to translate</div>
+        <div style="font-size:20px;font-weight:700;color:var(--primary);">282</div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="queue-stat-grid">
+      <div class="queue-stat">
+        <div class="queue-stat-val">47</div>
+        <div class="queue-stat-lbl">Pages Found</div>
+      </div>
+      <div class="queue-stat">
+        <div class="queue-stat-val" style="color:var(--accent);">282</div>
+        <div class="queue-stat-lbl">Images to Translate</div>
+      </div>
+      <div class="queue-stat">
+        <div class="queue-stat-val" style="color:var(--warning);">~8 min</div>
+        <div class="queue-stat-lbl">Estimated Time</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Translation progress -->
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-size:14px;font-weight:600;color:var(--ink);">Translation Progress</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm">⏸ Pause</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger);">■ Cancel</button>
+      </div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" style="width:44%;"></div></div>
+    <div class="progress-meta">
+      <span>124 of 282 images translated (44%)</span>
+      <span style="color:var(--primary);">~4.8 min remaining</span>
+    </div>
+
+    <div style="margin-top:14px;display:flex;gap:20px;font-size:12px;color:var(--ink3);">
+      <span>Pages complete: <strong style="color:var(--ink);">20 / 47</strong></span>
+      <span>Cache size so far: <strong style="color:var(--ink);">21 MB</strong></span>
+      <span>Speed: <strong style="color:var(--ink);">31 img/min</strong></span>
+      <span>Errors: <strong style="color:var(--success);">0</strong></span>
+    </div>
+
+    <!-- Page-level progress -->
+    <div style="margin-top:14px;display:flex;gap:3px;flex-wrap:wrap;">
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;" title="Page 1, done"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--success);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--primary);cursor:pointer;box-shadow:0 0 0 2px rgba(59,130,246,0.4);" title="Page 21, translating"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+      <div style="width:16px;height:16px;border-radius:3px;background:var(--border);cursor:pointer;"></div>
+    </div>
+    <div style="font-size:10px;color:var(--ink3);margin-top:6px;">Each square = 1 page · Green = done · Blue = in progress · Gray = queued</div>
+
+    <div style="margin-top:12px;display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;font-size:12px;color:var(--ink3);">Open when chapter is fully pre-translated</div>
+      <div class="toggle toggle-on"></div>
+    </div>
+  </div>
+
+  <!-- Volume mode -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:6px;">Volume Mode, Pre-translate Next Chapters</div>
+    <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">Automatically pre-translate the next chapters in background while you read. Never wait for translations again.</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-primary">📦 Pre-translate Next 3 Chapters</button>
+      <button class="btn btn-ghost">Configure Volume Settings</button>
+      <div style="margin-left:auto;font-size:11px;color:var(--ink3);">Est. additional 852 images · ~24 min</div>
+    </div>
+  </div>
+
+  <!-- Batch history -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Pre-Translation History (5 chapters)</div>
+    <div class="hist-item">
+      <div style="font-size:20px;">📖</div>
+      <div style="flex:1;">
+        <div class="hist-manga">The Rising of the Shield Hero</div>
+        <div class="hist-chapter">Chapter 46 · 47 pages · 278 images</div>
+      </div>
+      <div class="hist-size">44 MB</div>
+      <div style="text-align:right;">
+        <div class="hist-status hs-ready">Cached ✓</div>
+        <div class="hist-date">May 20, 2026</div>
+      </div>
+      <button class="btn btn-ghost btn-sm">Read</button>
+    </div>
+    <div class="hist-item">
+      <div style="font-size:20px;">⚔️</div>
+      <div style="flex:1;">
+        <div class="hist-manga">Attack on Titan</div>
+        <div class="hist-chapter">Chapter 139 · 52 pages · 312 images</div>
+      </div>
+      <div class="hist-size">51 MB</div>
+      <div style="text-align:right;">
+        <div class="hist-status hs-ready">Cached ✓</div>
+        <div class="hist-date">May 15, 2026</div>
+      </div>
+      <button class="btn btn-ghost btn-sm">Read</button>
+    </div>
+    <div class="hist-item">
+      <div style="font-size:20px;">🌊</div>
+      <div style="flex:1;">
+        <div class="hist-manga">One Piece</div>
+        <div class="hist-chapter">Chapter 1112 · 19 pages · 114 images</div>
+      </div>
+      <div class="hist-size">19 MB</div>
+      <div style="text-align:right;">
+        <div class="hist-status hs-ready">Cached ✓</div>
+        <div class="hist-date">May 12, 2026</div>
+      </div>
+      <button class="btn btn-ghost btn-sm">Read</button>
+    </div>
+    <div class="hist-item">
+      <div style="font-size:20px;">🥊</div>
+      <div style="flex:1;">
+        <div class="hist-manga">Hajime no Ippo</div>
+        <div class="hist-chapter">Chapter 1448 · 24 pages · 144 images</div>
+      </div>
+      <div class="hist-size">22 MB</div>
+      <div style="text-align:right;">
+        <div class="hist-status hs-expired">Expired</div>
+        <div class="hist-date">Apr 28, 2026</div>
+      </div>
+      <button class="btn btn-ghost btn-sm">Re-cache</button>
+    </div>
+    <div class="hist-item">
+      <div style="font-size:20px;">🏋️</div>
+      <div style="flex:1;">
+        <div class="hist-manga">Dragon Ball Super</div>
+        <div class="hist-chapter">Chapter 101 · 38 pages · 228 images</div>
+      </div>
+      <div class="hist-size">38 MB</div>
+      <div style="text-align:right;">
+        <div class="hist-status hs-expired">Expired</div>
+        <div class="hist-date">Apr 20, 2026</div>
+      </div>
+      <button class="btn btn-ghost btn-sm">Re-cache</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;margin-top:4px;border-top:1px solid var(--border);">
+      <div style="font-size:12px;color:var(--ink3);">Total cache usage: <strong style="color:var(--ink);">174 MB</strong> of 500 MB limit</div>
+      <button class="btn btn-ghost btn-sm" style="color:var(--danger);">🗑 Clear All Cache</button>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

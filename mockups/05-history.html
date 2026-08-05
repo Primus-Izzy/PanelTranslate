@@ -1,0 +1,499 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelTranslate, Translation History</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0F172A; --surface: #1E293B; --surface2: #0F2240;
+      --primary: #3B82F6; --primary-dark: #2563EB;
+      --accent: #06B6D4;
+      --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+      --ink: #F8FAFC; --ink2: #CBD5E1; --ink3: #64748B;
+      --border: #1E3A5F; --radius: 8px; --radius-popup: 12px;
+    }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+    /* Nav */
+    .topnav {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 16px;
+    }
+    .topnav-logo { display: flex; align-items: center; gap: 10px; }
+    .topnav-icon { width: 28px; height: 28px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .topnav-name { font-size: 15px; font-weight: 700; }
+    .topnav-name span { color: var(--accent); }
+    .topnav-title { font-size: 14px; color: var(--ink3); margin-left: 8px; }
+    .topnav-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+    .back-link { color: var(--ink3); font-size: 13px; text-decoration: none; transition: color 0.2s; }
+    .back-link:hover { color: var(--primary); }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: var(--radius); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-ghost { background: transparent; color: var(--ink2); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-danger { background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid rgba(239,68,68,0.25); }
+    .btn-danger:hover { background: rgba(239,68,68,0.2); }
+
+    /* Main */
+    .main { max-width: 1200px; margin: 0 auto; padding: 32px; }
+
+    /* Header */
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+    .page-title { font-size: 24px; font-weight: 700; }
+    .page-subtitle { font-size: 14px; color: var(--ink3); margin-top: 4px; }
+    .header-actions { display: flex; gap: 10px; }
+
+    /* Stats bar */
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px;
+    }
+    .stat-val { font-size: 24px; font-weight: 700; color: var(--ink); }
+    .stat-label { font-size: 12px; color: var(--ink3); margin-top: 4px; }
+    .stat-change { font-size: 11px; color: var(--success); margin-top: 4px; }
+
+    /* Storage indicator */
+    .storage-bar-wrap {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; gap: 16px;
+    }
+    .storage-label { font-size: 13px; color: var(--ink2); white-space: nowrap; }
+    .storage-bar { flex: 1; height: 6px; background: var(--border); border-radius: 6px; }
+    .storage-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+    .storage-val { font-size: 12px; color: var(--ink3); white-space: nowrap; }
+
+    /* Filters */
+    .filter-bar {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .search-input {
+      flex: 1; min-width: 200px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink); font-family: 'Inter', sans-serif; font-size: 13px;
+      padding: 9px 14px 9px 36px; border-radius: var(--radius); outline: none;
+      transition: border-color 0.2s; position: relative;
+    }
+    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--ink3); pointer-events: none; }
+    .search-input:focus { border-color: var(--primary); }
+    .filter-select {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink2); font-family: 'Inter', sans-serif; font-size: 13px;
+      padding: 9px 28px 9px 12px; border-radius: var(--radius); cursor: pointer;
+      appearance: none; outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 8px center; background-size: 13px;
+      transition: border-color 0.2s;
+    }
+    .filter-select:hover { border-color: var(--primary); }
+
+    /* Table */
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-popup); overflow: hidden; }
+    .table-header-row {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .selected-info { font-size: 13px; color: var(--ink3); }
+    .selected-info strong { color: var(--ink2); }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      padding: 11px 14px; text-align: left;
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--ink3);
+      background: rgba(15,34,64,0.5); border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th:first-child { padding-left: 48px; }
+    tbody tr { border-bottom: 1px solid rgba(30,58,95,0.5); transition: background 0.15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(59,130,246,0.05); }
+    td { padding: 12px 14px; font-size: 13px; color: var(--ink2); vertical-align: middle; }
+    td:first-child { padding-left: 14px; }
+
+    /* Checkbox column */
+    .cb-col { width: 36px; text-align: center; }
+    .row-cb { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
+
+    /* Thumbnail */
+    .thumb-col { width: 52px; }
+    .row-thumb {
+      width: 44px; height: 44px; background: #111; border-radius: 6px;
+      border: 1px solid #222; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+
+    /* Source */
+    .source-cell { max-width: 200px; }
+    .source-url { font-size: 12px; color: var(--ink2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: block; }
+    .source-type { font-size: 11px; color: var(--ink3); margin-top: 2px; }
+
+    /* Lang pair */
+    .lang-pair { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+    .lang-arrow { color: var(--ink3); font-size: 11px; }
+
+    /* Score badge */
+    .score-badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; display: inline-block; }
+    .score-high { background: rgba(34,197,94,0.15); color: var(--success); }
+    .score-mid { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .score-low { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+    /* Engine badge */
+    .engine-badge { padding: 2px 8px; border-radius: 20px; font-size: 11px; border: 1px solid var(--border); color: var(--ink3); display: inline-block; }
+
+    /* Status */
+    .status-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .status-success .status-dot { background: var(--success); }
+    .status-success { color: var(--success); }
+    .status-warn .status-dot { background: var(--warning); }
+    .status-warn { color: var(--warning); }
+
+    /* Action buttons */
+    .action-cell { display: flex; gap: 5px; white-space: nowrap; }
+    .row-action {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      color: var(--ink3); font-family: 'Inter', sans-serif; font-size: 11px;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer; transition: all 0.2s;
+    }
+    .row-action:hover { border-color: var(--primary); color: var(--primary); }
+    .row-action.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* Pagination */
+    .pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px; border-top: 1px solid var(--border);
+    }
+    .pag-info { font-size: 13px; color: var(--ink3); }
+    .pag-btns { display: flex; gap: 6px; }
+    .pag-btn {
+      width: 32px; height: 32px; border-radius: 6px; font-family: 'Inter', sans-serif;
+      font-size: 13px; cursor: pointer; border: 1px solid var(--border);
+      background: transparent; color: var(--ink3); transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pag-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .pag-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <div class="topnav">
+    <div class="topnav-logo">
+      <div class="topnav-icon">🌐</div>
+      <div class="topnav-name">Panel<span>Translate</span></div>
+    </div>
+    <span class="topnav-title">Translation History</span>
+    <div class="topnav-right">
+      <a href="index.html" class="back-link">← Gallery</a>
+      <button class="btn btn-ghost">Export CSV</button>
+      <button class="btn btn-primary">📤 Export All History</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- Header -->
+    <div class="page-header">
+      <div>
+        <div class="page-title">Translation History</div>
+        <div class="page-subtitle">All images translated by PanelTranslate, searchable, filterable, exportable</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-ghost">🗑 Batch Delete</button>
+        <button class="btn btn-ghost">📋 Export CSV</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-val">1,284</div>
+        <div class="stat-label">Total translations</div>
+        <div class="stat-change">↑ 47 today</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">14</div>
+        <div class="stat-label">Languages used</div>
+        <div class="stat-change">JP, ZH, KO most common</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">92%</div>
+        <div class="stat-label">Avg. confidence</div>
+        <div class="stat-change">↑ 2% vs last week</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">841</div>
+        <div class="stat-label">Cache hits (saved)</div>
+        <div class="stat-change">$4.20 API cost saved</div>
+      </div>
+    </div>
+
+    <!-- Storage -->
+    <div class="storage-bar-wrap">
+      <div class="storage-label">Storage used:</div>
+      <div class="storage-bar"><div class="storage-fill" style="width: 31%;"></div></div>
+      <div class="storage-val">47 MB / 150 MB limit &nbsp;·&nbsp; <span style="color:var(--primary); cursor:pointer;">Clear cache</span></div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-bar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" type="text" placeholder="Search by URL, filename, or translated text…" />
+      </div>
+      <select class="filter-select">
+        <option>All Dates</option>
+        <option>Today</option>
+        <option>This Week</option>
+        <option>This Month</option>
+      </select>
+      <select class="filter-select">
+        <option>All Languages</option>
+        <option>JP → EN</option>
+        <option>ZH → EN</option>
+        <option>KO → EN</option>
+        <option>AR → EN</option>
+      </select>
+      <select class="filter-select">
+        <option>All Engines</option>
+        <option>Google Translate</option>
+        <option>DeepL</option>
+        <option>Tesseract OCR</option>
+      </select>
+      <select class="filter-select">
+        <option>All Sources</option>
+        <option>Web Page</option>
+        <option>Local File</option>
+        <option>Right-Click</option>
+      </select>
+      <select class="filter-select">
+        <option>Sort: Newest First</option>
+        <option>Sort: Oldest First</option>
+        <option>Sort: Highest Score</option>
+        <option>Sort: Most Words</option>
+      </select>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <div class="table-header-row">
+        <div class="selected-info"><strong>2</strong> of 1,284 selected</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-ghost" style="font-size:12px; padding:6px 12px;">Re-translate Selected</button>
+          <button class="btn btn-danger" style="font-size:12px; padding:6px 12px;">🗑 Delete Selected</button>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th class="cb-col"><input type="checkbox" class="row-cb" /></th>
+            <th class="thumb-col">Image</th>
+            <th>Source</th>
+            <th>Language</th>
+            <th>Date &amp; Time</th>
+            <th>Words</th>
+            <th>Confidence</th>
+            <th>Engine</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" checked /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">mangafox.com/one-piece/ch-1084/p3</span>
+              <span class="source-type">🌐 Web Page · Auto-translate</span>
+            </td>
+            <td><div class="lang-pair">🇯🇵 JP <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">21 May 2026<br/><span style="color:var(--ink3);">09:14 AM</span></span></td>
+            <td>34</td>
+            <td><span class="score-badge score-high">97%</span></td>
+            <td><span class="engine-badge">DeepL</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">🔗 Open</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" checked /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">manga-chapter-07.jpg</span>
+              <span class="source-type">📂 Local File</span>
+            </td>
+            <td><div class="lang-pair">🇯🇵 JP <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">21 May 2026<br/><span style="color:var(--ink3);">08:52 AM</span></span></td>
+            <td>23</td>
+            <td><span class="score-badge score-high">94%</span></td>
+            <td><span class="engine-badge">Google</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">View</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">webtoons.com/en/romance/love-alarm/ep-58</span>
+              <span class="source-type">🌐 Web Page · Auto-translate</span>
+            </td>
+            <td><div class="lang-pair">🇰🇷 KO <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">20 May 2026<br/><span style="color:var(--ink3);">11:30 PM</span></span></td>
+            <td>67</td>
+            <td><span class="score-badge score-high">91%</span></td>
+            <td><span class="engine-badge">DeepL</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">🔗 Open</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">reddit.com/r/ChineseLanguage (meme)</span>
+              <span class="source-type">🌐 Right-click · Manual</span>
+            </td>
+            <td><div class="lang-pair">🇨🇳 ZH <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">20 May 2026<br/><span style="color:var(--ink3);">7:14 PM</span></span></td>
+            <td>12</td>
+            <td><span class="score-badge score-mid">79%</span></td>
+            <td><span class="engine-badge">Google</span></td>
+            <td><div class="status-badge status-warn"><div class="status-dot"></div>Low conf.</div></td>
+            <td class="action-cell">
+              <button class="row-action">🔗 Open</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" /></td>
+            <td class="thumb-col"><div class="row-thumb">📄</div></td>
+            <td class="source-cell">
+              <span class="source-url">korean-webtoon-batch.pdf</span>
+              <span class="source-type">📂 Local File · PDF (12 pages)</span>
+            </td>
+            <td><div class="lang-pair">🇰🇷 KO <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">20 May 2026<br/><span style="color:var(--ink3);">2:08 PM</span></span></td>
+            <td>284</td>
+            <td><span class="score-badge score-high">88%</span></td>
+            <td><span class="engine-badge">DeepL</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">View</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">twitter.com/status/182736 (screenshot)</span>
+              <span class="source-type">🌐 Right-click · Manual</span>
+            </td>
+            <td><div class="lang-pair">🇯🇵 JP <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">19 May 2026<br/><span style="color:var(--ink3);">10:45 AM</span></span></td>
+            <td>48</td>
+            <td><span class="score-badge score-high">95%</span></td>
+            <td><span class="engine-badge">Tesseract</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">🔗 Open</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">infographic-arabic-tech.png</span>
+              <span class="source-type">📂 Local File</span>
+            </td>
+            <td><div class="lang-pair">🇸🇦 AR <span class="lang-arrow">→</span> 🇬🇧 EN</div></td>
+            <td><span style="font-size:12px;">19 May 2026<br/><span style="color:var(--ink3);">8:22 AM</span></span></td>
+            <td>109</td>
+            <td><span class="score-badge score-mid">82%</span></td>
+            <td><span class="engine-badge">Google</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">View</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="cb-col"><input type="checkbox" class="row-cb" /></td>
+            <td class="thumb-col"><div class="row-thumb">🖼️</div></td>
+            <td class="source-cell">
+              <span class="source-url">manga-raw.xyz/dragon-ball/super-ch-8</span>
+              <span class="source-type">🌐 Web Page · Auto-translate</span>
+            </td>
+            <td><div class="lang-pair">🇯🇵 JP <span class="lang-arrow">→</span> 🇪🇸 ES</div></td>
+            <td><span style="font-size:12px;">18 May 2026<br/><span style="color:var(--ink3);">3:55 PM</span></span></td>
+            <td>77</td>
+            <td><span class="score-badge score-high">93%</span></td>
+            <td><span class="engine-badge">DeepL</span></td>
+            <td><div class="status-badge status-success"><div class="status-dot"></div>Done</div></td>
+            <td class="action-cell">
+              <button class="row-action">🔗 Open</button>
+              <button class="row-action">⬇</button>
+              <button class="row-action danger">🗑</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Pagination -->
+      <div class="pagination">
+        <div class="pag-info">Showing 1–8 of 1,284 translations</div>
+        <div class="pag-btns">
+          <button class="pag-btn">‹</button>
+          <button class="pag-btn active">1</button>
+          <button class="pag-btn">2</button>
+          <button class="pag-btn">3</button>
+          <button class="pag-btn">…</button>
+          <button class="pag-btn">161</button>
+          <button class="pag-btn">›</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <script>
+    // Check-all toggle
+    const masterCb = document.querySelector('thead input[type=checkbox]');
+    const rowCbs = document.querySelectorAll('tbody .row-cb');
+    masterCb.addEventListener('change', () => {
+      rowCbs.forEach(cb => cb.checked = masterCb.checked);
+    });
+  </script>
+</body>
+</html>

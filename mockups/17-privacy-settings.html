@@ -1,0 +1,227 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Privacy Settings</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:14px; padding:0 24px; height:56px; background:var(--surface); border-bottom:1px solid var(--border); }
+  .logo-icon { width:28px; height:28px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .logo-text { font-size:16px; font-weight:700; } .logo-text span { color:var(--accent); }
+  .nav-spacer { flex:1; }
+  .btn { padding:7px 16px; border-radius:var(--radius); font-size:12px; font-weight:600; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:11px; border-radius:5px; }
+  .btn-danger { background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.25); color:#FCA5A5; }
+  .btn-danger:hover { background:var(--danger); color:#fff; }
+
+  .main { max-width:900px; margin:0 auto; padding:28px 24px; }
+  .section-label { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; }
+
+  /* Data collected / not collected -->
+  .data-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+  .data-col { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:16px; }
+  .data-col-title { font-size:13px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+  .dct-collected { color:var(--warning); }
+  .dct-notcollected { color:var(--success); }
+  .data-item { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid rgba(30,58,95,0.4); font-size:12px; color:var(--ink2); }
+  .data-item:last-child { border-bottom:none; }
+  .data-icon { flex-shrink:0; font-size:14px; width:18px; }
+
+  /* Flow diagram -->
+  .flow-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .flow-step { flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:10px 12px; text-align:center; }
+  .flow-step-icon { font-size:18px; margin-bottom:4px; }
+  .flow-step-label { font-size:11px; font-weight:600; color:var(--ink); }
+  .flow-step-sub { font-size:10px; color:var(--ink3); margin-top:2px; }
+  .flow-arrow { font-size:18px; color:var(--ink3); flex-shrink:0; }
+  .flow-highlight { border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.04); }
+  .flow-concern { border-color:rgba(245,158,11,0.3); background:rgba(245,158,11,0.04); }
+
+  /* LocalStorage inspector -->
+  .ls-table { width:100%; border-collapse:collapse; font-family:monospace; font-size:11px; }
+  .ls-table th { background:var(--surface2); padding:7px 10px; text-align:left; color:var(--ink3); font-size:10px; font-weight:700; border:1px solid var(--border); text-transform:uppercase; }
+  .ls-table td { padding:7px 10px; border:1px solid rgba(30,58,95,0.4); color:var(--ink2); font-size:11px; }
+  .ls-key { color:var(--primary); }
+  .ls-val { color:var(--ink2); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ls-size { color:var(--ink3); }
+
+  /* Toggle -->
+  .toggle { width:38px; height:22px; border-radius:100px; cursor:pointer; position:relative; flex-shrink:0; }
+  .toggle-on { background:var(--primary); }
+  .toggle-off { background:var(--border); }
+  .toggle::after { content:''; position:absolute; top:3px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  .toggle-on::after { left:19px; }
+  .toggle-off::after { left:3px; }
+  .toggle-row { display:flex; align-items:flex-start; gap:14px; padding:12px 0; border-bottom:1px solid rgba(30,58,95,0.4); }
+  .toggle-row:last-child { border-bottom:none; }
+  .toggle-info { flex:1; }
+  .toggle-name { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:3px; }
+  .toggle-desc { font-size:11px; color:var(--ink3); line-height:1.5; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="logo-icon">🌐</div>
+  <div class="logo-text">Panel<span>Translate</span></div>
+  <span style="color:var(--ink3);">›</span>
+  <span style="font-size:14px;font-weight:600;color:var(--ink2);">Privacy & Data Settings</span>
+  <div class="nav-spacer"></div>
+  <button class="btn btn-ghost btn-sm">← Settings</button>
+</div>
+
+<div class="main">
+
+  <!-- Data collected vs not collected -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">What Data We Collect vs. Don't Collect</div>
+    <div class="data-grid">
+      <div class="data-col">
+        <div class="data-col-title dct-collected">⚠️ Data Collected</div>
+        <div class="data-item"><div class="data-icon">🔗</div><div>Translation requests, image hashes only (not actual images). Used to build community cache.</div></div>
+        <div class="data-item"><div class="data-icon">⚙️</div><div>Settings preferences, engine choice, language pairs, quality mode. Stored locally only.</div></div>
+        <div class="data-item"><div class="data-icon">📊</div><div>Usage statistics, how often extension is used, which features activated. Anonymized and aggregated.</div></div>
+        <div class="data-item"><div class="data-icon">⭐</div><div>Translation ratings and corrections, to improve translation quality models.</div></div>
+      </div>
+      <div class="data-col">
+        <div class="data-col-title dct-notcollected">✓ Data NOT Collected</div>
+        <div class="data-item"><div class="data-icon">🖼️</div><div>The actual images you translate. Never sent, never stored. OCR runs locally.</div></div>
+        <div class="data-item"><div class="data-icon">🌐</div><div>Your browsing history. We don't know which websites you visit or pages you read.</div></div>
+        <div class="data-item"><div class="data-icon">👤</div><div>Personal information. No name, email, or account required to use PanelTranslate.</div></div>
+        <div class="data-item"><div class="data-icon">💬</div><div>Text content of pages you visit. Only image hashes and extracted text snippets from image OCR.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data flow diagram -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">How Your Data Flows</div>
+    <div class="flow-row">
+      <div class="flow-step flow-highlight">
+        <div class="flow-step-icon">🖼️</div>
+        <div class="flow-step-label">Your Image</div>
+        <div class="flow-step-sub">Stays on device</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step flow-highlight">
+        <div class="flow-step-icon">🔍</div>
+        <div class="flow-step-label">Local OCR</div>
+        <div class="flow-step-sub">Tesseract runs locally</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step flow-concern">
+        <div class="flow-step-icon">📝</div>
+        <div class="flow-step-label">Extracted Text</div>
+        <div class="flow-step-sub">Sent to translation API</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step flow-highlight">
+        <div class="flow-step-icon">🌐</div>
+        <div class="flow-step-label">Translation</div>
+        <div class="flow-step-sub">Text returned, no image stored</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step flow-highlight">
+        <div class="flow-step-icon">💬</div>
+        <div class="flow-step-label">Overlay Shown</div>
+        <div class="flow-step-sub">Rendered locally</div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--ink3);margin-top:10px;">Only the extracted text is ever sent to a third-party API. The actual image pixel data never leaves your device.</div>
+  </div>
+
+  <!-- Control panel -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Your Privacy Controls</div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-name">Usage Analytics</div>
+        <div class="toggle-desc">Send anonymous, aggregated usage statistics (feature used, not content) to help us improve the extension.</div>
+      </div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-name">Community Translation Cache</div>
+        <div class="toggle-desc">Share your translations (anonymous hash) to speed up translation for other users on the same images.</div>
+      </div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-name">Receive Community Translations</div>
+        <div class="toggle-desc">Use translations from the community cache instead of always calling the API (faster + saves quota).</div>
+      </div>
+      <div class="toggle toggle-on"></div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-name">Translation Quality Ratings</div>
+        <div class="toggle-desc">Allow your thumbs-up/down votes on community translations to be counted in quality rankings.</div>
+      </div>
+      <div class="toggle toggle-on"></div>
+    </div>
+  </div>
+
+  <!-- GDPR actions -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Your GDPR Rights</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;">
+        <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px;">Right to Deletion</div>
+        <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">Delete all data associated with your anonymous usage profile from our servers. Does not affect local data.</div>
+        <button class="btn btn-danger btn-sm">🗑 Delete All Server Data</button>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;">
+        <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px;">Data Export</div>
+        <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">Download a JSON file of all data stored about your usage in our system. Available within 48 hours.</div>
+        <button class="btn btn-ghost btn-sm">📤 Request Data Export</button>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;">
+        <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px;">Delete Local Data</div>
+        <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">Clear all extension data stored in your browser: settings, history, cached translations, preferences.</div>
+        <button class="btn btn-danger btn-sm">🗑 Clear Local Storage</button>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;">
+        <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px;">View Local Data</div>
+        <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">Inspect exactly what PanelTranslate has stored in your browser's local storage.</div>
+        <button class="btn btn-ghost btn-sm">🔍 Inspect Local Storage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LocalStorage inspector -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Local Storage Contents</div>
+    <div style="overflow-x:auto;">
+      <table class="ls-table">
+        <thead><tr><th>Key</th><th>Value (truncated)</th><th>Size</th></tr></thead>
+        <tbody>
+          <tr><td class="ls-key">pt_settings</td><td class="ls-val">{"engine":"balanced","lang_from":"ja","lang_to":"en",...}</td><td class="ls-size">2.1 KB</td></tr>
+          <tr><td class="ls-key">pt_history</td><td class="ls-val">[{url:"mangadex.org/...",timestamp:1716284...,...}]</td><td class="ls-size">48 KB</td></tr>
+          <tr><td class="ls-key">pt_cache_index</td><td class="ls-val">{"a1b2c3d4...":"Shield Hero Ch47 P3",...}</td><td class="ls-size">312 KB</td></tr>
+          <tr><td class="ls-key">pt_site_rules</td><td class="ls-val">{"mangadex.org":{"whitelist":true,"selector":".speech-bubble"},...}</td><td class="ls-size">4.2 KB</td></tr>
+          <tr><td class="ls-key">pt_font_settings</td><td class="ls-val">{"mangadex.org":{"font":"Bangers","size":1.0,...}}</td><td class="ls-size">1.8 KB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="font-size:11px;color:var(--ink3);margin-top:8px;">Total local storage used: <strong style="color:var(--ink);">368 KB</strong> of 5 MB browser limit</div>
+  </div>
+
+</div>
+
+</body>
+</html>

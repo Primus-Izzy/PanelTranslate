@@ -1,0 +1,145 @@
+# Changelog
+
+## [1.1.6] - 2026-08-04
+
+### Fixed
+
+- **Page-spanning overlays from near-empty OCR regions.** Tesseract occasionally returns a region covering most of a panel while holding only a stray character or two; the translation for it rendered as a band of text smeared across the artwork. Regions with three or fewer non-whitespace characters are now dropped when their box exceeds 30% of the image height or 50% of its width. Regions carrying real text are kept regardless of size. The rule now lives in an exported `dropSparseOversizedRegions` helper with its own unit tests, so it cannot go missing again.
+- **Chinese text was always labelled Japanese.** The language guess tested a range that included the shared Han block as part of its Japanese check, and that check ran first, which left the `zh` branch unreachable for anything written purely in Han. Japanese is now identified by kana and Korean by hangul, both of which belong to one language only, and Han falls through to Chinese. The detected language picks the overlay font, so Chinese panels were being drawn with Japanese fonts.
+
+### Changed
+
+- The Playwright suite can run outside CI again. Three things stopped it. `playwright.config.ts` was matching a stray Jest-style file in `tests/e2e/` whose `@jest/globals` import killed collection for the whole run; it now matches only `*.spec.ts`. The spec hardcoded a Linux Chromium path that cannot exist on a developer machine; the path is now overridable through `PW_CHROMIUM_PATH` and falls back to Playwright's bundled build. And `getServiceWorker` handed back whatever `context.serviceWorkers()` held, which for an idle MV3 worker is a dead handle whose `evaluate` either rejects or lands somewhere without `chrome.storage`; it now loads an extension page to restart the worker and waits for a handle that answers.
+
+  Note that the suite loads whatever sits in `dist/`, so run it against a clean `npm run build`. A personal build puts 56 MB of bundled traineddata there and `beforeAll` stops finishing.
+
+## [1.1.5] - 2026-08-04
+
+### Fixed
+
+- **Cross-origin hotlink-protected images finally fetch.** The chapter strips on sites like wfwf433 are cross-origin (canvas capture is tainted) AND referer-checked (a plain fetch gets 403), which defeated both halves of 1.1.4. The background now installs a temporary declarativeNetRequest session rule that sets the Referer header to the reader page for requests to that image host, fetches, then removes the rule. Applies to OCR, AI mode, and save-image composition. New `declarativeNetRequest` permission.
+- **"Successfully translated N images" no longer fires while translation is still running.** Translate Page awaited only the dispatch acknowledgement, not the pipeline. It now waits for each image's real outcome (overlay rendered, failed, or judged text-free) and reports true counts, e.g. "Translated 2 of 4 images; 2 failed".
+
+### Changed
+
+- **No more OS notification popups.** Success, failure, save, and cache toasts all live on the page now; the extension no longer sends system notifications for routine events.
+- Debug bridge: the content script prints a per-page token to the console; posting `{__ptDebug: <token>, action: 'translateAll' | 'translateImage'}` from devtools drives a translation without the context menu. Pages cannot read the console, so only someone with devtools access can use it.
+
+## [1.1.4] - 2026-08-04
+
+### Fixed
+
+- **"Failed to fetch image (403)" on hotlink-protected sites.** Most webtoon aggregators serve images to their own pages but refuse the extension's refererless re-download. The content script now captures the pixels the page already rendered (canvas at natural resolution, shipped as a data URL) and only falls back to a URL fetch when the canvas is cross-origin tainted. Applies to translation, auto-translate, and save-translated-page alike; when both paths fail the error now explains what to try instead of leaking an HTTP status.
+
+## [1.1.3] - 2026-08-04
+
+Classic mode no longer depends on a single community CDN, and "auto" finally
+loads the right OCR models for Korean and Chinese comics.
+
+### Fixed
+
+- **"OCR engine initialization failed: TypeError: Failed to fetch."** Classic mode fetched traineddata exclusively from tessdata.projectnaptha.com, a community host that is unreachable from some networks (and was unreachable in live testing). Personal builds now ship the eng, jpn, kor, and chi_sim models inside the extension, so OCR runs with zero network. All builds additionally walk a fallback chain (projectnaptha, then two mirrors of the official tessdata_fast models) before giving up, and the failure message now says what to do instead of leaking a raw fetch error.
+- **Auto language detection read Korean with Japanese models.** Source language "auto" loaded jpn+eng only, which quietly produced garbage on manhwa and manhua. Auto now loads jpn+eng+kor+chi_sim; explicit source languages behave as before.
+
+## [1.1.2] - 2026-08-04
+
+Fixes from first live use on a real webtoon site, plus a full settings redesign.
+
+### Fixed
+
+- **The popup claimed "No images found" on every page.** It read a session counter that nothing ever populated. It now asks the page's content script directly and shows a live count ("Translate Page (3 images)"); when the content script is unreachable (a tab opened before the extension loaded), it says "Refresh the page to activate" instead of lying about the page.
+- **The ad filter was rejecting entire manga sites.** It matched "ad" as a substring of the image URL, so every image under /upload/, /read/, or /download/ paths was silently treated as an advertisement. All content filters (ads, navigation chrome, decorative) now match whole tokens only. Covered by new regression tests.
+- **Valid Gemini keys were flagged "format looks unusual".** The heuristic demanded the AIza prefix, which newer AI Studio keys do not all carry. It now only rejects values that cannot plausibly be a key, and a successful Test replaces the guess with "key verified" on the field's own status line.
+
+### Changed
+
+- **Settings page redesigned around comfort.** The blue-heavy dark theme is gone. New warm, paper-like light theme with a single terracotta accent, soft neutral cards, and a sticky section navigation; systems set to dark mode get a matching warm-charcoal variant (no navy anywhere). Every control kept its identity, so nothing behavioral changed.
+- "Translate Page" and auto-translate now stick to primary content images (real comic panels by pixel area), so a page of 80 chapter thumbnails no longer burns OCR time on covers. Pages with only modest images still fall back to translating everything processable.
+
+## [1.1.1] - 2026-08-04
+
+Settings and key-management release.
+
+### Added
+
+- **Settings page redesign.** Dark navy theme matching the original design mockups: surface cards, sticky blurred header, Inter type, styled inputs, sliders, history entries, and toasts. Every control keeps its ID and class, so behavior is unchanged.
+- **Test unsaved keys.** The Test button now checks the key sitting in the field, before saving. Previously it only tested the stored key, so a freshly pasted key reported "API key not set". On success the toast reminds you to click Save.
+- **Real Gemini errors.** The Gemini key test hits the models list endpoint and surfaces Google's actual message (invalid key, API disabled, quota) instead of a generic failure, and reports which model this key will use.
+- **Gemini model fallback.** Default model is now gemini-2.5-flash. When a configured model has been retired (404/NOT_FOUND), calls walk the chain 2.5-flash, 2.0-flash, flash-latest, 1.5-flash and pin whichever answered, so a retired ID never strands a working key again.
+- **Personal builds.** `npm run build:personal` compiles the extension with your own keys, read from a gitignored `.env`, and seeds them into extension storage on first run. `scripts/package.js` refuses to zip such a build and additionally scans the bundle for key-shaped strings, so store packages stay strictly bring-your-own-key.
+- Get-a-key links for all three providers on the settings page.
+
+### Changed
+
+- **Translation history is now off by default.** Nothing is recorded unless Save Translation History is turned on under Privacy & Data. Existing profiles are flipped off once by a one-time migration; turning it back on afterwards sticks.
+- Profiles still on the old default Gemini model (gemini-2.0-flash) are moved to gemini-2.5-flash by the same migration. Explicitly chosen models are left alone.
+
+## [1.1.0] - 2026-08-04
+
+Feature release, built and verified live on Japanese manga, Korean manhwa, and Chinese manhua fixtures.
+
+### Added
+
+- **Auto-translate verified and fixed.** Hands-off mode now actually works: whitelist a site (right-click → "Enable auto-translate for this site") and pages translate themselves as images load. Verified live: a two-panel Japanese + Korean chapter page translated fully in 14 seconds with zero clicks, decorative images skipped, no toast spam. Three wiring bugs fixed: the new-image callback never registered (the flag it checked was always false at construction), concurrent requests raced the offscreen document's startup ("Receiving end does not exist"; creation is now memoized behind a readiness ping), and OCR jobs from simultaneous images now queue through the single Tesseract worker instead of interleaving. Text-free images return a quiet NO_TEXT outcome instead of error notifications.
+- **Retry.** Transient provider failures (network drops, 429s, 5xxs) retry automatically once with backoff. When a translation still fails, the error toast now carries a one-click Retry button, and re-invoking the context menu on an already-translated image forces a fresh translation instead of silently doing nothing.
+- **Save translated pages.** A Save button on the ✓ toast saves that image's translated PNG to Downloads/PanelTranslate, and a settings toggle ("Auto-Save Translated Pages") saves every translation automatically. Composition happens in the offscreen document from the original bytes, so cross-origin pages save cleanly. New `downloads` permission.
+- **Overlay text size.** A 60-160% slider in Settings scales translated text everywhere it renders: page overlays, the local translator, and saved images. Settings changes now push to open tabs immediately.
+- **Show/hide original finished.** Ctrl+Shift+O now actually toggles between the original page and the translated view (overlays hide and restore instantly; previously a stub that destroyed the overlay).
+- Korean (manhwa) and Chinese (manhua) OCR verified end to end; kor and chi_sim fixtures and traineddata added to the test rig.
+
+### Fixed
+
+- **Bubble rescue pass.** Tesseract's layout analysis drops speech bubbles that overlap artwork or carry thick borders (measured: such bubbles read as nothing at page level but 82-96% once cropped). The engine now detects bubble-shaped white blobs itself and OCRs their interiors, recovering bubbles on all three test panels.
+- **Dark-page OCR.** Adaptive local binarization kicks in when a page is predominantly dark, where global thresholding previously erased light bubbles entirely (the manhua night-scene case).
+- **Inverted preprocessing.** The contrast filter's formula produced a negative factor and inverted every preprocessed image since 0.1.0. Corrected to a true +20% contrast.
+- Error toasts build their content with textContent instead of innerHTML (page-derived strings render inert), and the completion toast accepts clicks only when it hosts a button.
+
+## [1.0.0] - 2026-08-04
+
+First working release. The extension now does, verifiably, what the project always said it would.
+
+### Fixed in live testing on real Japanese content (4 Aug, same release)
+
+- OCR page segmentation switched from SPARSE_TEXT (which found only art noise on manga panels) to layout-aware AUTO with a SINGLE_BLOCK second pass for single-panel images. Measured on a three-bubble Japanese panel: zero bubbles found before, all three at 94-96% confidence after.
+- Region extraction now uses line-level results with word-box unions, which fits CJK text far better than per-word boxes, plus a confidence gate that drops one/two-character art-noise regions.
+- content.css pinned every overlay to the page origin with `top: 0 !important`, defeating the renderer's positioning on every site. Geometry rules removed from the class; the renderer now also self-corrects its position by measuring where the canvas actually landed.
+- GoogleTranslateProvider accepts an endpoint override (`pt_google_endpoint` storage key) so the full HTTP provider path can be tested against a local emulator or self-hosted proxy.
+
+### Fixed (the five bugs that kept every earlier build from working)
+
+- Content script sent raw ImageData through chrome messaging, which breaks on any real page. It now sends the image URL and the background fetches the bytes under host permissions.
+- Cross-origin manga images tainted the page canvas, killing pixel capture on the main use case. Fetching in the background removes the taint problem entirely.
+- Tesseract cannot run in an MV3 service worker (no Worker constructor). OCR moved to an offscreen document, created on demand, with `workerBlobURL: false` to satisfy the extension CSP.
+- The background replied with its own task id while the content script looked up its own image id, so overlays never rendered. The request `imageId` is now echoed back end to end.
+- dist icons were 69-byte placeholders; real PNGs are now generated from the SVG sources.
+
+### Added
+
+- AI engine mode: Gemini reads and translates an image in one call, with normalized bounding boxes mapped back to pixels.
+- Gemini as a third text provider (with key validation, testing, and model selection).
+- Local file translator page: drag in an image, OCR runs in-page, download the translated result.
+- Translation history: last 100 translations, stored locally, viewable in Settings, clearable, honoring the privacy toggle.
+- Offscreen OCR host with idle shutdown; per-language traineddata loading (jpn+eng default instead of five languages at once).
+- Service worker lifecycle hardening: every message waits for initialization; providers rebuild on storage changes.
+- Handlers that were referenced but never existed: GET_SITE_AUTO_TRANSLATE_STATUS, CONTENT_SCRIPT_READY, TRANSLATE_TEXTS, GET_HISTORY, CLEAR_HISTORY.
+- Test suite: 26 unit tests; 4 Playwright e2e tests driving the real extension with a deterministic passthrough provider and a local tessdata server.
+- Store submission kit (STORE_LISTING.md) and privacy policy (PRIVACY_POLICY.md).
+
+### Changed
+
+- Cache lookups now happen before the duplicate-skip guard, so repeated text serves from cache instead of erroring.
+- Removed the 3-character minimum for translation; single characters matter in CJK bubbles.
+- Overlay reposition on scroll no longer clears the canvas.
+- Manifest: v3 tightened; offscreen permission added; wrong Google endpoint in the CSP replaced by dropping the over-restrictive connect-src; unused externally_connectable removed; minimum Chrome 116.
+- Webpack: no chunk splitting (MV3-safe self-contained bundles), Tesseract worker + SIMD core bundled, stray declaration output disabled. Package size ~5 MB.
+- Error reporter made service-worker-safe (no window references).
+- Docs rewritten to match reality; plaintext API keys scrubbed from the repo (rotate the old ones).
+
+### Removed
+
+- Hard-coded API keys anywhere in code or docs. All providers are strictly bring-your-own-key.
+- temp-update-providers-line.py and stale aspirational status documents.
+
+## [0.1.0] - 2025-09
+
+TypeScript scaffold: architecture, managers, popup/options UI, cost optimizer, docs. Never compiled to a working extension; kept for history.

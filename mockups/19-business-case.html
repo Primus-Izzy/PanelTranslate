@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Business Case — PanelTranslate</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{--p:#3B82F6;--pd:#2563EB;--acc:#06B6D4;--bg:#0B1220;--surf:#1E293B;--surf2:#0F2240;
+--ink:#E8EEF6;--ink2:#9FB0C3;--ink3:#5F7286;--line:rgba(255,255,255,0.09);}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;}
+a{text-decoration:none;color:inherit;}
+h1,h2,h3,h4{line-height:1.14;font-weight:800;letter-spacing:-0.02em;}
+.mono{font-variant-numeric:tabular-nums;}
+.container{max-width:1120px;margin:0 auto;padding:0 40px;}
+.nav{background:var(--surf);border-bottom:1px solid var(--line);padding:0 40px;display:flex;align-items:center;position:sticky;top:0;z-index:100;}
+.nav-logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;color:var(--p);margin-right:36px;padding:16px 0;letter-spacing:-0.03em;}
+.dot{width:11px;height:11px;border-radius:3px;background:var(--p);box-shadow:0 0 0 3px #3B82F622;}
+.nav-links{display:flex;gap:4px;flex:1;}
+.nav-link{padding:18px 12px;font-size:13.5px;font-weight:500;color:var(--ink2);border-bottom:3px solid transparent;}
+.nav-link:hover,.nav-link.active{color:var(--p);border-bottom-color:var(--p);}
+.nav-cta{background:var(--p);color:#fff;border-radius:9px;padding:9px 18px;font-size:13.5px;font-weight:600;margin-left:auto;}
+.hero{background:linear-gradient(140deg,#0F172A 0%,#2563EB 130%);padding:78px 0 64px;color:#fff;}
+.eyebrow{display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);padding:5px 15px;border-radius:100px;font-size:0.7rem;letter-spacing:1.6px;text-transform:uppercase;font-weight:600;margin-bottom:18px;color:#fff;}
+.hero h1{font-size:clamp(1.9rem,4.4vw,3rem);max-width:20ch;color:#fff;}
+.hero p{margin-top:14px;max-width:62ch;color:rgba(255,255,255,0.92);font-size:1.04rem;font-weight:300;}
+.method{margin-top:22px;background:rgba(0,0,0,0.16);border-left:3px solid #06B6D4;border-radius:10px;padding:14px 18px;max-width:76ch;font-size:0.86rem;color:rgba(255,255,255,0.95);font-weight:300;}
+.method strong{color:#fff;font-weight:600;}
+section{padding:54px 0;}
+section.alt{background:var(--surf);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.tag{font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:var(--p);margin-bottom:10px;}
+.s-title{font-size:clamp(1.55rem,2.9vw,2.1rem);max-width:26ch;}
+.s-sub{color:var(--ink2);margin-top:10px;max-width:66ch;font-weight:300;}
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:32px;}
+.stat{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:22px;}
+.stat .n{font-size:1.7rem;color:var(--p);font-weight:800;}
+.stat .l{font-size:0.8rem;color:var(--ink2);margin-top:7px;font-weight:300;}
+.stat .src{font-size:0.64rem;color:var(--ink3);margin-top:7px;font-weight:600;}
+.pricing{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px;}
+.tier{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:24px;position:relative;}
+.tier.feat{border-color:var(--p);box-shadow:0 8px 30px #3B82F61f;}
+.ribbon{position:absolute;top:-11px;left:24px;background:var(--p);color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 10px;border-radius:100px;}
+.t-name{font-size:0.95rem;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:1px;}
+.t-price{font-size:1.7rem;font-weight:800;color:var(--p);margin:8px 0 4px;}
+.t-note{font-size:0.86rem;color:var(--ink2);font-weight:300;}
+.econ{margin-top:28px;background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:8px 26px;}
+.econ li{list-style:none;padding:15px 0;border-bottom:1px solid var(--line);font-size:0.92rem;color:var(--ink2);font-weight:300;}
+.econ li:last-child{border-bottom:none;}
+.econ strong{color:var(--ink);font-weight:600;}
+.funnel{display:grid;gap:13px;margin-top:30px;}
+.ftier{border:1px solid var(--line);border-radius:16px;background:var(--surf);padding:22px 24px;border-left:4px solid var(--p);}
+.ftier .fbadge{font-size:10px;letter-spacing:1.4px;color:#fff;background:var(--p);padding:3px 10px;border-radius:100px;font-weight:600;}
+.ftier h3{font-size:1.2rem;margin:9px 0 4px;}
+.ftier .fv{font-size:1.1rem;color:var(--pd);font-weight:700;}
+.ftier p{color:var(--ink2);font-size:0.88rem;margin-top:7px;max-width:74ch;font-weight:300;}
+.f-sam{margin-left:5%;} .f-som{margin-left:10%;}
+.callout{margin-top:26px;border-radius:16px;padding:24px;border:1px solid;}
+.callout.note{background:#3B82F60d;border-color:#3B82F640;} .callout.note h4{color:var(--pd);} .callout.note p{color:var(--ink2);font-size:0.92rem;margin-top:6px;font-weight:300;}
+.callout.win{background:#06B6D412;border-color:#06B6D455;} .callout.win h4{color:var(--pd);} .callout.win p{color:var(--ink2);font-size:0.92rem;margin-top:6px;font-weight:300;}
+.sources{background:#070D17;color:#cdd7e3;}
+.sources .s-title{color:#fff;} .sources .tag{color:#06B6D4;}
+.sources ol{margin-left:18px;font-size:0.83rem;line-height:1.9;margin-top:16px;font-weight:300;color:#aebccd;}
+.disc{margin-top:18px;font-size:0.75rem;color:#7d8da0;max-width:84ch;font-weight:300;}
+footer{background:#070D17;border-top:1px solid rgba(255,255,255,0.07);color:#7d8da0;padding:24px 0;font-size:0.8rem;text-align:center;}
+@media(max-width:900px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.pricing{grid-template-columns:1fr;}.nav-links{display:none;}.f-sam,.f-som{margin-left:0;}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-logo" href="index.html"><span class="dot"></span>PanelTranslate</a>
+  <div class="nav-links">
+    <a class="nav-link" href="01-popup.html">Extension</a><a class="nav-link" href="01-popup.html">Languages</a><a class="nav-link" href="01-popup.html">Pricing</a>
+    <a class="nav-link active">Business Case</a>
+  </div>
+  <a class="nav-cta" href="01-popup.html">Add to Browser</a>
+</nav>
+<header class="hero"><div class="container">
+  <span class="eyebrow">Business Case · Market &amp; Model</span>
+  <h1>The best manga and comics are stuck in languages most readers can't read.</h1>
+  <p>Fans wait months for translations that may never come. PanelTranslate reads the text inside an image panel and translates it in place, so readers follow untranslated manga, webtoons and comics as they go.</p>
+  <div class="method"><strong>On the numbers.</strong> Market figures come from FactMR, Mordor Intelligence and Research and Markets. The ~$4.20/month and $20 prices are the product's own. Sizing layers are clearly-labelled estimates.</div>
+</div></header>
+
+<section><div class="container">
+  <div class="tag">The market</div>
+  <h2 class="s-title">Translation software is large; localised content is the driver.</h2>
+  <p class="s-sub">The broad translation-software market is multi-billion-dollar, and machine translation is growing fast, pulled along by demand to localise content like manga, webtoons and comics for global audiences.</p>
+  <div class="stat-grid"><div class="stat"><div class="n">~$10.7B</div><div class="l">Global translation software market, 2025</div><div class="src">FactMR</div></div><div class="stat"><div class="n">~$1.1–1.2B</div><div class="l">Machine translation market, 2025</div><div class="src">Mordor / R&M</div></div><div class="stat"><div class="n">~12%+</div><div class="l">Machine-translation annual growth rate</div><div class="src">Mordor / ResearchNester</div></div><div class="stat"><div class="n">Content</div><div class="l">manga and webtoon localisation a key growth driver</div><div class="src">Industry, 2025</div></div></div>
+</div></section>
+
+<section class="alt"><div class="container">
+  <div class="tag">Pricing model</div>
+  <h2 class="s-title">Free basics, a cheap subscription, lifetime option.</h2>
+  <p class="s-sub">Casual readers translate a little for free; heavy readers pay a small monthly fee, or once for lifetime access.</p>
+  <div class="pricing"><div class="tier"><div class="t-name">Free</div><div class="t-price">$0</div><div class="t-note">A daily allowance of panel translations, enough for casual reading and to prove the experience.</div></div><div class="tier feat"><div class=ribbon>Most popular</div><div class="t-name">Pro</div><div class="t-price">~$4.20/mo</div><div class="t-note">Unlimited in-panel translation, more languages and faster processing for regular readers.</div></div><div class="tier"><div class="t-name">Lifetime</div><div class="t-price">$20</div><div class="t-note">A one-time payment for permanent Pro access, for committed readers who prefer not to subscribe.</div></div></div>
+  <div class="callout note"><h4>The honest reality: a niche audience and big neighbours</h4><p>General translation is dominated by Google, DeepL and Microsoft, and the in-image manga niche is enthusiast-sized. PanelTranslate is not trying to be a universal translator. Its edge is doing one beloved job well, fast, accurate, in-place translation of comic and manga panels, for a passionate community the big tools do not serve directly.</p></div>
+</div></section>
+
+<section><div class="container">
+  <div class="tag">Unit economics</div>
+  <h2 class="s-title">Low-price subscriptions plus a lifetime option.</h2>
+  <p class="s-sub">The model blends cheap recurring subscriptions with one-time lifetime purchases, delivered by automated OCR and translation. Economics depend on volume and on keeping per-translation compute cheap.</p>
+  <ul class="econ"><li><strong>Cheap and recurring.</strong> At ~$4.20/month, the model relies on reaching many readers; small payments add up across a large enthusiast base.</li><li><strong>Lifetime brings cash forward.</strong> A $20 lifetime option converts hesitant subscribers into immediate revenue and reduces churn management.</li><li><strong>Compute is the main cost.</strong> OCR and machine translation per panel consume API/compute, so efficient processing protects margin at low price points.</li><li><strong>Community drives growth.</strong> Word of mouth in manga and webtoon communities is the cheapest channel, keeping acquisition cost low.</li></ul>
+</div></section>
+
+<section class="alt"><div class="container">
+  <div class="tag">Market sizing</div>
+  <h2 class="s-title">From translation software down to a content niche.</h2>
+  <p class="s-sub">The tool earns from Pro subscriptions and lifetime purchases. We size three layers and keep capture conservative.</p>
+  <div class="funnel"><div class="ftier "><span class="fbadge">TAM · TOTAL</span><h3>Global translation software market</h3><div class="fv">~$10.7B in 2025, with machine translation growing ~12%+ a year</div><p>All software-driven translation demand sits here. PanelTranslate targets one slice, in-image translation of comics and manga, inside this much larger market.</p></div><div class="ftier f-sam"><span class="fbadge">SAM · SERVICEABLE</span><h3>Manga, webtoon and comic readers</h3><div class="fv">A global manga and webtoon readership in the hundreds of millions, much of it reading untranslated</div><p>The realistic pool is the worldwide base of readers who follow manga, webtoons and comics that are not officially translated into their language and want to read them now.</p></div><div class="ftier f-som"><span class="fbadge">SOM · 3-YEAR CAPTURE</span><h3>A base of paying readers</h3><div class="fv">Free users converting to Pro or lifetime across the reader community</div><p>A realistic target: grow a free reader base through community word of mouth, convert a share to cheap Pro or lifetime, and keep them with quality and speed. Volume at a low price is the engine.</p></div></div>
+</div></section>
+
+<section class="sources"><div class="container">
+  <div class="tag">Sources &amp; methodology</div>
+  <h2 class="s-title" style="font-size:1.5rem;">Where these numbers come from.</h2>
+  <ol><li>Global translation software market ~$10.7B in 2025 (toward ~$20.1B by 2035 at ~6.5% CAGR): FactMR.</li><li>Machine translation market ~$1.1–1.2B in 2025 growing ~12%+ CAGR: Mordor Intelligence, Research and Markets, ResearchNester.</li><li>Content localisation (manga/webtoon) as a key driver: machine-translation industry sources, 2025.</li>
+    <li>Global manga and webtoon readership in the hundreds of millions: manga and webtoon localisation industry sources, 2025.</li><li>Pricing: PanelTranslate's own plans.</li></ol>
+  <p class="disc">Market figures are drawn from the published industry-research sources listed above; analysts differ on exact totals and growth rates, so ranges are shown where they disagree. TAM/SAM/SOM layers and any illustrative revenue arithmetic combine those inputs with clearly-labelled estimates. They are order-of-magnitude planning aids, not forecasts or guarantees of revenue.</p>
+</div></section>
+
+<footer>© 2026 PanelTranslate · Business Case · Market sizing and pricing are planning aids, not forecasts.</footer>
+</body>
+</html>

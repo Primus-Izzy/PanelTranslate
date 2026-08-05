@@ -1,0 +1,383 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelTranslate, Auto-Translate Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0F172A; --surface: #1E293B; --surface2: #0F2240;
+      --primary: #3B82F6; --primary-dark: #2563EB;
+      --accent: #06B6D4; --accent2: #22D3EE;
+      --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+      --ink: #F8FAFC; --ink2: #CBD5E1; --ink3: #64748B;
+      --border: #1E3A5F; --radius: 8px; --radius-popup: 12px;
+    }
+    body { font-family: 'Inter', sans-serif; background: #0c0c14; color: var(--ink); min-height: 100vh; }
+
+    /* Navigation bar of a manga reader site */
+    .site-nav {
+      background: #12121e; border-bottom: 1px solid #1e1e30;
+      padding: 0 20px; height: 48px; display: flex; align-items: center; gap: 20px;
+    }
+    .site-logo { font-size: 16px; font-weight: 700; color: #fff; }
+    .site-logo span { color: #e53e3e; }
+    .site-nav-links { display: flex; gap: 16px; }
+    .site-nav-link { font-size: 13px; color: #888; text-decoration: none; transition: color 0.2s; }
+    .site-nav-link:hover { color: #fff; }
+    .site-nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .site-breadcrumb { font-size: 12px; color: #555; }
+    .site-breadcrumb span { color: #888; }
+
+    /* Extension indicator bar */
+    .ext-bar {
+      background: rgba(59,130,246,0.12); border-bottom: 1px solid rgba(59,130,246,0.3);
+      padding: 9px 20px; display: flex; align-items: center; gap: 14px;
+      font-size: 12px;
+    }
+    .ext-logo { display: flex; align-items: center; gap: 7px; font-weight: 600; color: var(--primary); }
+    .ext-logo-icon {
+      width: 20px; height: 20px; background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 10px;
+    }
+    .ext-divider { width: 1px; height: 16px; background: rgba(59,130,246,0.3); }
+    .ext-status { color: var(--ink2); }
+    .ext-status strong { color: var(--success); }
+    .ext-engine { color: var(--ink3); }
+    .ext-engine strong { color: var(--accent); }
+    .ext-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .toggle-view-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink2); font-family: 'Inter', sans-serif; font-size: 11px;
+      padding: 5px 12px; border-radius: 20px; cursor: pointer; transition: all 0.2s;
+    }
+    .toggle-view-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .toggle-view-btn:hover:not(.active) { border-color: var(--primary); color: var(--primary); }
+
+    /* Chapter heading */
+    .chapter-heading {
+      text-align: center; padding: 20px 20px 12px;
+      background: #0c0c14; border-bottom: 1px solid #1a1a28;
+    }
+    .chapter-title { font-size: 14px; font-weight: 600; color: #aaa; }
+    .chapter-sub { font-size: 12px; color: #555; margin-top: 4px; }
+
+    /* Manga reader container */
+    .reader-wrap {
+      max-width: 720px; margin: 0 auto; padding: 16px 20px 40px;
+      display: flex; flex-direction: column; gap: 0;
+    }
+
+    /* Individual manga panel */
+    .manga-panel {
+      position: relative; background: #111;
+      border: 1px solid #1a1a28; margin-bottom: 4px;
+      overflow: hidden; user-select: none;
+    }
+    .panel-art {
+      width: 100%; display: block;
+    }
+    /* Simulate manga art with CSS gradient panels */
+    .panel-1 {
+      height: 340px;
+      background: linear-gradient(180deg, #1a1a1a 0%, #111 30%, #0d0d0d 100%);
+      position: relative;
+    }
+    .panel-2 {
+      height: 280px;
+      background: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 50%, #111 100%);
+      position: relative;
+    }
+    .panel-3 {
+      height: 380px;
+      background: linear-gradient(180deg, #111 0%, #0c0c0c 100%);
+      position: relative;
+    }
+
+    /* Panel sketch art (CSS-drawn character silhouettes) */
+    .panel-art-layer {
+      position: absolute; inset: 0;
+    }
+    .p1-bg {
+      background:
+        radial-gradient(ellipse 120px 200px at 50% 70%, #1e1e1e 0%, transparent 80%),
+        linear-gradient(180deg, #222 0%, #111 40%, #0d0d0d 100%);
+    }
+    .p2-bg {
+      background:
+        radial-gradient(ellipse 200px 100px at 30% 50%, #1e1e1e 0%, transparent 80%),
+        linear-gradient(135deg, #181818 0%, #0f0f0f 100%);
+    }
+    .p3-bg {
+      background:
+        radial-gradient(ellipse 180px 280px at 65% 60%, #1e1e1e 0%, transparent 80%),
+        linear-gradient(180deg, #141414 0%, #0a0a0a 100%);
+    }
+
+    /* Silhouette figure (CSS) */
+    .figure {
+      position: absolute; bottom: 0;
+    }
+    .figure-1 {
+      left: 50%; transform: translateX(-50%);
+      width: 80px; height: 220px;
+      background: #1a1a1a;
+      clip-path: polygon(30% 0%, 70% 0%, 80% 15%, 85% 40%, 75% 45%, 90% 100%, 10% 100%, 25% 45%, 15% 40%, 20% 15%);
+    }
+    .figure-2 {
+      right: 60px; width: 70px; height: 160px;
+      background: #181818;
+      clip-path: polygon(25% 0%, 75% 0%, 85% 20%, 80% 45%, 95% 100%, 5% 100%, 20% 45%, 15% 20%);
+    }
+    .figure-3 {
+      left: 40px; width: 60px; height: 250px;
+      background: #161616;
+      clip-path: polygon(20% 0%, 80% 0%, 90% 12%, 85% 42%, 100% 100%, 0% 100%, 15% 42%, 10% 12%);
+    }
+
+    /* Speed lines effect */
+    .speed-lines {
+      position: absolute; inset: 0; opacity: 0.06;
+      background: repeating-conic-gradient(from 0deg at 50% 50%, #fff 0deg 0.5deg, transparent 0.5deg 3deg);
+    }
+
+    /* Panel number badge */
+    .panel-num {
+      position: absolute; top: 8px; left: 8px;
+      background: rgba(0,0,0,0.7); border: 1px solid #333;
+      color: #666; font-size: 10px; padding: 3px 8px; border-radius: 4px;
+    }
+
+    /* Translation overlay bubble */
+    .trans-bubble {
+      position: absolute;
+      background: rgba(240, 240, 235, 0.94);
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      padding: 8px 14px;
+      max-width: 200px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+    }
+    .trans-bubble:hover {
+      box-shadow: 0 6px 24px rgba(59,130,246,0.3);
+      border-color: var(--accent);
+    }
+    .trans-bubble-text {
+      font-size: 13px; font-weight: 600; color: #111;
+      line-height: 1.35; font-family: 'Inter', sans-serif;
+    }
+    .trans-bubble-meta {
+      display: flex; align-items: center; gap: 5px; margin-top: 5px;
+    }
+    .confidence-badge {
+      font-size: 10px; padding: 1px 6px; border-radius: 10px;
+      background: rgba(34,197,94,0.2); color: #16a34a; font-weight: 600;
+    }
+    .confidence-badge.med { background: rgba(245,158,11,0.2); color: #b45309; }
+    .source-lang { font-size: 10px; color: #666; }
+
+    /* Hover report tooltip */
+    .report-tooltip {
+      display: none;
+      position: absolute; bottom: calc(100% + 6px); right: 0;
+      background: #1a1a1a; border: 1px solid #333; border-radius: 7px;
+      padding: 6px 10px; font-size: 11px; color: #aaa; white-space: nowrap;
+      z-index: 10;
+    }
+    .trans-bubble:hover .report-tooltip { display: block; }
+
+    /* Original text (bubble on original layer) */
+    .original-bubble {
+      position: absolute;
+      background: transparent;
+      border: 1px dashed #333;
+      border-radius: 8px; padding: 7px 12px;
+      display: none; /* shown when original mode */
+    }
+    .original-bubble-text {
+      font-size: 13px; font-weight: 700; color: #999;
+      font-family: serif; writing-mode: vertical-rl; text-orientation: mixed;
+    }
+
+    /* Panel 1 bubble positions */
+    .b1 { top: 40px; left: 50%; transform: translateX(-50%); }
+    .b2-p2 { top: 30px; right: 20px; }
+    .b3-p3 { bottom: 60px; left: 50%; transform: translateX(-50%); }
+
+    /* Page nav */
+    .page-nav {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      padding: 20px 0; border-top: 1px solid #1a1a28; margin-top: 16px;
+    }
+    .page-btn {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink2); font-family: 'Inter', sans-serif; font-size: 13px;
+      padding: 8px 20px; border-radius: var(--radius); cursor: pointer;
+      transition: all 0.2s;
+    }
+    .page-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .page-info { font-size: 13px; color: var(--ink3); }
+
+    /* Back link */
+    .back-link {
+      position: fixed; top: 70px; left: 12px; z-index: 200;
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--ink3); font-size: 12px; text-decoration: none;
+      background: rgba(30,41,59,0.9); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 40px; transition: all 0.2s;
+    }
+    .back-link:hover { color: var(--primary); border-color: var(--primary); }
+
+    /* "Original" label in panel corner */
+    .panel-jp-text {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center; color: #2a2a2a; font-size: 11px; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <a class="back-link" href="index.html">← Gallery</a>
+
+  <!-- Manga Reader Site Nav -->
+  <nav class="site-nav">
+    <div class="site-logo">Manga<span>Fox</span></div>
+    <div class="site-nav-links">
+      <a class="site-nav-link" href="#">Browse</a>
+      <a class="site-nav-link" href="#">Latest</a>
+      <a class="site-nav-link" href="#">Popular</a>
+    </div>
+    <div class="site-nav-right">
+      <span class="site-breadcrumb">Kage no Sekai &gt; <span>Chapter 147</span></span>
+    </div>
+  </nav>
+
+  <!-- PanelTranslate Extension Bar -->
+  <div class="ext-bar">
+    <div class="ext-logo">
+      <div class="ext-logo-icon">🌐</div>
+      PanelTranslate
+    </div>
+    <div class="ext-divider"></div>
+    <div class="ext-status">
+      <strong>3/3 images translated</strong>
+    </div>
+    <div class="ext-divider"></div>
+    <div class="ext-engine">Engine: <strong>DeepL</strong></div>
+    <div class="ext-divider"></div>
+    <div class="ext-engine">JP → <strong>EN</strong></div>
+    <div class="ext-right">
+      <button class="toggle-view-btn active" id="btn-translated">Translated</button>
+      <button class="toggle-view-btn" id="btn-original">Original</button>
+    </div>
+  </div>
+
+  <!-- Chapter Heading -->
+  <div class="chapter-heading">
+    <div class="chapter-title">Kage no Sekai, Chapter 147: The Pursuit</div>
+    <div class="chapter-sub">Originally in Japanese &nbsp;·&nbsp; Translated by PanelTranslate v2.4.1</div>
+  </div>
+
+  <!-- Manga Reader -->
+  <div class="reader-wrap">
+
+    <!-- Panel 1 -->
+    <div class="manga-panel panel-1">
+      <div class="panel-art-layer p1-bg"></div>
+      <div class="speed-lines"></div>
+      <div class="figure figure-1"></div>
+      <div class="panel-num">Panel 1</div>
+      <div class="panel-jp-text" style="top:30%; left:30%;">[Japanese text]</div>
+
+      <!-- Translated bubble -->
+      <div class="trans-bubble b1" id="bubble-1">
+        <div class="trans-bubble-text">"Where are you going?"</div>
+        <div class="trans-bubble-meta">
+          <span class="confidence-badge">96% confident</span>
+          <span class="source-lang">JP→EN</span>
+        </div>
+        <div class="report-tooltip">⚑ Report bad translation</div>
+      </div>
+    </div>
+
+    <!-- Panel 2 -->
+    <div class="manga-panel panel-2">
+      <div class="panel-art-layer p2-bg"></div>
+      <div class="figure figure-2"></div>
+      <div class="panel-num">Panel 2</div>
+      <div class="panel-jp-text" style="top:40%; right:30%;">[Japanese text]</div>
+
+      <!-- Translated bubble -->
+      <div class="trans-bubble b2-p2" id="bubble-2">
+        <div class="trans-bubble-text">"Don't follow me!"</div>
+        <div class="trans-bubble-meta">
+          <span class="confidence-badge">91% confident</span>
+          <span class="source-lang">JP→EN</span>
+        </div>
+        <div class="report-tooltip">⚑ Report bad translation</div>
+      </div>
+    </div>
+
+    <!-- Panel 3 -->
+    <div class="manga-panel panel-3">
+      <div class="panel-art-layer p3-bg"></div>
+      <div class="speed-lines" style="opacity:0.04;"></div>
+      <div class="figure figure-3"></div>
+      <div class="panel-num">Panel 3</div>
+      <div class="panel-jp-text" style="top:30%; left:50%;">[Japanese text]</div>
+
+      <!-- Translated bubble, lower confidence -->
+      <div class="trans-bubble b3-p3" id="bubble-3">
+        <div class="trans-bubble-text">"I have to find them..."</div>
+        <div class="trans-bubble-meta">
+          <span class="confidence-badge med">78% confident</span>
+          <span class="source-lang">JP→EN</span>
+        </div>
+        <div class="report-tooltip">⚑ Report bad translation</div>
+      </div>
+    </div>
+
+    <!-- Page Nav -->
+    <div class="page-nav">
+      <button class="page-btn">← Chapter 146</button>
+      <span class="page-info">Chapter 147 · Page 1 of 22</span>
+      <button class="page-btn">Next Page →</button>
+    </div>
+
+  </div><!-- /reader-wrap -->
+
+  <script>
+    const btnTranslated = document.getElementById('btn-translated');
+    const btnOriginal = document.getElementById('btn-original');
+    const bubbles = document.querySelectorAll('.trans-bubble');
+
+    let showTranslated = true;
+
+    btnTranslated.addEventListener('click', () => {
+      showTranslated = true;
+      btnTranslated.classList.add('active');
+      btnOriginal.classList.remove('active');
+      bubbles.forEach(b => {
+        b.style.opacity = '1';
+        b.style.pointerEvents = 'auto';
+      });
+    });
+
+    btnOriginal.addEventListener('click', () => {
+      showTranslated = false;
+      btnOriginal.classList.add('active');
+      btnTranslated.classList.remove('active');
+      bubbles.forEach(b => {
+        b.style.opacity = '0';
+        b.style.pointerEvents = 'none';
+      });
+    });
+  </script>
+</body>
+</html>

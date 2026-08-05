@@ -1,0 +1,60 @@
+# PanelTranslate
+
+Translate text inside manga, comics, and images right on the page. A Manifest V3 Chrome extension with two engines and bring-your-own-key providers.
+
+**Status: v1.1.6, feature-complete.** All 4 Playwright e2e tests pass against the built extension in real Chromium, including the full pipeline (OCR, translate, overlay rendered on the page, history recorded). The Jest suite runs 153 tests, of which 144 pass; the nine failures are all in the older `tests/core/` tree and none of them point at broken behaviour (jsdom lacks `OffscreenCanvas.convertToBlob`, and two tests encode expectations the code has since outgrown). `TESTING_NOTES.md` breaks each one down and lists what the e2e suite needs on a fresh machine. Not yet published to the Chrome Web Store; see `STORE_LISTING.md` for the submission kit.
+
+## What it does
+
+Right-click any image and pick "Translate with PanelTranslate". The extension reads the text in the image, translates it, and draws the translation over the original. Around that core: auto-translate per site, one-click retry on failures (plus automatic retry on transient network errors), save-translated-page (per image or automatic, to Downloads/PanelTranslate), an overlay text size slider, show/hide original with Ctrl+Shift+O, a local-file translator page, keyboard shortcuts, and a local-only translation history.
+
+## Two engines
+
+| Mode | How it works | Needs |
+|---|---|---|
+| **Classic** | Tesseract OCR (runs in the extension, on your machine) finds the text, then Google Translate, DeepL, or Gemini translates it | A Google Cloud Translation, DeepL, or Gemini API key |
+| **AI** | Gemini reads and translates the image in one call. Best accuracy on manga, stylized fonts, and vertical text | A Gemini API key (free tier at aistudio.google.com) |
+
+Keys are stored in `chrome.storage.local` on your machine, never synced or sent anywhere except the provider you configured.
+
+## Architecture (the parts that are easy to get wrong)
+
+- **Pixels never travel through messaging.** The content script sends the image URL; the background fetches bytes itself under host permissions. This also sidesteps canvas tainting on cross-origin manga CDNs.
+- **OCR runs in an offscreen document.** MV3 service workers cannot spawn web workers, so the background creates `offscreen.html` on demand and Tesseract runs there, with `workerBlobURL: false` because blob workers violate the extension CSP. Offscreen documents only get `chrome.runtime`, so storage-backed settings travel in the message payload.
+- **Traineddata is fetched at runtime** from tessdata.projectnaptha.com and cached; the wasm core and worker ship inside the extension (`tesseract/`).
+- **The service worker assumes it just woke up.** Every message waits on `ensureInitialized()`, which rebuilds providers from storage, so a killed-and-restarted worker behaves like a fresh one.
+- **Request and response are joined by `imageId`**, stamped on the `<img>` as `data-paneltranslate-id` and echoed back by the background.
+
+## Development
+
+```bash
+npm ci                 # install (Node 18+)
+npm run build          # clean production build into dist/ (no keys, store-safe)
+npm run build:personal # same build with YOUR keys from .env seeded in (see below)
+npm test               # 153 unit tests (Jest); see TESTING_NOTES.md for the 9 known failures
+npx playwright test    # 4 e2e tests (loads dist/ into real Chromium)
+                       # first run needs: npx playwright install chromium
+npm run package        # zip dist/ for the Chrome Web Store
+```
+
+Load `dist/` via `chrome://extensions` → Developer mode → Load unpacked.
+
+### Personal build (your own keys, preloaded)
+
+The published extension is strictly bring-your-own-key. For your own browser, `npm run build:personal` reads `GOOGLE_TRANSLATE_API_KEY`, `DEEPL_API_KEY`, and `GEMINI_API_KEY` from a gitignored `.env` in the project root and compiles them into the bundle; on first run the background seeds them into extension storage (only where no key is already saved), so the settings page shows them as stored keys you can test, replace, or remove. The build drops `dist/PERSONAL-BUILD-DO-NOT-PUBLISH.txt`, and `npm run package` refuses to zip while that marker exists, then double-checks the bundle for key-shaped strings. Result: convenience locally, no way to ship keys by accident.
+
+Test hooks (storage keys, used by e2e): `pt_test_mode` swaps in a deterministic passthrough translator (exclusive: real providers are skipped even if keys exist), `pt_lang_path` points Tesseract at a local traineddata server, `pt_ocr_languages` forces a language set.
+
+## Project layout
+
+```
+src/core/          OCR, translation providers (Google, DeepL, Gemini), overlay, history, cost optimizer
+src/extension/     background (SW), content script, offscreen OCR host, popup, options, local-file page
+tests/unit/        Jest suites
+tests/e2e/         Playwright spec + fixtures (image, page, local tessdata)
+mockups/           20 design mockups (May 2026) for future UI work
+```
+
+## License
+
+MIT

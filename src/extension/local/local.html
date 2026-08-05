@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PanelTranslate - Local File</title>
+  <link rel="stylesheet" href="local.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <h1>Translate a Local Image</h1>
+      <p>Drop in a manga page, comic panel, or screenshot from your computer. Nothing is uploaded anywhere except to your configured translation provider.</p>
+    </header>
+
+    <section id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop an image">
+      <div class="drop-inner">
+        <div class="drop-icon">🖼️</div>
+        <p><strong>Drop an image here</strong> or click to choose a file</p>
+        <p class="drop-hint">PNG, JPG, WEBP · processed locally</p>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </section>
+
+    <section id="workArea" class="work-area" hidden>
+      <div class="controls">
+        <label for="targetLanguage">Translate into</label>
+        <select id="targetLanguage">
+          <option value="en">English</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="pt">Portuguese</option>
+          <option value="ja">Japanese</option>
+          <option value="ko">Korean</option>
+          <option value="zh">Chinese</option>
+          <option value="ru">Russian</option>
+          <option value="ar">Arabic</option>
+        </select>
+        <span id="modeBadge" class="mode-badge" title="Change in Settings"></span>
+        <button id="translateBtn" class="btn primary">Translate</button>
+        <button id="downloadBtn" class="btn" hidden>Download Result</button>
+        <button id="resetBtn" class="btn">Choose Another</button>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <div class="preview-panel">
+        <div class="image-holder">
+          <img id="previewImage" alt="Selected image preview">
+        </div>
+        <aside id="resultsList" class="results" hidden>
+          <h2>Detected text</h2>
+          <div id="pairs"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <script src="local.js"></script>
+</body>
+</html>

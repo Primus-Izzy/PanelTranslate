@@ -1,0 +1,273 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PanelTranslate, Export Formats</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0F172A; --surface:#1E293B; --surface2:#0F2240;
+    --primary:#3B82F6; --accent:#06B6D4; --success:#22C55E; --warning:#F59E0B;
+    --danger:#EF4444; --ink:#F8FAFC; --ink2:#CBD5E1; --ink3:#64748B;
+    --border:#1E3A5F; --radius:8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; }
+  .nav { display:flex; align-items:center; gap:14px; padding:0 24px; height:56px; background:var(--surface); border-bottom:1px solid var(--border); }
+  .logo-icon { width:28px; height:28px; background:linear-gradient(135deg,var(--primary),var(--accent)); border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .logo-text { font-size:16px; font-weight:700; } .logo-text span { color:var(--accent); }
+  .nav-spacer { flex:1; }
+  .btn { padding:7px 16px; border-radius:var(--radius); font-size:12px; font-weight:600; border:none; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.15s; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--ink2); }
+  .btn-ghost:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-sm { padding:4px 10px; font-size:11px; border-radius:5px; }
+  .btn-success { background:var(--success); color:#fff; }
+  .btn-accent { background:var(--accent); color:#0F172A; }
+
+  .main { max-width:1000px; margin:0 auto; padding:28px 24px; }
+  .section-label { font-size:11px; font-weight:700; color:var(--ink3); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:16px; }
+
+  /* Export format cards -->
+  .format-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+  .format-card { background:var(--surface2); border:2px solid var(--border); border-radius:var(--radius); padding:16px; cursor:pointer; transition:all 0.15s; }
+  .format-card:hover { border-color:var(--primary); }
+  .format-card.selected { border-color:var(--primary); background:rgba(59,130,246,0.08); }
+  .format-icon { font-size:28px; margin-bottom:8px; }
+  .format-name { font-size:13px; font-weight:700; color:var(--ink); margin-bottom:4px; }
+  .format-desc { font-size:11px; color:var(--ink3); line-height:1.4; }
+  .format-use { font-size:10px; color:var(--primary); margin-top:6px; font-weight:600; }
+
+  /* Code block -->
+  .code-block { background:#070d1a; border:1px solid var(--border); border-radius:8px; padding:14px 16px; font-family:monospace; font-size:11px; color:#a8d8ea; overflow-x:auto; line-height:1.6; margin-bottom:10px; }
+  .code-block .kw { color:#c792ea; }
+  .code-block .str { color:#c3e88d; }
+  .code-block .num { color:#f78c6c; }
+  .code-block .prop { color:#82aaff; }
+
+  /* Session selector -->
+  .session-item { display:flex; align-items:center; gap:10px; padding:9px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:7px; margin-bottom:7px; cursor:pointer; }
+  .session-item:hover { border-color:var(--primary); }
+  .session-item.selected-s { border-color:var(--primary); background:rgba(59,130,246,0.08); }
+  .session-check { width:16px; height:16px; border-radius:3px; background:var(--primary); display:flex; align-items:center; justify-content:center; font-size:10px; color:#fff; flex-shrink:0; }
+  .session-check.unchecked { background:var(--border); }
+  .session-name { flex:1; font-size:12px; font-weight:600; color:var(--ink); }
+  .session-meta { font-size:10px; color:var(--ink3); }
+  .session-count { font-size:11px; color:var(--primary); font-weight:700; }
+
+  /* Workflow use cases -->
+  .use-case-row { display:flex; gap:14px; padding:14px 0; border-bottom:1px solid rgba(30,58,95,0.4); }
+  .use-case-row:last-child { border-bottom:none; }
+  .use-icon { font-size:24px; flex-shrink:0; }
+  .use-title { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:4px; }
+  .use-desc { font-size:12px; color:var(--ink3); line-height:1.5; }
+  .use-badge { font-size:10px; font-weight:700; padding:2px 7px; border-radius:100px; margin-top:6px; display:inline-block; }
+  .ub-primary { background:rgba(59,130,246,0.15); color:var(--primary); }
+  .ub-success { background:rgba(34,197,94,0.12); color:var(--success); }
+
+  /* API endpoint -->
+  .endpoint-row { display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; margin-bottom:8px; }
+  .method-badge { font-size:10px; font-weight:800; padding:3px 8px; border-radius:4px; font-family:monospace; flex-shrink:0; }
+  .mb-get { background:rgba(34,197,94,0.15); color:var(--success); }
+  .mb-post { background:rgba(245,158,11,0.15); color:var(--warning); }
+  .endpoint-url { flex:1; font-family:monospace; font-size:12px; color:var(--accent); }
+  .endpoint-desc { font-size:11px; color:var(--ink3); }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="logo-icon">🌐</div>
+  <div class="logo-text">Panel<span>Translate</span></div>
+  <span style="color:var(--ink3);">›</span>
+  <span style="font-size:14px;font-weight:600;color:var(--ink2);">Export Formats</span>
+  <div class="nav-spacer"></div>
+  <button class="btn btn-ghost btn-sm">← Settings</button>
+  <button class="btn btn-primary btn-sm">Export Selected</button>
+</div>
+
+<div class="main">
+
+  <!-- Format selector -->
+  <div class="section-label">Select Export Format</div>
+  <div class="format-grid">
+    <div class="format-card selected">
+      <div class="format-icon">📄</div>
+      <div class="format-name">Plain Text</div>
+      <div class="format-desc">All detected text extracted as clean, readable text</div>
+      <div class="format-use">Best for: reading, proofreading</div>
+    </div>
+    <div class="format-card">
+      <div class="format-icon">{ }</div>
+      <div class="format-name">JSON</div>
+      <div class="format-desc">Image URL + detected text + translation, machine-readable</div>
+      <div class="format-use">Best for: developer integration</div>
+    </div>
+    <div class="format-card">
+      <div class="format-icon">📊</div>
+      <div class="format-name">CSV</div>
+      <div class="format-desc">Spreadsheet format, batch export multiple sessions</div>
+      <div class="format-use">Best for: bulk analysis</div>
+    </div>
+    <div class="format-card">
+      <div class="format-icon">🎬</div>
+      <div class="format-name">SRT Subtitles</div>
+      <div class="format-desc">Subtitle format for translated video thumbnails</div>
+      <div class="format-use">Best for: video creators</div>
+    </div>
+  </div>
+
+  <!-- Format preview / sample -->
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-size:14px;font-weight:600;color:var(--ink);">Plain Text Output Preview</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm">📋 Copy to Clipboard</button>
+        <button class="btn btn-success btn-sm">⬇ Download .txt</button>
+      </div>
+    </div>
+    <div class="code-block">
+=== PanelTranslate Export ===
+Session: mangadex.org/chapter/a1b2c3d4
+Date: 2026-05-21 14:32:18
+Language: Japanese → English
+Pages: 47 | Panels translated: 282
+<br>
+--- Page 1, Panel 1 ---
+Wait! I won't let you get away!
+<br>
+--- Page 1, Panel 2 ---
+Naofumi-dono...
+<br>
+--- Page 1, Panel 3 ---
+This power... it's incredible!
+<br>
+--- Page 2, Panel 1 ---
+The Wave has finally begun...
+<br>
+[... 278 more panels ...]
+    </div>
+  </div>
+
+  <!-- Session selector -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Select Sessions to Export</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-ghost btn-sm">Select All</button>
+      <button class="btn btn-ghost btn-sm">Deselect All</button>
+    </div>
+
+    <div class="session-item selected-s">
+      <div class="session-check">✓</div>
+      <div class="session-name">Shield Hero Ch47, MangaDex</div>
+      <div class="session-meta">May 21 · 47 pages</div>
+      <div class="session-count">282 panels</div>
+    </div>
+    <div class="session-item selected-s">
+      <div class="session-check">✓</div>
+      <div class="session-name">Attack on Titan Ch139, MangaDex</div>
+      <div class="session-meta">May 20 · 52 pages</div>
+      <div class="session-count">312 panels</div>
+    </div>
+    <div class="session-item">
+      <div class="session-check unchecked"></div>
+      <div class="session-name">One Piece Ch1112, MangaDex</div>
+      <div class="session-meta">May 18 · 19 pages</div>
+      <div class="session-count">114 panels</div>
+    </div>
+    <div class="session-item">
+      <div class="session-check unchecked"></div>
+      <div class="session-name">Hajime no Ippo Ch1448, Webtoons</div>
+      <div class="session-meta">May 15 · 24 pages</div>
+      <div class="session-count">144 panels</div>
+    </div>
+  </div>
+
+  <!-- Workflow use cases -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">Export Use Cases</div>
+
+    <div class="use-case-row">
+      <div class="use-icon">🔧</div>
+      <div>
+        <div class="use-title">Translator Workflow, Export for Weblate/Transifex</div>
+        <div class="use-desc">Export chapter translations in JSON format and import directly into Weblate, Transifex, or Lokalise for professional review. Includes image URL, source text, and translated text per panel.</div>
+        <div class="use-badge ub-primary">JSON Format</div>
+      </div>
+    </div>
+
+    <div class="use-case-row">
+      <div class="use-icon">📖</div>
+      <div>
+        <div class="use-title">E-Reader Export, ePub with Translated Text Overlay</div>
+        <div class="use-desc">Convert manga chapter with translation overlays baked into the images for offline reading on e-readers. Compatible with Kindle, Kobo, and any ePub reader.</div>
+        <div class="use-badge ub-success">ePub Format</div>
+      </div>
+    </div>
+
+    <div class="use-case-row">
+      <div class="use-icon">📋</div>
+      <div>
+        <div class="use-title">Clipboard Export, Quick Copy for One Image</div>
+        <div class="use-desc">Single-click copy the translated text from one image to clipboard. Perfect for sharing a translation or pasting into a chat.</div>
+        <div class="use-badge ub-primary">Clipboard</div>
+      </div>
+    </div>
+
+    <div class="use-case-row" style="border-bottom:none;">
+      <div class="use-icon">🔌</div>
+      <div>
+        <div class="use-title">API Export, Programmatic Access to Translations</div>
+        <div class="use-desc">Use the PanelTranslate REST API to access translations from your application or automation scripts. Authenticate with API key.</div>
+        <div class="use-badge ub-success">REST API</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API endpoints -->
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:14px;">API Export Endpoints</div>
+    <div class="endpoint-row">
+      <span class="method-badge mb-get">GET</span>
+      <div class="endpoint-url">/api/v1/translations?session_id={id}</div>
+      <div class="endpoint-desc">Get all translations for a session</div>
+    </div>
+    <div class="endpoint-row">
+      <span class="method-badge mb-get">GET</span>
+      <div class="endpoint-url">/api/v1/translations/{hash}</div>
+      <div class="endpoint-desc">Get translation for specific image hash</div>
+    </div>
+    <div class="endpoint-row">
+      <span class="method-badge mb-post">POST</span>
+      <div class="endpoint-url">/api/v1/export</div>
+      <div class="endpoint-desc">Export sessions in bulk (JSON/CSV)</div>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div style="font-size:11px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Example API Response (JSON)</div>
+      <div class="code-block">
+{<br>
+&nbsp;&nbsp;<span class="prop">"session_id"</span>: <span class="str">"ch47-shield-hero"</span>,<br>
+&nbsp;&nbsp;<span class="prop">"translations"</span>: [<br>
+&nbsp;&nbsp;&nbsp;&nbsp;{<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"image_hash"</span>: <span class="str">"a1b2c3d4e5f6..."</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"source_text"</span>: <span class="str">"待て！"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"translation"</span>: <span class="str">"Wait!"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"confidence"</span>: <span class="num">0.94</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"engine"</span>: <span class="str">"balanced"</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;]<br>
+}
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn btn-ghost btn-sm">📖 Full API Docs</button>
+      <button class="btn btn-primary btn-sm">🔑 Get API Key</button>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,407 @@
+/* PanelTranslate Onboarding Styles */
+
+.paneltranslate-onboarding-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 999999 !important;
+  pointer-events: none !important;
+}
+
+.onboarding-backdrop {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background: rgba(0, 0, 0, 0.7) !important;
+  pointer-events: auto !important;
+}
+
+.onboarding-spotlight {
+  position: absolute !important;
+  background: transparent !important;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7) !important;
+  border-radius: 8px !important;
+  pointer-events: none !important;
+  transition: all 0.3s ease !important;
+}
+
+.paneltranslate-onboarding-tooltip {
+  position: fixed !important;
+  background: white !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
+  max-width: 380px !important;
+  min-width: 280px !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  color: #333 !important;
+  z-index: 1000000 !important;
+  pointer-events: auto !important;
+  animation: onboarding-fade-in 0.3s ease-out !important;
+}
+
+.tooltip-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 20px 24px 16px !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+}
+
+.tooltip-header h3 {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #333 !important;
+  flex: 1 !important;
+}
+
+.tooltip-close {
+  background: none !important;
+  border: none !important;
+  font-size: 24px !important;
+  color: #999 !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  width: 24px !important;
+  height: 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 4px !important;
+  transition: all 0.2s ease !important;
+}
+
+.tooltip-close:hover {
+  background: #f5f5f5 !important;
+  color: #666 !important;
+}
+
+.tooltip-content {
+  padding: 16px 24px !important;
+}
+
+.tooltip-content p {
+  margin: 0 !important;
+  color: #666 !important;
+  line-height: 1.6 !important;
+}
+
+.tooltip-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 16px 24px 20px !important;
+  background: #fafbfc !important;
+  border-radius: 0 0 12px 12px !important;
+}
+
+.step-indicator {
+  font-size: 12px !important;
+  color: #999 !important;
+  font-weight: 500 !important;
+}
+
+.tooltip-actions {
+  display: flex !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+
+/* Button styles */
+.tooltip-actions .btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 8px 16px !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  border: 1px solid transparent !important;
+  white-space: nowrap !important;
+}
+
+.tooltip-actions .btn-primary {
+  background: #667eea !important;
+  color: white !important;
+  border-color: #667eea !important;
+}
+
+.tooltip-actions .btn-primary:hover {
+  background: #5a6fd8 !important;
+  border-color: #5a6fd8 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3) !important;
+}
+
+.tooltip-actions .btn-secondary {
+  background: #f1f3f4 !important;
+  color: #5f6368 !important;
+  border-color: #dadce0 !important;
+}
+
+.tooltip-actions .btn-secondary:hover {
+  background: #e8eaed !important;
+  border-color: #bdc1c6 !important;
+}
+
+.tooltip-actions .btn-ghost {
+  background: transparent !important;
+  color: #999 !important;
+  border: none !important;
+}
+
+.tooltip-actions .btn-ghost:hover {
+  background: #f5f5f5 !important;
+  color: #666 !important;
+}
+
+.tooltip-actions .btn-sm {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+
+/* Tooltip positioning arrows */
+.paneltranslate-onboarding-tooltip::before {
+  content: '' !important;
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+  border: 8px solid transparent !important;
+}
+
+/* Top arrow */
+.paneltranslate-onboarding-tooltip.arrow-top::before {
+  bottom: -16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  border-top-color: white !important;
+}
+
+/* Bottom arrow */
+.paneltranslate-onboarding-tooltip.arrow-bottom::before {
+  top: -16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  border-bottom-color: white !important;
+}
+
+/* Left arrow */
+.paneltranslate-onboarding-tooltip.arrow-left::before {
+  right: -16px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  border-left-color: white !important;
+}
+
+/* Right arrow */
+.paneltranslate-onboarding-tooltip.arrow-right::before {
+  left: -16px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  border-right-color: white !important;
+}
+
+/* Animations */
+@keyframes onboarding-fade-in {
+  from {
+    opacity: 0 !important;
+    transform: scale(0.95) !important;
+  }
+  to {
+    opacity: 1 !important;
+    transform: scale(1) !important;
+  }
+}
+
+/* Pulse animation for highlighted elements */
+.onboarding-highlight {
+  position: relative !important;
+}
+
+.onboarding-highlight::after {
+  content: '' !important;
+  position: absolute !important;
+  top: -4px !important;
+  left: -4px !important;
+  right: -4px !important;
+  bottom: -4px !important;
+  border: 2px solid #667eea !important;
+  border-radius: 8px !important;
+  pointer-events: none !important;
+  animation: onboarding-pulse 2s infinite !important;
+}
+
+@keyframes onboarding-pulse {
+  0% {
+    transform: scale(1) !important;
+    opacity: 1 !important;
+  }
+  50% {
+    transform: scale(1.05) !important;
+    opacity: 0.7 !important;
+  }
+  100% {
+    transform: scale(1) !important;
+    opacity: 1 !important;
+  }
+}
+
+/* Welcome screen specific styles */
+.onboarding-welcome {
+  text-align: center !important;
+  padding: 32px 24px !important;
+}
+
+.onboarding-welcome h2 {
+  font-size: 24px !important;
+  margin-bottom: 16px !important;
+  color: #333 !important;
+}
+
+.onboarding-welcome .welcome-icon {
+  font-size: 48px !important;
+  margin-bottom: 20px !important;
+}
+
+.onboarding-welcome .features-list {
+  text-align: left !important;
+  margin: 24px 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+.onboarding-welcome .features-list li {
+  display: flex !important;
+  align-items: center !important;
+  margin-bottom: 12px !important;
+  font-size: 14px !important;
+  color: #666 !important;
+}
+
+.onboarding-welcome .features-list li::before {
+  content: '✓' !important;
+  color: #4CAF50 !important;
+  font-weight: bold !important;
+  margin-right: 12px !important;
+  font-size: 16px !important;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .paneltranslate-onboarding-tooltip {
+    background: #2d3748 !important;
+    color: #e2e8f0 !important;
+  }
+
+  .tooltip-header {
+    border-color: #4a5568 !important;
+  }
+
+  .tooltip-header h3 {
+    color: #e2e8f0 !important;
+  }
+
+  .tooltip-content p {
+    color: #a0aec0 !important;
+  }
+
+  .tooltip-footer {
+    background: #374151 !important;
+  }
+
+  .tooltip-actions .btn-secondary {
+    background: #374151 !important;
+    color: #e2e8f0 !important;
+    border-color: #4a5568 !important;
+  }
+
+  .tooltip-actions .btn-secondary:hover {
+    background: #4a5568 !important;
+    border-color: #718096 !important;
+  }
+
+  .tooltip-actions .btn-ghost:hover {
+    background: #374151 !important;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .paneltranslate-onboarding-tooltip {
+    border: 2px solid #000 !important;
+  }
+
+  .onboarding-spotlight {
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.9) !important;
+  }
+
+  .tooltip-actions .btn {
+    border-width: 2px !important;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .paneltranslate-onboarding-tooltip {
+    animation: none !important;
+  }
+
+  .onboarding-spotlight {
+    transition: none !important;
+  }
+
+  .onboarding-highlight::after {
+    animation: none !important;
+  }
+
+  .tooltip-actions .btn:hover {
+    transform: none !important;
+  }
+}
+
+/* Mobile responsive */
+@media (max-width: 480px) {
+  .paneltranslate-onboarding-tooltip {
+    max-width: calc(100vw - 32px) !important;
+    min-width: auto !important;
+    left: 16px !important;
+    right: 16px !important;
+    bottom: 16px !important;
+    top: auto !important;
+    transform: none !important;
+  }
+
+  .tooltip-header {
+    padding: 16px 20px 12px !important;
+  }
+
+  .tooltip-content {
+    padding: 12px 20px !important;
+  }
+
+  .tooltip-footer {
+    padding: 12px 20px 16px !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+
+  .tooltip-actions {
+    justify-content: stretch !important;
+    flex-direction: column !important;
+  }
+
+  .tooltip-actions .btn {
+    flex: 1 !important;
+    justify-content: center !important;
+  }
+}

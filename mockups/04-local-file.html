@@ -1,0 +1,429 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelTranslate, Local File Translator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0F172A; --surface: #1E293B; --surface2: #0F2240;
+      --primary: #3B82F6; --primary-dark: #2563EB;
+      --accent: #06B6D4; --accent2: #22D3EE;
+      --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+      --ink: #F8FAFC; --ink2: #CBD5E1; --ink3: #64748B;
+      --border: #1E3A5F; --radius: 8px; --radius-popup: 12px;
+    }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+    /* Top nav */
+    .topnav {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 16px;
+    }
+    .topnav-logo { display: flex; align-items: center; gap: 10px; }
+    .topnav-icon {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .topnav-name { font-size: 15px; font-weight: 700; }
+    .topnav-name span { color: var(--accent); }
+    .topnav-title { font-size: 14px; color: var(--ink3); margin-left: 8px; }
+    .topnav-right { margin-left: auto; display: flex; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: var(--radius); font-family: 'Inter', sans-serif;
+      font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-ghost { background: transparent; color: var(--ink2); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #16a34a; }
+    .back-link {
+      color: var(--ink3); font-size: 13px; text-decoration: none; transition: color 0.2s;
+    }
+    .back-link:hover { color: var(--primary); }
+
+    /* Page content */
+    .page-wrap { max-width: 960px; margin: 0 auto; padding: 40px 32px; }
+    .page-header { margin-bottom: 32px; }
+    .page-title { font-size: 28px; font-weight: 700; color: var(--ink); }
+    .page-subtitle { font-size: 14px; color: var(--ink3); margin-top: 8px; }
+
+    /* Drag and drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border); border-radius: var(--radius-popup);
+      background: var(--surface); padding: 60px 32px;
+      text-align: center; transition: all 0.25s; cursor: pointer;
+      position: relative; margin-bottom: 32px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--primary);
+      background: rgba(59,130,246,0.06);
+    }
+    .drop-icon { font-size: 56px; margin-bottom: 16px; display: block; }
+    .drop-title { font-size: 18px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+    .drop-subtitle { font-size: 14px; color: var(--ink3); margin-bottom: 20px; }
+    .format-pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .format-pill {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--ink3); font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 20px; letter-spacing: 0.04em;
+    }
+    .drop-or { font-size: 12px; color: var(--ink3); margin: 20px 0; }
+    .browse-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--primary); color: #fff; padding: 10px 24px;
+      border-radius: 40px; font-family: 'Inter', sans-serif; font-size: 14px;
+      font-weight: 600; cursor: pointer; border: none; transition: all 0.2s;
+      box-shadow: 0 0 20px rgba(59,130,246,0.3);
+    }
+    .browse-btn:hover { background: var(--primary-dark); box-shadow: 0 0 28px rgba(59,130,246,0.5); }
+
+    /* Result section */
+    .result-section { display: grid; grid-template-columns: 1fr 320px; gap: 24px; margin-bottom: 32px; }
+
+    /* Image preview */
+    .image-preview {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-popup); overflow: hidden;
+    }
+    .image-preview-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .image-preview-title { font-size: 13px; font-weight: 600; color: var(--ink2); }
+    .view-toggle { display: flex; gap: 4px; }
+    .view-btn {
+      padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); font-family: 'Inter', sans-serif;
+      background: transparent; color: var(--ink3); transition: all 0.2s;
+    }
+    .view-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .view-btn:hover:not(.active) { border-color: var(--primary); color: var(--primary); }
+
+    /* Mock manga image area */
+    .mock-image-area {
+      position: relative; background: #111; min-height: 480px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .mock-manga-panel {
+      width: 100%; height: 480px;
+      background: linear-gradient(180deg, #141414 0%, #0d0d0d 100%);
+      position: relative; overflow: hidden;
+    }
+    .mock-panel-inner {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 200px 300px at 50% 60%, #1e1e1e 0%, transparent 80%),
+        repeating-linear-gradient(0deg, transparent 0, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px);
+    }
+    .mock-figure {
+      position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 120px; height: 320px; background: #1a1a1a;
+      clip-path: polygon(25% 0%, 75% 0%, 85% 10%, 82% 35%, 95% 100%, 5% 100%, 18% 35%, 15% 10%);
+    }
+    .mock-panel-num {
+      position: absolute; top: 8px; left: 8px;
+      background: rgba(0,0,0,0.7); border: 1px solid #333; color: #444;
+      font-size: 10px; padding: 3px 7px; border-radius: 4px;
+    }
+    /* Translated overlay on the image */
+    .img-bubble {
+      position: absolute; background: rgba(238,238,232,0.93);
+      border: 2px solid var(--primary); border-radius: 10px;
+      padding: 9px 14px; max-width: 200px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .img-bubble-text { font-size: 14px; font-weight: 600; color: #111; line-height: 1.4; }
+    .img-bubble-conf {
+      font-size: 10px; margin-top: 5px; color: #555;
+    }
+    .img-bubble-conf strong { color: #16a34a; }
+
+    /* Info panel */
+    .info-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-popup); overflow: hidden;
+    }
+    .info-section { padding: 16px; border-bottom: 1px solid var(--border); }
+    .info-section:last-child { border-bottom: none; }
+    .info-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink3); margin-bottom: 12px; }
+    .info-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid rgba(30,58,95,0.4); font-size: 13px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-key { color: var(--ink3); }
+    .info-val { color: var(--ink2); font-weight: 500; }
+    .info-val.good { color: var(--success); }
+    .info-val.warn { color: var(--warning); }
+
+    /* Confidence bar */
+    .conf-bar-wrap { margin-top: 10px; }
+    .conf-bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink3); margin-bottom: 6px; }
+    .conf-bar-label strong { color: var(--success); font-size: 14px; }
+    .conf-bar { height: 6px; background: var(--border); border-radius: 6px; overflow: hidden; }
+    .conf-bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--success), var(--accent2)); }
+
+    /* Action buttons */
+    .action-btns { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+
+    /* History section */
+    .history-section { margin-top: 8px; }
+    .history-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 16px;
+      display: flex; align-items: center; gap: 14px;
+      transition: all 0.2s; cursor: pointer;
+    }
+    .history-item:hover { border-color: var(--primary); }
+    .history-thumb {
+      width: 48px; height: 48px; background: #111; border-radius: 6px;
+      border: 1px solid #222; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .history-info { flex: 1; }
+    .history-name { font-size: 13px; font-weight: 500; color: var(--ink2); margin-bottom: 4px; }
+    .history-meta { font-size: 11px; color: var(--ink3); }
+    .history-badge {
+      font-size: 11px; padding: 3px 9px; border-radius: 20px;
+      background: rgba(34,197,94,0.12); color: var(--success);
+    }
+    .history-actions { display: flex; gap: 6px; }
+    .history-action-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      color: var(--ink3); font-family: 'Inter', sans-serif; font-size: 11px;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer; transition: all 0.2s;
+    }
+    .history-action-btn:hover { border-color: var(--primary); color: var(--primary); }
+  </style>
+</head>
+<body>
+
+  <!-- Top Nav -->
+  <div class="topnav">
+    <div class="topnav-logo">
+      <div class="topnav-icon">🌐</div>
+      <div class="topnav-name">Panel<span>Translate</span></div>
+    </div>
+    <span class="topnav-title">Local File Translator</span>
+    <div class="topnav-right">
+      <a href="index.html" class="back-link">← Gallery</a>
+      <button class="btn btn-ghost">History</button>
+      <button class="btn btn-ghost">Settings</button>
+    </div>
+  </div>
+
+  <div class="page-wrap">
+
+    <!-- Header -->
+    <div class="page-header">
+      <div class="page-title">Translate Your Images</div>
+      <div class="page-subtitle">Drop any local image or PDF, PanelTranslate will OCR and translate the text for you</div>
+    </div>
+
+    <!-- Drop Zone -->
+    <div class="drop-zone" id="drop-zone">
+      <span class="drop-icon">📂</span>
+      <div class="drop-title">Drop any image or PDF here</div>
+      <div class="drop-subtitle">Drag files from your computer, or click to browse</div>
+      <div class="format-pills">
+        <span class="format-pill">JPG</span>
+        <span class="format-pill">PNG</span>
+        <span class="format-pill">WebP</span>
+        <span class="format-pill">GIF</span>
+        <span class="format-pill">PDF</span>
+        <span class="format-pill">TIFF</span>
+        <span class="format-pill">BMP</span>
+      </div>
+      <div class="drop-or">, or ,</div>
+      <button class="browse-btn">📁 Browse Files</button>
+    </div>
+
+    <!-- Result Section -->
+    <div class="result-section">
+
+      <!-- Image Preview -->
+      <div class="image-preview">
+        <div class="image-preview-header">
+          <div class="image-preview-title">manga-chapter-07.jpg</div>
+          <div class="view-toggle">
+            <button class="view-btn active" id="view-translated">Translated</button>
+            <button class="view-btn" id="view-original">Original</button>
+          </div>
+        </div>
+        <div class="mock-image-area">
+          <div class="mock-manga-panel">
+            <div class="mock-panel-inner"></div>
+            <div class="mock-figure"></div>
+            <div class="mock-panel-num">Local Image · manga-chapter-07.jpg</div>
+
+            <!-- Translated text bubbles overlaid -->
+            <div class="img-bubble" style="top: 30px; left: 50%; transform: translateX(-50%);">
+              <div class="img-bubble-text">"I've been waiting for this moment."</div>
+              <div class="img-bubble-conf">Confidence: <strong>94%</strong> · JP→EN</div>
+            </div>
+
+            <div class="img-bubble" style="bottom: 80px; right: 20px; max-width: 160px;">
+              <div class="img-bubble-text">"You won't escape now."</div>
+              <div class="img-bubble-conf">Confidence: <strong>89%</strong> · JP→EN</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Info Panel -->
+      <div class="info-panel">
+
+        <!-- Detection -->
+        <div class="info-section">
+          <div class="info-label">Detection Result</div>
+          <div class="info-row">
+            <span class="info-key">Source language</span>
+            <span class="info-val">🇯🇵 Japanese</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Target language</span>
+            <span class="info-val">🇬🇧 English</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">OCR engine</span>
+            <span class="info-val">Tesseract 5.3</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Translation engine</span>
+            <span class="info-val">Google Translate</span>
+          </div>
+          <div class="conf-bar-wrap">
+            <div class="conf-bar-label">
+              <span>Overall confidence</span>
+              <strong>94%</strong>
+            </div>
+            <div class="conf-bar">
+              <div class="conf-bar-fill" style="width:94%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- File Info -->
+        <div class="info-section">
+          <div class="info-label">File Information</div>
+          <div class="info-row">
+            <span class="info-key">Filename</span>
+            <span class="info-val" style="font-size:11px;">manga-chapter-07.jpg</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Dimensions</span>
+            <span class="info-val">720 × 1080 px</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">File size</span>
+            <span class="info-val">284 KB</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Text regions found</span>
+            <span class="info-val good">2 bubbles</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Words translated</span>
+            <span class="info-val">23 words</span>
+          </div>
+          <div class="info-row">
+            <span class="info-key">Processing time</span>
+            <span class="info-val">1.4 seconds</span>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="action-btns">
+          <button class="btn btn-success" style="justify-content:center;">⬇ Download Translated Image</button>
+          <button class="btn btn-ghost" style="justify-content:center;">📋 Copy Translated Text</button>
+          <button class="btn btn-ghost" style="justify-content:center;">📄 Export as PDF</button>
+          <button class="btn btn-ghost" style="justify-content:center; color:var(--warning); border-color:rgba(245,158,11,0.3);">⚑ Report Translation Issue</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Recent History -->
+    <div class="history-section">
+      <div class="history-title">Recently Translated Files</div>
+      <div class="history-list">
+
+        <div class="history-item">
+          <div class="history-thumb">🖼️</div>
+          <div class="history-info">
+            <div class="history-name">one-piece-ch1084-p03.png</div>
+            <div class="history-meta">JP → EN &nbsp;·&nbsp; 97% confidence &nbsp;·&nbsp; 3 bubbles &nbsp;·&nbsp; 2 min ago</div>
+          </div>
+          <span class="history-badge">✓ Done</span>
+          <div class="history-actions">
+            <button class="history-action-btn">View</button>
+            <button class="history-action-btn">⬇</button>
+          </div>
+        </div>
+
+        <div class="history-item">
+          <div class="history-thumb">📄</div>
+          <div class="history-info">
+            <div class="history-name">korean-webtoon-batch.pdf</div>
+            <div class="history-meta">KO → EN &nbsp;·&nbsp; 88% confidence &nbsp;·&nbsp; 12 pages &nbsp;·&nbsp; 14 min ago</div>
+          </div>
+          <span class="history-badge">✓ Done</span>
+          <div class="history-actions">
+            <button class="history-action-btn">View</button>
+            <button class="history-action-btn">⬇</button>
+          </div>
+        </div>
+
+        <div class="history-item">
+          <div class="history-thumb">🖼️</div>
+          <div class="history-info">
+            <div class="history-name">meme-chinese-text.jpg</div>
+            <div class="history-meta">ZH → EN &nbsp;·&nbsp; 82% confidence &nbsp;·&nbsp; 1 region &nbsp;·&nbsp; 1 hr ago</div>
+          </div>
+          <span class="history-badge">✓ Done</span>
+          <div class="history-actions">
+            <button class="history-action-btn">View</button>
+            <button class="history-action-btn">⬇</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /page-wrap -->
+
+  <script>
+    // View toggle
+    const viewTranslated = document.getElementById('view-translated');
+    const viewOriginal = document.getElementById('view-original');
+    const bubbles = document.querySelectorAll('.img-bubble');
+
+    viewTranslated.addEventListener('click', () => {
+      viewTranslated.classList.add('active');
+      viewOriginal.classList.remove('active');
+      bubbles.forEach(b => b.style.opacity = '1');
+    });
+
+    viewOriginal.addEventListener('click', () => {
+      viewOriginal.classList.add('active');
+      viewTranslated.classList.remove('active');
+      bubbles.forEach(b => b.style.opacity = '0');
+    });
+
+    // Drop zone hover
+    const dropZone = document.getElementById('drop-zone');
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanelTranslate, API Status Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0F172A; --surface: #1E293B; --surface2: #0F2240;
+      --primary: #3B82F6; --primary-dark: #2563EB;
+      --accent: #06B6D4; --accent2: #22D3EE;
+      --success: #22C55E; --warning: #F59E0B; --danger: #EF4444;
+      --ink: #F8FAFC; --ink2: #CBD5E1; --ink3: #64748B;
+      --border: #1E3A5F; --radius: 8px; --radius-popup: 12px;
+    }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+    /* Nav */
+    .topnav {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 16px;
+    }
+    .topnav-logo { display: flex; align-items: center; gap: 10px; }
+    .topnav-icon { width: 28px; height: 28px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .topnav-name { font-size: 15px; font-weight: 700; }
+    .topnav-name span { color: var(--accent); }
+    .topnav-title { font-size: 14px; color: var(--ink3); }
+    .topnav-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+    .back-link { color: var(--ink3); font-size: 13px; text-decoration: none; transition: color 0.2s; }
+    .back-link:hover { color: var(--primary); }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: var(--radius); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-ghost { background: transparent; color: var(--ink2); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
+    .last-updated { font-size: 12px; color: var(--ink3); }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.25);
+      color: var(--success); font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
+    }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: blink 1.5s infinite; }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+    /* Main */
+    .main { max-width: 1200px; margin: 0 auto; padding: 32px; }
+
+    .page-header { margin-bottom: 28px; display: flex; align-items: flex-start; justify-content: space-between; }
+    .page-title { font-size: 24px; font-weight: 700; }
+    .page-subtitle { font-size: 14px; color: var(--ink3); margin-top: 5px; }
+
+    /* Engine status cards */
+    .engine-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 28px; }
+    .engine-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-popup); padding: 22px;
+      transition: all 0.2s;
+    }
+    .engine-card:hover { border-color: var(--primary); box-shadow: 0 8px 32px rgba(59,130,246,0.1); }
+    .engine-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .engine-icon { font-size: 28px; }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    }
+    .status-op { background: rgba(34,197,94,0.12); color: var(--success); border: 1px solid rgba(34,197,94,0.25); }
+    .status-deg { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+    .status-dot2 { width: 7px; height: 7px; border-radius: 50%; }
+    .dot-green { background: var(--success); }
+    .dot-yellow { background: var(--warning); }
+    .engine-name { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+    .engine-version { font-size: 12px; color: var(--ink3); margin-bottom: 14px; }
+
+    /* Quota bar */
+    .quota-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink3); margin-bottom: 6px; }
+    .quota-label strong { color: var(--ink2); }
+    .quota-bar { height: 6px; background: var(--border); border-radius: 6px; margin-bottom: 8px; }
+    .quota-fill { height: 100%; border-radius: 6px; }
+    .quota-fill-primary { background: linear-gradient(90deg, var(--primary), var(--accent)); }
+    .quota-fill-success { background: var(--success); }
+    .quota-fill-warn { background: var(--warning); }
+
+    .engine-meta { font-size: 12px; color: var(--ink3); margin-top: 10px; }
+    .engine-meta span { color: var(--ink2); font-weight: 500; }
+
+    /* Tabs */
+    .tab-row { display: flex; gap: 4px; margin-bottom: 20px; }
+    .tab-btn {
+      padding: 9px 18px; border-radius: 6px; font-family: 'Inter', sans-serif;
+      font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border);
+      background: transparent; color: var(--ink3); transition: all 0.2s;
+    }
+    .tab-btn:hover { color: var(--ink2); }
+    .tab-btn.active { background: var(--surface); border-color: var(--primary); color: var(--primary); }
+
+    /* Chart section */
+    .chart-section {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-popup); padding: 22px; margin-bottom: 24px;
+    }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .chart-title { font-size: 15px; font-weight: 600; }
+    .chart-subtitle { font-size: 12px; color: var(--ink3); margin-top: 3px; }
+    .chart-legend { display: flex; gap: 16px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink3); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+    /* Bar chart (CSS) */
+    .bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding-bottom: 20px; position: relative; }
+    .bar-chart::after {
+      content: '';
+      position: absolute; bottom: 20px; left: 0; right: 0;
+      height: 1px; background: var(--border);
+    }
+    .bar-group { display: flex; gap: 2px; align-items: flex-end; flex: 1; }
+    .bar {
+      flex: 1; border-radius: 4px 4px 0 0; min-width: 6px; position: relative;
+      transition: opacity 0.2s; cursor: pointer;
+    }
+    .bar:hover { opacity: 0.75; }
+    .bar-g { background: var(--primary); }
+    .bar-d { background: var(--accent); }
+    .bar-t { background: var(--success); }
+    .bar-label { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--ink3); white-space: nowrap; }
+
+    /* Y-axis labels */
+    .y-labels { display: flex; flex-direction: column; justify-content: space-between; height: 100px; margin-right: 8px; }
+    .y-label { font-size: 10px; color: var(--ink3); }
+
+    /* Request log table */
+    .log-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-popup); overflow: hidden; }
+    .log-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .log-title { font-size: 15px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      padding: 10px 16px; text-align: left;
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--ink3);
+      background: rgba(15,34,64,0.5); border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr { border-bottom: 1px solid rgba(30,58,95,0.5); transition: background 0.15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(59,130,246,0.04); }
+    td { padding: 11px 16px; font-size: 12px; color: var(--ink2); vertical-align: middle; }
+
+    .log-time { font-family: monospace; font-size: 11px; color: var(--ink3); }
+    .log-source { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+    .log-engine-badge { padding: 2px 8px; border-radius: 20px; font-size: 11px; border: 1px solid var(--border); color: var(--ink3); }
+    .log-result { display: flex; align-items: center; gap: 5px; }
+    .result-ok { color: var(--success); }
+    .result-err { color: var(--danger); }
+    .latency-cell { font-family: monospace; font-size: 12px; }
+    .latency-fast { color: var(--success); }
+    .latency-mid { color: var(--warning); }
+    .latency-slow { color: var(--danger); }
+
+    /* Error log tab */
+    #tab-errors { display: none; }
+    .error-row {
+      padding: 14px 20px; border-bottom: 1px solid rgba(30,58,95,0.5);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .error-row:last-child { border-bottom: none; }
+    .error-icon { width: 32px; height: 32px; border-radius: 50%; background: rgba(239,68,68,0.12); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+    .error-info { flex: 1; }
+    .error-msg { font-size: 13px; color: var(--ink2); font-weight: 500; }
+    .error-meta { font-size: 11px; color: var(--ink3); margin-top: 3px; }
+    .error-count { font-size: 12px; color: var(--danger); font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <div class="topnav">
+    <div class="topnav-logo">
+      <div class="topnav-icon">🌐</div>
+      <div class="topnav-name">Panel<span>Translate</span></div>
+    </div>
+    <span class="topnav-title">API Status Dashboard</span>
+    <div class="topnav-right">
+      <a href="index.html" class="back-link">← Gallery</a>
+      <span class="last-updated">Last updated: 09:24:38 AM</span>
+      <span class="live-badge"><span class="live-dot" title="live"></span>Live</span>
+      <button class="btn btn-ghost">Refresh</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- Header -->
+    <div class="page-header">
+      <div>
+        <div class="page-title">Translation Engine Status</div>
+        <div class="page-subtitle">Real-time health monitoring for all connected translation APIs and OCR engines</div>
+      </div>
+    </div>
+
+    <!-- Engine Status Cards -->
+    <div class="engine-cards">
+
+      <!-- Google Translate -->
+      <div class="engine-card">
+        <div class="engine-card-header">
+          <span class="engine-icon">🌐</span>
+          <span class="status-pill status-op"><span class="status-dot2 dot-green" title="healthy"></span>Operational</span>
+        </div>
+        <div class="engine-name">Google Translate</div>
+        <div class="engine-version">Cloud Translation API v3 · Region: global</div>
+        <div class="quota-label">
+          <span>API Quota Used</span>
+          <strong>892K / 1M chars</strong>
+        </div>
+        <div class="quota-bar">
+          <div class="quota-fill quota-fill-warn" style="width: 89.2%;"></div>
+        </div>
+        <div class="engine-meta">Resets: <span>June 1, 2026</span> &nbsp;·&nbsp; Avg latency: <span>312 ms</span></div>
+        <div class="engine-meta" style="margin-top:5px;">Today: <span>1,284 requests</span> &nbsp;·&nbsp; Errors: <span>0</span></div>
+      </div>
+
+      <!-- DeepL -->
+      <div class="engine-card">
+        <div class="engine-card-header">
+          <span class="engine-icon">🔵</span>
+          <span class="status-pill status-op"><span class="status-dot2 dot-green" title="healthy"></span>Operational</span>
+        </div>
+        <div class="engine-name">DeepL Pro</div>
+        <div class="engine-version">DeepL API Free · Version 2.0</div>
+        <div class="quota-label">
+          <span>API Quota Used</span>
+          <strong>38K / 500K chars</strong>
+        </div>
+        <div class="quota-bar">
+          <div class="quota-fill quota-fill-success" style="width: 7.6%;"></div>
+        </div>
+        <div class="engine-meta">Resets: <span>June 1, 2026</span> &nbsp;·&nbsp; Avg latency: <span>487 ms</span></div>
+        <div class="engine-meta" style="margin-top:5px;">Today: <span>248 requests</span> &nbsp;·&nbsp; Errors: <span>2</span></div>
+      </div>
+
+      <!-- Tesseract OCR -->
+      <div class="engine-card">
+        <div class="engine-card-header">
+          <span class="engine-icon">🖥️</span>
+          <span class="status-pill status-op"><span class="status-dot2 dot-green" title="healthy"></span>Installed</span>
+        </div>
+        <div class="engine-name">Local Tesseract OCR</div>
+        <div class="engine-version">Version 5.3.4 · Offline · No quota limits</div>
+        <div class="quota-label">
+          <span>Language Packs Installed</span>
+          <strong>4 / 8 available</strong>
+        </div>
+        <div class="quota-bar">
+          <div class="quota-fill quota-fill-primary" style="width: 50%;"></div>
+        </div>
+        <div class="engine-meta">Packs: <span>Japanese, Chinese, Korean, English</span></div>
+        <div class="engine-meta" style="margin-top:5px;">Avg latency: <span>1,240 ms</span> &nbsp;·&nbsp; Offline capable</div>
+      </div>
+
+    </div>
+
+    <!-- Latency Chart -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Request Latency, Last 24 Hours</div>
+          <div class="chart-subtitle">Average response time per engine across all translation requests</div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--primary);"></div>Google Translate</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent);"></div>DeepL</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--success);"></div>Tesseract</div>
+        </div>
+      </div>
+
+      <!-- Bar chart -->
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="y-labels">
+          <div class="y-label">2000ms</div>
+          <div class="y-label">1500ms</div>
+          <div class="y-label">1000ms</div>
+          <div class="y-label">500ms</div>
+          <div class="y-label">0ms</div>
+        </div>
+        <div class="bar-chart" style="flex:1;">
+          <!-- Hour groups (showing 8 representative hours) -->
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:18%;"><span class="bar-label">01:00</span></div>
+            <div class="bar bar-d" style="height:26%;"></div>
+            <div class="bar bar-t" style="height:68%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:22%;"></div>
+            <div class="bar bar-d" style="height:30%;"></div>
+            <div class="bar bar-t" style="height:72%;"><span class="bar-label">03:00</span></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:16%;"></div>
+            <div class="bar bar-d" style="height:23%;"></div>
+            <div class="bar bar-t" style="height:64%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:28%;"><span class="bar-label">06:00</span></div>
+            <div class="bar bar-d" style="height:35%;"></div>
+            <div class="bar bar-t" style="height:70%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:32%;"></div>
+            <div class="bar bar-d" style="height:40%;"></div>
+            <div class="bar bar-t" style="height:75%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:35%;"><span class="bar-label">09:00</span></div>
+            <div class="bar bar-d" style="height:42%;"></div>
+            <div class="bar bar-t" style="height:78%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:38%;"></div>
+            <div class="bar bar-d" style="height:48%;"></div>
+            <div class="bar bar-t" style="height:82%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:33%;"><span class="bar-label">12:00</span></div>
+            <div class="bar bar-d" style="height:44%;"></div>
+            <div class="bar bar-t" style="height:74%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:26%;"></div>
+            <div class="bar bar-d" style="height:39%;"></div>
+            <div class="bar bar-t" style="height:66%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:20%;"><span class="bar-label">15:00</span></div>
+            <div class="bar bar-d" style="height:28%;"></div>
+            <div class="bar bar-t" style="height:62%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:22%;"></div>
+            <div class="bar bar-d" style="height:31%;"></div>
+            <div class="bar bar-t" style="height:65%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:18%;"><span class="bar-label">18:00</span></div>
+            <div class="bar bar-d" style="height:24%;"></div>
+            <div class="bar bar-t" style="height:60%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:24%;"></div>
+            <div class="bar bar-d" style="height:34%;"></div>
+            <div class="bar bar-t" style="height:68%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:20%;"><span class="bar-label">21:00</span></div>
+            <div class="bar bar-d" style="height:29%;"></div>
+            <div class="bar bar-t" style="height:63%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:16%;"></div>
+            <div class="bar bar-d" style="height:22%;"></div>
+            <div class="bar bar-t" style="height:58%;"></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar bar-g" style="height:15%;"><span class="bar-label">Now</span></div>
+            <div class="bar bar-d" style="height:24%;"></div>
+            <div class="bar bar-t" style="height:62%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Request Log + Error Log Tabs -->
+    <div class="tab-row">
+      <button class="tab-btn active" data-tab="requests" id="tab-btn-req">📋 Request Log (last 10)</button>
+      <button class="tab-btn" data-tab="errors" id="tab-btn-err">⚠️ Error Log (2 errors)</button>
+    </div>
+
+    <!-- Request Log -->
+    <div class="log-section" id="tab-requests">
+      <div class="log-header">
+        <div class="log-title">Recent Translation Requests</div>
+        <button class="btn btn-ghost" style="font-size:12px; padding:6px 12px;">Export Log</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Source Image</th>
+            <th>Language</th>
+            <th>Engine</th>
+            <th>Result</th>
+            <th>Latency</th>
+            <th>Chars</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="log-time">09:24:32 AM</td>
+            <td class="log-source">mangafox.com/one-piece/ch-1084/p3.jpg</td>
+            <td><span style="font-size:12px;">JP → EN</span></td>
+            <td><span class="log-engine-badge">DeepL</span></td>
+            <td><span class="result-ok">✓ 97%</span></td>
+            <td class="latency-cell latency-fast">412 ms</td>
+            <td>248</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:24:18 AM</td>
+            <td class="log-source">mangafox.com/one-piece/ch-1084/p2.jpg</td>
+            <td><span style="font-size:12px;">JP → EN</span></td>
+            <td><span class="log-engine-badge">DeepL</span></td>
+            <td><span class="result-ok">✓ 93%</span></td>
+            <td class="latency-cell latency-fast">398 ms</td>
+            <td>183</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:24:03 AM</td>
+            <td class="log-source">mangafox.com/one-piece/ch-1084/p1.jpg</td>
+            <td><span style="font-size:12px;">JP → EN</span></td>
+            <td><span class="log-engine-badge">Google</span></td>
+            <td><span class="result-ok">✓ 91%</span></td>
+            <td class="latency-cell latency-fast">287 ms</td>
+            <td>204</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:21:55 AM</td>
+            <td class="log-source">Local: manga-chapter-07.jpg</td>
+            <td><span style="font-size:12px;">JP → EN</span></td>
+            <td><span class="log-engine-badge">Tesseract</span></td>
+            <td><span class="result-ok">✓ 94%</span></td>
+            <td class="latency-cell latency-slow">1,342 ms</td>
+            <td>89</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:18:42 AM</td>
+            <td class="log-source">webtoons.com/love-alarm/ep-58/img4.png</td>
+            <td><span style="font-size:12px;">KO → EN</span></td>
+            <td><span class="log-engine-badge">DeepL</span></td>
+            <td><span class="result-ok">✓ 88%</span></td>
+            <td class="latency-cell latency-mid">562 ms</td>
+            <td>312</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:15:20 AM</td>
+            <td class="log-source">reddit.com/r/ChineseLanguage/meme.jpg</td>
+            <td><span style="font-size:12px;">ZH → EN</span></td>
+            <td><span class="log-engine-badge">Google</span></td>
+            <td><span class="result-ok">✓ 79%</span></td>
+            <td class="latency-cell latency-fast">318 ms</td>
+            <td>67</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:12:08 AM</td>
+            <td class="log-source">twitter.com/status/182736/photo.jpg</td>
+            <td><span style="font-size:12px;">JP → EN</span></td>
+            <td><span class="log-engine-badge">Google</span></td>
+            <td><span class="result-err">✗ Timeout</span></td>
+            <td class="latency-cell latency-slow">5,000 ms</td>
+            <td>,</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:09:44 AM</td>
+            <td class="log-source">mangadex.org/chapter/458382/img8.jpg</td>
+            <td><span style="font-size:12px;">JP → EN</span></td>
+            <td><span class="log-engine-badge">DeepL</span></td>
+            <td><span class="result-ok">✓ 95%</span></td>
+            <td class="latency-cell latency-fast">472 ms</td>
+            <td>157</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:07:31 AM</td>
+            <td class="log-source">Local: korean-webtoon-batch.pdf (p1)</td>
+            <td><span style="font-size:12px;">KO → EN</span></td>
+            <td><span class="log-engine-badge">DeepL</span></td>
+            <td><span class="result-ok">✓ 91%</span></td>
+            <td class="latency-cell latency-mid">524 ms</td>
+            <td>421</td>
+          </tr>
+          <tr>
+            <td class="log-time">09:04:12 AM</td>
+            <td class="log-source">manga-raw.xyz/dragon-ball/ch-8/p1.jpg</td>
+            <td><span style="font-size:12px;">JP → ES</span></td>
+            <td><span class="log-engine-badge">Google</span></td>
+            <td><span class="result-ok">✓ 93%</span></td>
+            <td class="latency-cell latency-fast">294 ms</td>
+            <td>178</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Error Log (hidden by default) -->
+    <div class="log-section" id="tab-errors" style="display:none;">
+      <div class="log-header">
+        <div class="log-title">Error Log</div>
+        <button class="btn btn-ghost" style="font-size:12px; padding:6px 12px;">Clear Errors</button>
+      </div>
+      <div class="error-row">
+        <div class="error-icon">⏱️</div>
+        <div class="error-info">
+          <div class="error-msg">Request Timeout, Google Translate API</div>
+          <div class="error-meta">09:12:08 AM · twitter.com/status/182736/photo.jpg · Retried 3× before giving up</div>
+        </div>
+        <div class="error-count">1× today</div>
+      </div>
+      <div class="error-row">
+        <div class="error-icon">🔑</div>
+        <div class="error-info">
+          <div class="error-msg">DeepL API Rate Limit Exceeded (429)</div>
+          <div class="error-meta">08:47:22 AM · Batch request, 6 images simultaneously · Backed off 30s</div>
+        </div>
+        <div class="error-count">1× today</div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <script>
+    // Tab switching
+    const tabBtnReq = document.getElementById('tab-btn-req');
+    const tabBtnErr = document.getElementById('tab-btn-err');
+    const tabReq = document.getElementById('tab-requests');
+    const tabErr = document.getElementById('tab-errors');
+
+    tabBtnReq.addEventListener('click', () => {
+      tabBtnReq.classList.add('active');
+      tabBtnErr.classList.remove('active');
+      tabReq.style.display = '';
+      tabErr.style.display = 'none';
+    });
+
+    tabBtnErr.addEventListener('click', () => {
+      tabBtnErr.classList.add('active');
+      tabBtnReq.classList.remove('active');
+      tabErr.style.display = '';
+      tabReq.style.display = 'none';
+    });
+  </script>
+</body>
+</html>

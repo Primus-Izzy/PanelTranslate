@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PanelTranslate Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-inner">
+        <div class="logo">
+          <img src="/icons/icon-48.png" alt="" class="logo-icon">
+          <div class="logo-text">
+            <h1>PanelTranslate</h1>
+            <p>Settings</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="saveSettings" class="btn btn-primary" disabled>
+            Saved
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Notifications -->
+    <div id="notifications" class="notifications"></div>
+
+    <div class="layout">
+      <!-- Section navigation -->
+      <nav class="side-nav" aria-label="Settings sections">
+        <a href="#section-general">General</a>
+        <a href="#section-keys">API Keys</a>
+        <a href="#section-overlay">Overlay</a>
+        <a href="#section-sites">Auto-Translate Sites</a>
+        <a href="#section-history">History</a>
+        <a href="#section-privacy">Privacy &amp; Data</a>
+        <a href="#section-limits">Usage Limits</a>
+        <a href="#section-shortcuts">Shortcuts</a>
+        <a href="#section-data">Backup &amp; Reset</a>
+      </nav>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <form id="settingsForm" class="settings-form">
+
+          <!-- General Settings -->
+          <section class="settings-section" id="section-general">
+            <div class="section-header">
+              <h2 class="section-title">General</h2>
+              <p class="section-description">Basic translation preferences and behavior</p>
+            </div>
+
+            <div class="settings-grid">
+              <div class="setting-group">
+                <label for="defaultLanguage" class="setting-label">Default Target Language</label>
+                <select id="defaultLanguage" name="defaultLanguage" class="setting-input">
+                  <option value="en">English</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                  <option value="de">German</option>
+                  <option value="ja">Japanese</option>
+                  <option value="ko">Korean</option>
+                  <option value="zh">Chinese (Simplified)</option>
+                  <option value="zh-tw">Chinese (Traditional)</option>
+                  <option value="ru">Russian</option>
+                  <option value="pt">Portuguese</option>
+                  <option value="it">Italian</option>
+                  <option value="ar">Arabic</option>
+                  <option value="hi">Hindi</option>
+                  <option value="th">Thai</option>
+                  <option value="vi">Vietnamese</option>
+                </select>
+                <p class="setting-description">The language to translate images into</p>
+              </div>
+
+              <div class="setting-group">
+                <label for="engineMode" class="setting-label">Engine Mode</label>
+                <select id="engineMode" name="engineMode" class="setting-input">
+                  <option value="classic">Classic (Tesseract OCR + translation API)</option>
+                  <option value="ai">AI (Gemini reads and translates in one step)</option>
+                </select>
+                <p class="setting-description">AI mode gives the best results on manga and stylized text; it needs a Gemini key</p>
+              </div>
+
+              <div class="setting-group">
+                <label for="preferredProvider" class="setting-label">Translation Provider (Classic mode)</label>
+                <select id="preferredProvider" name="preferredProvider" class="setting-input">
+                  <option value="google">Google Translate</option>
+                  <option value="deepl">DeepL</option>
+                  <option value="gemini">Gemini</option>
+                </select>
+                <p class="setting-description">Which service Classic mode uses for detected text</p>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="autoTranslateEnabled" name="autoTranslateEnabled" class="setting-checkbox">
+                  <label for="autoTranslateEnabled" class="checkbox-label">
+                    <span class="checkbox-title">Enable Auto-Translate</span>
+                    <span class="checkbox-description">Translate images automatically as they load on whitelisted sites</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group span-2">
+                <label class="setting-label">Local Image Translation</label>
+                <div class="setting-actions">
+                  <button type="button" id="openLocalMode" class="btn btn-secondary">Open Local File Translator</button>
+                </div>
+                <p class="setting-description">Translate a manga page or screenshot straight from your computer</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- API Credentials -->
+          <section class="settings-section" id="section-keys">
+            <div class="section-header">
+              <h2 class="section-title">API Keys</h2>
+              <p class="section-description">Bring your own keys. They live only in this browser's extension storage, never synced or uploaded. Test checks the key currently in the field, even before you save it.</p>
+            </div>
+
+            <div class="settings-grid">
+              <div class="setting-group">
+                <label for="googleApiKey" class="setting-label">Google Translate API Key</label>
+                <input type="password" id="googleApiKey" name="googleApiKey" class="setting-input" placeholder="Enter Google Cloud Translate key">
+                <div class="setting-description">Used by Classic mode. Leave blank to remove the stored key. <a class="key-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div id="googleApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
+                <div class="setting-actions">
+                  <button type="button" id="testGoogleApi" class="btn btn-secondary">Test Google Key</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label for="deeplApiKey" class="setting-label">DeepL API Key</label>
+                <input type="password" id="deeplApiKey" name="deeplApiKey" class="setting-input" placeholder="Enter DeepL key (Free ends with :fx)">
+                <div class="setting-description">Supports Free and Pro tokens. Blank removes the stored key. <a class="key-link" href="https://www.deepl.com/en/pro-api" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div id="deeplApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
+                <div class="setting-actions">
+                  <button type="button" id="testDeepLApi" class="btn btn-secondary">Test DeepL Key</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label for="geminiApiKey" class="setting-label">Gemini API Key</label>
+                <input type="password" id="geminiApiKey" name="geminiApiKey" class="setting-input" placeholder="Enter Gemini key from Google AI Studio">
+                <div class="setting-description">Powers AI mode (best manga accuracy). Blank removes the stored key. <a class="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key</a></div>
+                <div id="geminiApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
+                <div class="setting-actions">
+                  <button type="button" id="testGeminiApi" class="btn btn-secondary">Test Gemini Key</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label for="geminiModel" class="setting-label">Gemini Model</label>
+                <input type="text" id="geminiModel" name="geminiModel" class="setting-input" placeholder="gemini-2.5-flash">
+                <div class="setting-description">Used for AI mode and Gemini translations. If Google retires a model, PanelTranslate falls back automatically (2.5-flash, then 2.0-flash, flash-latest, 1.5-flash)</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Overlay Settings -->
+          <section class="settings-section" id="section-overlay">
+            <div class="section-header">
+              <h2 class="section-title">Overlay</h2>
+              <p class="section-description">How translated text appears on images</p>
+            </div>
+
+            <div class="settings-grid">
+              <div class="setting-group">
+                <label for="overlayMode" class="setting-label">Display Mode</label>
+                <select id="overlayMode" name="overlayMode" class="setting-input">
+                  <option value="overlay">Overlay (replace original text)</option>
+                  <option value="side-by-side">Side by Side</option>
+                  <option value="replace">Replace Image</option>
+                </select>
+                <p class="setting-description">How to display translated text</p>
+              </div>
+
+              <div class="setting-group">
+                <label for="overlayOpacity" class="setting-label">
+                  Overlay Opacity <span id="overlayOpacityDisplay" class="range-value">0.9</span>
+                </label>
+                <input type="range" id="overlayOpacity" name="overlayOpacity"
+                       min="0.1" max="1" step="0.1" value="0.9" class="setting-range">
+                <p class="setting-description">Transparency of the translated text overlay</p>
+              </div>
+
+              <div class="setting-group">
+                <label for="overlayFontScale" class="setting-label">
+                  Overlay Text Size <span class="range-value"><span id="overlayFontScaleDisplay">100</span>%</span>
+                </label>
+                <input type="range" id="overlayFontScale" name="overlayFontScale"
+                       min="60" max="160" step="10" value="100" class="setting-range">
+                <p class="setting-description">Bigger or smaller than the automatic fit. Applies to overlays, saved images, and the local translator</p>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="saveTranslatedImages" name="saveTranslatedImages" class="setting-checkbox">
+                  <label for="saveTranslatedImages" class="checkbox-label">
+                    <span class="checkbox-title">Auto-Save Translated Pages</span>
+                    <span class="checkbox-description">Save a PNG of every translated image to Downloads/PanelTranslate. Individual images can also be saved from the ✓ toast</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">Colors</label>
+                <div class="color-row">
+                  <span class="color-field">
+                    <input type="color" id="backgroundColor" name="backgroundColor" value="#ffffff" class="setting-color">
+                    <label for="backgroundColor">Background</label>
+                  </span>
+                  <span class="color-field">
+                    <input type="color" id="textColor" name="textColor" value="#000000" class="setting-color">
+                    <label for="textColor">Text</label>
+                  </span>
+                </div>
+                <p class="setting-description">Colors for the translated text and its backing</p>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="preserveOriginal" name="preserveOriginal" class="setting-checkbox">
+                  <label for="preserveOriginal" class="checkbox-label">
+                    <span class="checkbox-title">Preserve Original Text</span>
+                    <span class="checkbox-description">Keep the original text visible alongside the translation</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="fontMatching" name="fontMatching" class="setting-checkbox" checked>
+                  <label for="fontMatching" class="checkbox-label">
+                    <span class="checkbox-title">Smart Font Matching</span>
+                    <span class="checkbox-description">Try to match the original font style</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="bubbleDetection" name="bubbleDetection" class="setting-checkbox" checked>
+                  <label for="bubbleDetection" class="checkbox-label">
+                    <span class="checkbox-title">Speech Bubble Detection</span>
+                    <span class="checkbox-description">Detect bubbles and fit text to them automatically</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Auto-Translate Sites -->
+          <section class="settings-section" id="section-sites">
+            <div class="section-header">
+              <h2 class="section-title">Auto-Translate Sites</h2>
+              <p class="section-description">Pages on these sites translate themselves as images load</p>
+            </div>
+
+            <div class="setting-group">
+              <label for="autoTranslateSites" class="setting-label">Enabled Sites</label>
+              <textarea id="autoTranslateSites" name="autoTranslateSites"
+                        rows="5" placeholder="manga.example.com&#10;comic.example.org&#10;webtoon.example.net"
+                        class="setting-textarea"></textarea>
+              <p class="setting-description">One website per line. You can also right-click any page and choose "Enable auto-translate for this site"</p>
+            </div>
+          </section>
+
+          <!-- Translation History -->
+          <section class="settings-section" id="section-history">
+            <div class="section-header">
+              <h2 class="section-title">History</h2>
+              <p class="section-description">Your last 100 image translations, stored only on this device. Recording is off by default; turn on Save Translation History under Privacy &amp; Data to start keeping it</p>
+            </div>
+
+            <div class="setting-actions history-toolbar">
+              <button type="button" id="refreshHistory" class="btn btn-secondary">Refresh</button>
+              <button type="button" id="clearHistory" class="btn btn-secondary">Clear History</button>
+            </div>
+
+            <div id="historyList" class="history-list" aria-live="polite">
+              <p class="history-empty">Loading history…</p>
+            </div>
+          </section>
+
+          <!-- Privacy Settings -->
+          <section class="settings-section" id="section-privacy">
+            <div class="section-header">
+              <h2 class="section-title">Privacy &amp; Data</h2>
+              <p class="section-description">Control what is stored and shared. Everything below stays on this device unless you opt in</p>
+            </div>
+
+            <div class="settings-grid">
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="saveTranslationHistory" name="saveTranslationHistory"
+                         class="setting-checkbox">
+                  <label for="saveTranslationHistory" class="checkbox-label">
+                    <span class="checkbox-title">Save Translation History</span>
+                    <span class="checkbox-description">Off by default. Turn on to keep your last 100 translations, viewable in the History section</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="cacheTranslations" name="cacheTranslations"
+                         class="setting-checkbox" checked>
+                  <label for="cacheTranslations" class="checkbox-label">
+                    <span class="checkbox-title">Cache Translations</span>
+                    <span class="checkbox-description">Avoid re-translating text that was already translated</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label for="cacheDuration" class="setting-label">Cache Duration (days)</label>
+                <input type="number" id="cacheDuration" name="cacheDuration"
+                       min="1" max="365" value="7" class="setting-input">
+                <p class="setting-description">How long cached translations are kept</p>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="shareUsageData" name="shareUsageData" class="setting-checkbox">
+                  <label for="shareUsageData" class="checkbox-label">
+                    <span class="checkbox-title">Share Anonymous Usage Data</span>
+                    <span class="checkbox-description">Help improve PanelTranslate with anonymous usage statistics</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-checkbox-group">
+                  <input type="checkbox" id="enableTelemetry" name="enableTelemetry" class="setting-checkbox">
+                  <label for="enableTelemetry" class="checkbox-label">
+                    <span class="checkbox-title">Enable Telemetry</span>
+                    <span class="checkbox-description">Send technical data to help diagnose issues</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Rate Limits -->
+          <section class="settings-section" id="section-limits">
+            <div class="section-header">
+              <h2 class="section-title">Usage Limits</h2>
+              <p class="section-description">Keep API usage, and API bills, under control</p>
+            </div>
+
+            <div class="settings-grid">
+              <div class="setting-group">
+                <label for="dailyLimit" class="setting-label">Daily Translation Limit</label>
+                <input type="number" id="dailyLimit" name="dailyLimit"
+                       min="1" max="10000" value="100" class="setting-input">
+                <p class="setting-description">Maximum images to translate per day</p>
+              </div>
+
+              <div class="setting-group">
+                <label for="requestsPerMinute" class="setting-label">Requests Per Minute</label>
+                <input type="number" id="requestsPerMinute" name="requestsPerMinute"
+                       min="1" max="100" value="10" class="setting-input">
+                <p class="setting-description">Maximum translation requests per minute</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Keyboard Shortcuts -->
+          <section class="settings-section" id="section-shortcuts">
+            <div class="section-header">
+              <h2 class="section-title">Keyboard Shortcuts</h2>
+              <p class="section-description">Quick actions while reading</p>
+            </div>
+
+            <div class="settings-grid">
+              <div class="setting-group">
+                <label for="toggleAutoTranslate" class="setting-label">Toggle Auto-Translate</label>
+                <input type="text" id="toggleAutoTranslate" name="toggleAutoTranslate"
+                       value="Ctrl+Shift+A" class="setting-input">
+              </div>
+
+              <div class="setting-group">
+                <label for="translateCurrentImage" class="setting-label">Translate Current Image</label>
+                <input type="text" id="translateCurrentImage" name="translateCurrentImage"
+                       value="Ctrl+Shift+T" class="setting-input">
+              </div>
+
+              <div class="setting-group">
+                <label for="showHideOriginal" class="setting-label">Show/Hide Original</label>
+                <input type="text" id="showHideOriginal" name="showHideOriginal"
+                       value="Ctrl+Shift+O" class="setting-input">
+              </div>
+
+              <div class="setting-group">
+                <label for="openSettings" class="setting-label">Open Settings</label>
+                <input type="text" id="openSettings" name="openSettings"
+                       value="Ctrl+Shift+S" class="setting-input">
+              </div>
+            </div>
+          </section>
+
+          <!-- Data Management -->
+          <section class="settings-section" id="section-data">
+            <div class="section-header">
+              <h2 class="section-title">Backup &amp; Reset</h2>
+              <p class="section-description">Import, export, and clear your data</p>
+            </div>
+
+            <div class="data-actions">
+              <div class="action-group">
+                <h3>Import / Export Settings</h3>
+                <div class="action-buttons">
+                  <button type="button" id="exportSettings" class="btn btn-secondary">
+                    Export Settings
+                  </button>
+                  <button type="button" id="importSettings" class="btn btn-secondary">
+                    Import Settings
+                  </button>
+                  <input type="file" id="importFile" accept=".json" style="display: none;">
+                </div>
+              </div>
+
+              <div class="action-group">
+                <h3>Clear Data</h3>
+                <div class="action-buttons">
+                  <button type="button" id="clearCache" class="btn btn-warning">
+                    Clear Cache
+                  </button>
+                  <button type="button" id="resetSettings" class="btn btn-danger">
+                    Reset All Settings
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </form>
+      </main>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="footer-info">
+        <span>PanelTranslate v1.1.6</span>
+        <span>•</span>
+        <span>Your keys and history never leave this device</span>
+        <span>•</span>
+        <span>Made with ❤️ for the global comics community</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

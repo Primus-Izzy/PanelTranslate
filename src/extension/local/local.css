@@ -1,0 +1,125 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #f6f7f9;
+  color: #1a1a1a;
+  min-height: 100vh;
+}
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 32px 20px 60px; }
+
+.top h1 { font-size: 24px; margin-bottom: 6px; }
+.top p { color: #555; max-width: 640px; }
+
+.drop-zone {
+  margin-top: 24px;
+  border: 2px dashed #b9bec7;
+  border-radius: 14px;
+  background: #fff;
+  padding: 60px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.drop-zone:hover, .drop-zone:focus, .drop-zone.drag-over {
+  border-color: #4a7dfc;
+  background: #f4f7ff;
+  outline: none;
+}
+
+.drop-icon { font-size: 40px; margin-bottom: 10px; }
+.drop-hint { color: #888; font-size: 13px; margin-top: 4px; }
+
+.work-area { margin-top: 24px; }
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.controls label { font-size: 14px; color: #444; }
+
+.controls select {
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.mode-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e8edfb;
+  color: #2a4bab;
+}
+
+.btn {
+  padding: 8px 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.btn:hover { background: #f0f0f0; }
+
+.btn.primary {
+  background: #2f6bff;
+  border-color: #2f6bff;
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn.primary:hover { background: #2456d6; }
+.btn:disabled { opacity: 0.6; cursor: wait; }
+
+.status { min-height: 22px; font-size: 14px; color: #444; margin-bottom: 10px; }
+.status.error { color: #c0392b; }
+.status.success { color: #1e7e34; }
+
+.preview-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+
+.image-holder {
+  position: relative;
+  background: #fff;
+  border: 1px solid #e2e2e2;
+  border-radius: 12px;
+  padding: 10px;
+  overflow: auto;
+}
+
+.image-holder img { max-width: 100%; height: auto; display: block; }
+
+.results {
+  background: #fff;
+  border: 1px solid #e2e2e2;
+  border-radius: 12px;
+  padding: 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.results h2 { font-size: 15px; margin-bottom: 10px; }
+
+.pair { border-bottom: 1px solid #eee; padding: 8px 0; font-size: 13px; }
+.pair:last-child { border-bottom: none; }
+.pair .orig { color: #777; }
+.pair .trans { color: #111; font-weight: 500; margin-top: 2px; }
+
+@media (max-width: 800px) {
+  .preview-panel { grid-template-columns: 1fr; }
+}
