@@ -6,7 +6,7 @@ Updated: 4 August 2026. This replaces the old CHROME_TEST_RESULTS.md, which was 
 
 ```bash
 npm test               # 11 Jest suites, 154 tests
-npx playwright test    # 4 e2e tests against the built extension in real Chromium
+npx playwright test    # 5 e2e tests against the built extension in real Chromium
 ```
 
 Jest stands at 145 passing and 9 failing as of 5 August 2026. Every suite under
@@ -25,8 +25,8 @@ Jest stands at 145 passing and 9 failing as of 5 August 2026. Every suite under
   retries once on a network error, so the second call succeeds. The test
   predates the retry feature.
 
-The Playwright suite passes 4 of 4 as of 5 August 2026, the full pipeline test
-included (about 3 minutes end to end on this machine). Three things it needs
+The Playwright suite passes 5 of 5 as of 5 August 2026, the full pipeline test
+included (about 20 seconds end to end on this machine). Three things it needs
 before it will run:
 
 1. The Chromium build matching the pinned `@playwright/test`, via

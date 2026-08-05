@@ -208,6 +208,45 @@ test('options page shows all three provider keys and history section', async () 
   await expect(page.locator('.history-entry').first()).toBeVisible();
 });
 
+test('the Save button actually saves', async () => {
+  // The regression this guards: Save sits in the sticky header, outside
+  // <form>, as a type="button". It enabled itself and relabelled to "Save
+  // Changes" on edit, so it looked live, but nothing listened for the click
+  // and no setting was ever written.
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+
+  const saveButton = page.locator('#saveSettings');
+  await expect(saveButton).toBeDisabled();
+
+  await page.locator('#geminiApiKey').fill('AIzaSyTEST-save-button-regression-000');
+
+  // Editing marks the form dirty, which is what offers the save.
+  await expect(saveButton).toBeEnabled();
+  await expect(saveButton).toHaveText(/Save Changes/);
+
+  await saveButton.click();
+
+  // Back to "Saved" means the handler ran to completion.
+  await expect(saveButton).toBeDisabled();
+
+  // And the value reached storage, not just the button's label.
+  const worker = await getServiceWorker();
+  await expect
+    .poll(
+      async () =>
+        worker.evaluate(async () => {
+          const stored = await chrome.storage.local.get('gemini_api_key');
+          return stored.gemini_api_key ?? null;
+        }),
+      { timeout: 10_000 }
+    )
+    .toBe('AIzaSyTEST-save-button-regression-000');
+
+  // Leave no key behind for later runs.
+  await worker.evaluate(async () => chrome.storage.local.remove('gemini_api_key'));
+});
+
 test('local file translator page opens and accepts input controls', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/local.html`);

@@ -69,6 +69,16 @@ class OptionsApp {
       form.addEventListener('submit', this.handleSaveSettings.bind(this));
     }
 
+    // Save lives in the sticky header, which sits outside <form>, and is a
+    // type="button". It could therefore neither submit the form implicitly nor
+    // be associated with it, so clicking it did nothing whatsoever: the button
+    // enabled itself and relabelled to "Save Changes" while nothing listened.
+    // Route it through the same submit path the form uses.
+    const saveBtn = document.getElementById('saveSettings');
+    if (form && saveBtn) {
+      saveBtn.addEventListener('click', () => form.requestSubmit());
+    }
+
     // Reset button
     const resetBtn = document.getElementById('resetSettings');
     if (resetBtn) {
@@ -164,7 +174,10 @@ class OptionsApp {
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        this.handleSaveSettings(e);
+        // Go through the form rather than calling the handler with this
+        // keydown event: its target is whatever had focus, not the form.
+        const form = document.getElementById('settingsForm') as HTMLFormElement | null;
+        form?.requestSubmit();
       }
     });
   }
@@ -269,8 +282,15 @@ class OptionsApp {
 
     if (!this.settings) return;
 
+    // Resolve the form instead of trusting e.target. This handler is reached
+    // from the form's submit event, from the header button and from Ctrl+S,
+    // and only the first of those has the form as its target; the others made
+    // `new FormData(e.target)` throw.
+    const form = document.getElementById('settingsForm') as HTMLFormElement | null;
+    if (!form) return;
+
     try {
-      const formData = new FormData(e.target as HTMLFormElement);
+      const formData = new FormData(form);
       const updatedSettings = this.parseFormData(formData);
       const { changes: apiKeyChanges, nextState: apiKeyNextState } = this.prepareApiKeyChanges(formData);
 

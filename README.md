@@ -2,7 +2,7 @@
 
 Translate text inside manga, comics, and images right on the page. A Manifest V3 Chrome extension with two engines and bring-your-own-key providers.
 
-**Status: v1.1.6, feature-complete.** All 4 Playwright e2e tests pass against the built extension in real Chromium, including the full pipeline (OCR, translate, overlay rendered on the page, history recorded). The Jest suite runs 154 tests, of which 145 pass; the nine failures are all in the older `tests/core/` tree and none of them point at broken behaviour (jsdom lacks `OffscreenCanvas.convertToBlob`, and two tests encode expectations the code has since outgrown). `TESTING_NOTES.md` breaks each one down and lists what the e2e suite needs on a fresh machine. Not yet published to the Chrome Web Store; see `STORE_LISTING.md` for the submission kit.
+**Status: v1.1.6, feature-complete.** All 5 Playwright e2e tests pass against the built extension in real Chromium, including the full pipeline (OCR, translate, overlay rendered on the page, history recorded) and a settings save that is verified to reach storage. The Jest suite runs 154 tests, of which 145 pass; the nine failures are all in the older `tests/core/` tree and none of them point at broken behaviour (jsdom lacks `OffscreenCanvas.convertToBlob`, and two tests encode expectations the code has since outgrown). `TESTING_NOTES.md` breaks each one down and lists what the e2e suite needs on a fresh machine. Not yet published to the Chrome Web Store; see `STORE_LISTING.md` for the submission kit.
 
 ## What it does
 
@@ -32,7 +32,7 @@ npm ci                 # install (Node 18+)
 npm run build          # clean production build into dist/ (no keys, store-safe)
 npm run build:personal # same build with YOUR keys from .env seeded in (see below)
 npm test               # 153 unit tests (Jest); see TESTING_NOTES.md for the 9 known failures
-npx playwright test    # 4 e2e tests (loads dist/ into real Chromium)
+npx playwright test    # 5 e2e tests (loads dist/ into real Chromium)
                        # first run needs: npx playwright install chromium
 npm run package        # zip dist/ for the Chrome Web Store
 ```
