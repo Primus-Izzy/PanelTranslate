@@ -31,7 +31,6 @@
         "icons:convert": "node scripts/convert-icons.js",
         "load:chrome": "web-ext run --target=chromium --source-dir=dist",
         "load:firefox": "web-ext run --target=firefox-desktop --source-dir=dist",
-        "test:colamanga": "node scripts/test-colamanga.js",
         "clean": "rimraf dist coverage",
         "clean:cache": "rimraf node_modules/.cache",
         "prebuild": "npm run clean",
@@ -138,7 +137,8 @@
     },
     "eslintConfig": {
         "extends": [
-            "@typescript-eslint/recommended",
+            "eslint:recommended",
+            "plugin:@typescript-eslint/recommended",
             "prettier"
         ],
         "parser": "@typescript-eslint/parser",
@@ -147,17 +147,30 @@
             "prettier"
         ],
         "rules": {
-            "prettier/prettier": "error",
-            "@typescript-eslint/no-unused-vars": "error",
-            "@typescript-eslint/explicit-function-return-type": "warn",
-            "no-console": "warn"
+            "prettier/prettier": "off",
+            "@typescript-eslint/no-unused-vars": [
+                "error",
+                {
+                    "argsIgnorePattern": "^_",
+                    "varsIgnorePattern": "^_"
+                }
+            ],
+            "no-console": "off"
         },
         "env": {
             "browser": true,
             "node": true,
             "es6": true,
             "webextensions": true
-        }
+        },
+        "root": true,
+        "ignorePatterns": [
+            "dist/",
+            "dist-live/",
+            "coverage/",
+            "node_modules/",
+            "*.js"
+        ]
     },
     "prettier": {
         "semi": true,

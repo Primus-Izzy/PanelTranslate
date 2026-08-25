@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased] - housekeeping pass
+
+### Fixed
+
+- **The error report dialog's privacy checkboxes did nothing.** "Include system info" and "Include settings" were read from the form and then discarded: `reportIssue` took no per-report options, so the reporter always fell back to its configured defaults. Unticking either changed nothing about what was sent. Both now govern the report through a `PrivacyOverrides` type threaded to `captureError`, covering the user agent, extension version, URL and settings. Lint found this one as a plain "assigned but never used", which is worth noting: it reads like a tidy-up and was a privacy control that did not work.
+- **Lint had never run.** `eslintConfig.extends` named `@typescript-eslint/recommended`, which is not a resolvable config (the plugin form needs a `plugin:` prefix), so `npm run lint` failed instantly and `npm run validate` could never pass. With the config corrected, the first real run reported 74 problems. The 16 unused-variable and handful of correctness findings are worth acting on; the 50 `no-explicit-any` findings are a separate typing project and are left visible rather than silenced.
+- **The OCR test suite was not testing OCR.** Its tesseract mock returned `data.words`, but the engine reads `data.lines` (it moved to line-level extraction because word boxes fragment into per-character noise on CJK), so every region assertion saw an empty array. `createWorker` also returned a fresh object per call, so a test's `mockRejectedValueOnce` landed on a throwaway and never reached the engine. The mock is now a single shared worker returning the line shape, and the error-path tests account for the tessdata fallback chain, which quietly retried a single induced failure into success.
+- jsdom implements neither `OffscreenCanvas` nor `convertToBlob`, so seven `detectText` tests failed inside the catch block before any OCR logic ran, which read as a product failure. The canvas mock now provides it.
+- Two tests asserted the wrong thing: `'xyz123!@#'` was expected to be unrecognised despite containing Latin letters, and a network-error test predated the 1.1.0 auto-retry so its single induced failure was recovered from. Both now assert the real behaviour, with new tests covering the cases they had been accidentally describing.
+
+### Removed
+
+- `activeTab` and `scripting` permissions. Neither is used anywhere in the source. Both appear in the install prompt and in Chrome Web Store review, so carrying them cost trust for nothing.
+- `NotificationManager` (397 lines), constructed by the background service and never called once, and `onboarding-manager.ts` (466 lines), never imported at all.
+- Seven testing documents totalling around 1,500 lines. They described a workflow against a manga URL that no longer exists, and asserted states ("Project Status: COMPLETE", "Build Status: SUCCESSFUL") that were not true. `TESTING_NOTES.md` is the accurate replacement.
+- `temp-update-providers-line.py`, `test-validation.js` and `scripts/test-colamanga.js`, all dead.
+
+### Changed
+
+- `API_SETUP_GUIDE.md` rewritten around the five providers, with the model fallback chains and a section on what a `limit: 0` quota error actually means.
+
 ## [1.1.6] - 2026-08-04
 
 ### Added

@@ -1,5 +1,4 @@
 // Analytics and Performance Monitoring for PanelTranslate
-import { UserSettings } from '../types';
 
 export interface AnalyticsEvent {
   name: string;

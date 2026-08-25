@@ -114,11 +114,25 @@ describe('GoogleTranslateProvider', () => {
     });
 
     it('should handle network errors', async () => {
-      mockFetch.mockRejectedValueOnce(new Error('Network error'));
+      // fetchWithRetry retries a network error once (added in 1.1.0), so a
+      // single rejection is recovered from and the call succeeds. Both
+      // attempts have to fail for translate() to surface the error.
+      // Both attempts must fail: a single rejection is recovered by the retry.
+      // Once-scoped so the rejection does not leak into later tests.
+      mockFetch
+        .mockRejectedValueOnce(new Error('Network error'))
+        .mockRejectedValueOnce(new Error('Network error'));
 
       await expect(provider.translate('test', 'en', 'ja')).rejects.toThrow(
         'Translation failed: Network error',
       );
+    });
+
+    it('recovers when a transient network error clears on retry', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('Network error'));
+
+      const result = await provider.translate('test', 'en', 'ja');
+      expect(result.translatedText).toBeTruthy();
     });
 
     it('should handle auto language detection', async () => {

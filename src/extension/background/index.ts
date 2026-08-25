@@ -45,7 +45,6 @@ import { MessageRouter } from './message-router';
 import { SessionManager } from './session-manager';
 import { SettingsManager } from './settings-manager';
 import { ContextMenuManager } from './context-menu-manager';
-import { NotificationManager } from './notification-manager';
 
 type ProviderKey = 'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic';
 
@@ -60,7 +59,6 @@ class BackgroundService {
   private sessionManager: SessionManager;
   private settingsManager: SettingsManager;
   private contextMenuManager: ContextMenuManager;
-  private notificationManager: NotificationManager;
   private translationEngine = createTranslationEngine();
   private initializePromise: Promise<void> | null = null;
 
@@ -69,7 +67,6 @@ class BackgroundService {
     this.sessionManager = new SessionManager();
     this.settingsManager = new SettingsManager();
     this.contextMenuManager = new ContextMenuManager();
-    this.notificationManager = new NotificationManager();
 
     this.setupMessageHandlers();
     this.setupContextMenus();

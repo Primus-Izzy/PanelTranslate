@@ -164,9 +164,6 @@ export class ErrorReportUI {
   private async handleReportSubmit(event: Event): Promise<void> {
     event.preventDefault();
     
-    const form = event.target as HTMLFormElement;
-    const formData = new FormData(form);
-    
     const title = (this.container.querySelector('#issue-title') as HTMLInputElement).value;
     const category = (this.container.querySelector('#issue-category') as HTMLSelectElement).value;
     const description = (this.container.querySelector('#issue-description') as HTMLTextAreaElement).value;
@@ -184,7 +181,10 @@ export class ErrorReportUI {
       const fullDescription = `${title}\n\n${description}${expected ? '\n\nExpected: ' + expected : ''}`;
       const reproductionSteps = steps ? steps.split('\n').filter(step => step.trim()) : [];
       
-      const reportId = await reportIssue(fullDescription, reproductionSteps, category as any);
+      const reportId = await reportIssue(fullDescription, reproductionSteps, category as any, {
+        includeSystemInfo,
+        includeUserData: includeSettings,
+      });
       
       if (reportId) {
         this.showNotification('Issue report submitted successfully!', 'success');

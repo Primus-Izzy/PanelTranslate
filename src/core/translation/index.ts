@@ -595,6 +595,9 @@ export class TranslationEngineImpl implements TranslationEngine {
     let currentIndex = 0;
 
     const worker = async () => {
+      // Drains a shared index; the break below is guaranteed once the index
+      // passes the end of the array, so the constant condition is deliberate.
+      // eslint-disable-next-line no-constant-condition
       while (true) {
         const index = currentIndex++;
         if (index >= texts.length) {

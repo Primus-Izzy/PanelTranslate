@@ -74,7 +74,7 @@ async function getServiceWorker(): Promise<Worker> {
   const waker = await context.newPage();
   await waker.goto(`chrome-extension://${extension}/options.html`).catch(() => undefined);
 
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 20; attempt++) {
     worker = context.serviceWorkers()[0] ?? worker;
     if (await workerIsLive(worker)) break;
     await waker.waitForTimeout(250);
@@ -82,6 +82,37 @@ async function getServiceWorker(): Promise<Worker> {
 
   await waker.close().catch(() => undefined);
   return worker;
+}
+
+/**
+ * Evaluate in the extension's service worker, surviving an idle teardown.
+ *
+ * Checking liveness once is not enough: an MV3 worker can go idle between the
+ * check and the call, which showed up as an intermittent
+ * "Cannot read properties of undefined (reading 'local')" from beforeAll.
+ * Re-acquire a live worker and try again rather than failing the run.
+ */
+async function evaluateInWorker<Arg, Result>(
+  fn: (arg: Arg) => Result | Promise<Result>,
+  arg: Arg,
+  attempts = 3
+): Promise<Result> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      // Happy path first: use whatever handle exists and just call it. Only a
+      // failure buys the restart dance, which opens and closes an extension
+      // page and is far too expensive to run before every evaluate.
+      const worker =
+        attempt === 0
+          ? (context.serviceWorkers()[0] ?? (await getServiceWorker()))
+          : await getServiceWorker();
+      return (await worker.evaluate(fn as never, arg as never)) as Result;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('worker evaluate failed');
 }
 
 /** Each test starts from a clean tab set; onInstalled auto-opens options, etc. */
@@ -115,12 +146,11 @@ test.beforeAll(async () => {
     ],
   });
 
-  const worker = await getServiceWorker();
-  extensionId = new URL(worker.url()).host;
+  extensionId = new URL((await getServiceWorker()).url()).host;
 
   // Test-mode flags: passthrough translator, local traineddata, English-only OCR.
-  await worker.evaluate(
-    async ({ langPath }) => {
+  await evaluateInWorker(
+    async ({ langPath }: { langPath: string }) => {
       await chrome.storage.local.set({
         pt_test_mode: true,
         pt_lang_path: langPath,
@@ -148,19 +178,17 @@ test('full pipeline: OCR, translate, overlay, history', async () => {
   // Give the content script a beat to initialize its listeners.
   await page.waitForTimeout(500);
 
-  const worker = await getServiceWorker();
-
   // History is opt-in as of 1.1.1. Enable it through the real settings path,
   // so this run also proves the toggle actually starts recording.
-  await worker.evaluate(async () => {
+  await evaluateInWorker(async () => {
     const svc = (globalThis as unknown as { __ptService: any }).__ptService;
     const settings = await svc.settingsManager.getSettings();
     await svc.settingsManager.updateSettings({
       privacySettings: { ...settings.privacySettings, saveTranslationHistory: true },
     });
-  });
+  }, undefined);
 
-  await worker.evaluate(async ({ srcUrl }) => {
+  await evaluateInWorker(async ({ srcUrl }: { srcUrl: string }) => {
     const tabs = await chrome.tabs.query({ url: 'http://127.0.0.1:*/*' });
     if (!tabs[0]?.id) throw new Error('fixture tab not found');
     await chrome.tabs.sendMessage(tabs[0].id, {
@@ -178,10 +206,10 @@ test('full pipeline: OCR, translate, overlay, history', async () => {
   expect(taggedId).toBeTruthy();
 
   // History captured the passthrough translation of the OCR'd text.
-  const history = await worker.evaluate(async () => {
+  const history = await evaluateInWorker(async () => {
     const stored = await chrome.storage.local.get('pt_history');
     return stored.pt_history ?? [];
-  });
+  }, undefined);
 
   expect(Array.isArray(history)).toBe(true);
   expect(history.length).toBeGreaterThan(0);
@@ -231,20 +259,19 @@ test('the Save button actually saves', async () => {
   await expect(saveButton).toBeDisabled();
 
   // And the value reached storage, not just the button's label.
-  const worker = await getServiceWorker();
   await expect
     .poll(
       async () =>
-        worker.evaluate(async () => {
+        evaluateInWorker(async () => {
           const stored = await chrome.storage.local.get('gemini_api_key');
           return stored.gemini_api_key ?? null;
-        }),
+        }, undefined),
       { timeout: 10_000 }
     )
     .toBe('AIzaSyTEST-save-button-regression-000');
 
   // Leave no key behind for later runs.
-  await worker.evaluate(async () => chrome.storage.local.remove('gemini_api_key'));
+  await evaluateInWorker(async () => chrome.storage.local.remove('gemini_api_key'), undefined);
 });
 
 test('local file translator page opens and accepts input controls', async () => {

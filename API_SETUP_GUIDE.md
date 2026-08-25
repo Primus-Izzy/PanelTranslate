@@ -1,174 +1,79 @@
-# 🔑 API Setup Guide for PanelTranslate
+# API Setup Guide
 
-## Required APIs
+PanelTranslate is bring-your-own-key. Nothing is sent anywhere except the
+provider you configure, and keys live in `chrome.storage.local` on your own
+machine. You need **at least one** key; which one depends on the mode you want.
 
-The PanelTranslate extension requires **translation API keys** to function. You need **at least one** of the following:
+## Which key do I need?
 
-### Option 1: Google Translate API (Recommended)
-**Cost**: Pay-per-use (very affordable for personal use)
-**Quality**: High-quality translations
-**Languages**: 100+ languages supported
+| Provider | Classic mode | AI mode | Where to get a key |
+|---|---|---|---|
+| Google Translate | yes | no | [Cloud Console](https://console.cloud.google.com/) |
+| DeepL | yes | no | [DeepL API](https://www.deepl.com/pro-api) |
+| Gemini | yes | yes | [AI Studio](https://aistudio.google.com/apikey) |
+| OpenAI | yes | yes | [Platform](https://platform.openai.com/api-keys) |
+| Claude | yes | yes | [Console](https://console.anthropic.com/settings/keys) |
 
-#### Setup Steps:
-1. **Go to Google Cloud Console**: https://console.cloud.google.com/
-2. **Create a project** (or select existing)
-3. **Enable the API**:
-   - Search for "Cloud Translation API"
-   - Click "Enable"
-4. **Create API Key**:
-   - Go to "Credentials" → "Create Credentials" → "API Key"
-   - Copy the generated API key (looks like: `AIzaSyC...`)
-   - **Optional**: Restrict the key to only Translation API for security
+**Classic mode** runs Tesseract OCR locally to find the text, then sends only
+that text to a translator. Cheaper, and the image never leaves your machine.
 
-#### Pricing:
-- First 500,000 characters/month: FREE
-- After that: $20 per million characters
-- For manga translation: Very cost-effective
+**AI mode** sends the image itself to Gemini, OpenAI, or Claude, which reads and
+translates it in one call. Noticeably better on stylized fonts, vertical text,
+and hand lettering, at a higher per-image cost.
 
-### Option 2: DeepL API (Alternative)
-**Cost**: Free tier available, then subscription
-**Quality**: Excellent for European languages
-**Languages**: 30+ languages supported
+You do not need a key for every provider. One is enough. Having more than one is
+useful because AI mode falls back to whichever vision key is available, so a
+provider running out of quota does not take translation down with it.
 
-#### Setup Steps:
-1. **Go to DeepL API**: https://www.deepl.com/pro-api
-2. **Sign up** for DeepL API account
-3. **Get your key**:
-   - Login to your account
-   - Go to "Account" tab
-   - Copy "Authentication Key" (looks like: `abc123...`)
+## Adding a key
 
-#### Pricing:
-- Free tier: 500,000 characters/month
-- Pro: Starting at $6.99/month
+1. Open the extension's Settings page (right-click the icon, or the popup's
+   Settings button).
+2. Paste the key into the matching field under **API Keys**.
+3. Press **Test**. This checks the key you just typed, before saving, and shows
+   the provider's own error text if it is rejected. For the three vision
+   providers it also reports which model the key will actually use.
+4. Press **Save Changes**.
 
----
+Leaving a field blank and saving removes the stored key.
 
-## 🚀 Testing the Extension
+## Choosing a model
 
-Once you have your API key(s), follow these steps:
+Each vision provider has a model field with a sensible default, and each walks a
+fallback chain if the configured model is unavailable to your key. You can leave
+these alone unless you want a specific model.
 
-### Step 1: Load Extension in Chrome/Edge
-```bash
-1. Open Chrome/Edge
-2. Go to: chrome://extensions/
-3. Enable "Developer mode" (top-right toggle)
-4. Click "Load unpacked"
-5. Select the "dist" folder from PanelTranslate directory
-6. Verify extension appears with PanelTranslate icon
-```
+| Provider | Default | Falls back through |
+|---|---|---|
+| Gemini | `gemini-2.5-flash` | 2.0-flash, flash-latest, 1.5-flash |
+| OpenAI | `gpt-4o-mini` | gpt-4o, gpt-4.1-mini, gpt-4-turbo |
+| Claude | `claude-sonnet-4-5` | haiku-4-5, sonnet-4-0, 3-5-sonnet |
 
-### Step 2: Configure API Keys
-```bash
-1. Click the PanelTranslate extension icon in toolbar
-2. Click "Settings" or right-click extension icon → "Options"
-3. In the settings page:
-   - Find "Translation Provider" section
-   - Select "Google Translate" or "DeepL"
-   - Paste your API key in the appropriate field
-   - Click "Save Settings"
-```
+For AI mode the model must be vision-capable. A text-only model will fail on
+images while still working for Classic mode.
 
-### Step 3: Test with Colamanga.com
-```bash
-1. Navigate to: https://www.colamanga.com/manga-jq58315/1/417.html
-2. Wait for page to fully load
-3. Right-click on any manga panel image
-4. Select "Translate Image" from context menu
-5. OR: Click extension icon → Enable "Auto-Translate"
-6. Watch for translation overlays to appear
-```
+## Common problems
 
-### Step 4: Verify Functionality
+**"You exceeded your current quota" with `limit: 0`.** This is not you running
+out. A limit of zero means the key's project has no allowance for that model at
+all, usually because billing is not enabled on it. Enable billing on the
+provider's console, or add a key for a different provider.
 
-#### What Should Happen:
-- ✅ **Extension loads** without console errors
-- ✅ **Context menu appears** when right-clicking images
-- ✅ **OCR processing** detects Japanese/Chinese text in manga panels
-- ✅ **Translation request** sent to your configured API
-- ✅ **Overlay rendering** displays English translations over original text
-- ✅ **Settings persist** between browser sessions
+**"Add an API key in Settings".** No provider is configured, or the key was
+typed but not saved. Check the field shows a stored key after saving.
 
-#### Expected Performance:
-- **Text Detection**: 2-5 seconds per image
-- **Translation**: 1-2 seconds per API call
-- **Overlay Rendering**: Near-instant
-- **Total Time**: 3-7 seconds per manga panel
+**Key is rejected but looks right.** Google Cloud keys can carry API or referrer
+restrictions that block extension use. Check the key's restrictions in the Cloud
+Console. The Test button reports the provider's actual error, which usually
+names the cause.
 
----
+**No text detected in Classic mode.** Tesseract struggles with stylized and
+hand-lettered fonts. Switch to AI mode for those pages.
 
-## 🔧 Configuration Options
+## Cost control
 
-### Translation Settings:
-- **Source Language**: Auto-detect, Japanese, Korean, Chinese
-- **Target Language**: English (default), Spanish, French, German, etc.
-- **Provider**: Google Translate, DeepL, or both
-- **Quality**: Speed vs. Accuracy balance
+Settings has daily request and character caps under **Usage Limits**, and a
+translation cache so the same panel is not paid for twice. Classic mode is
+substantially cheaper than AI mode because only the extracted text is sent.
 
-### Display Options:
-- **Overlay Mode**: Show over original, side-by-side, or replace
-- **Font Matching**: Try to match original font style
-- **Bubble Detection**: Auto-detect speech bubbles
-- **Preserve Original**: Option to toggle between original/translated
-
-### Performance Options:
-- **Auto-translate**: Batch process all images on page load
-- **Cache Translations**: Save translations to avoid re-processing
-- **Concurrent Limits**: Number of simultaneous translations
-
----
-
-## 🐛 Troubleshooting
-
-### Common Issues:
-
-#### "No API key configured"
-- **Solution**: Add your Google/DeepL API key in extension settings
-
-#### "API key invalid"
-- **Solution**: Verify key is correct and API is enabled in cloud console
-
-#### "No text detected"
-- **Solution**: Try images with clearer text, check if image format is supported
-
-#### "Translation failed"
-- **Solution**: Check internet connection, verify API quotas not exceeded
-
-#### Extension not loading
-- **Solution**: Check browser console (F12) for errors, verify manifest.json is valid
-
-### Debug Information:
-```bash
-1. Right-click extension icon → "Inspect popup" (for popup issues)
-2. Chrome DevTools → Console tab (for content script issues)  
-3. chrome://extensions → "service worker" (for background script issues)
-4. Extension options page → "Error Reports" (for detailed logs)
-```
-
----
-
-## 💡 Testing Checklist
-
-Before considering the extension working properly, verify:
-
-- [ ] Extension loads without console errors
-- [ ] API key configured and validated
-- [ ] Right-click context menu shows "Translate Image"
-- [ ] OCR detects text in manga images
-- [ ] Translation API calls succeed
-- [ ] Overlay displays translated text correctly
-- [ ] Settings persist after browser restart
-- [ ] Performance is acceptable (< 10 seconds per image)
-- [ ] Works on multiple manga sites beyond colamanga.com
-
----
-
-## 📞 Next Steps
-
-1. **Get API Key**: Choose Google Translate or DeepL and obtain API credentials
-2. **Load Extension**: Follow Step 1 above to install in browser
-3. **Configure**: Add your API key in extension settings
-4. **Test**: Try with the colamanga.com URL
-5. **Report Results**: Let me know what happens - success or any errors encountered
-
-The extension is fully built and ready - it just needs API credentials to enable the translation functionality!
+For how to test a build, see `TESTING_NOTES.md`.

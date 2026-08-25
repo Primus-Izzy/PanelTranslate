@@ -1,5 +1,5 @@
 import { UserSettings } from '@core/types';
-import { initializeAnalytics, trackEvent, getAnalytics } from '@core/analytics';
+import { initializeAnalytics, trackEvent } from '@core/analytics';
 import { PopupAnalytics, PopupPerformanceMonitor } from './analytics';
 
 class PopupApp {

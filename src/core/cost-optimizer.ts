@@ -1,5 +1,5 @@
 // Cost optimization for translation APIs
-import { Translation, Language } from './types';
+import { Translation } from './types';
 
 export interface CostOptimizationConfig {
   enableCache: boolean;

@@ -206,10 +206,9 @@ export class ImageDetector {
   }
 
   private analyzeImageData(data: Uint8ClampedArray): { likelyHasText: boolean } {
-    let totalPixels = data.length / 4;
+    const totalPixels = data.length / 4;
     let darkPixels = 0;
     let lightPixels = 0;
-    let colorVariance = 0;
     
     const colorCounts = new Map<string, number>();
     

@@ -260,7 +260,7 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
   private clearBubbleArea(
     ctx: CanvasRenderingContext2D,
     box: { x: number; y: number; width: number; height: number },
-    bubbleInfo: any
+    _bubbleInfo: any
   ): void {
     // For now, use simple clear - can be enhanced with actual bubble detection
     const padding = 2;
@@ -321,7 +321,7 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     };
   }
 
-  private wrapTextHorizontal(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, fontSize: number): string[] {
+  private wrapTextHorizontal(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, _fontSize: number): string[] {
     const words = text.split(' ');
     const lines: string[] = [];
     let currentLine = '';

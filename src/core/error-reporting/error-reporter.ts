@@ -2,6 +2,12 @@
 import { trackError, getAnalytics } from '../analytics';
 import { UserSettings } from '../types';
 
+/** Per-report privacy choices, overriding the configured defaults. */
+export interface PrivacyOverrides {
+  includeSystemInfo?: boolean;
+  includeUserData?: boolean;
+}
+
 export interface ErrorReport {
   id: string;
   timestamp: number;
@@ -85,7 +91,7 @@ export class ErrorReporter {
 
     // Extension-specific error handler
     if (typeof chrome !== 'undefined' && chrome.runtime) {
-      chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
         if (message.type === 'error_report') {
           this.handleRemoteError(message.data);
         }
@@ -97,11 +103,15 @@ export class ErrorReporter {
     error: Error,
     component: string,
     action: string,
-    additionalInfo?: Record<string, any>
+    additionalInfo?: Record<string, any>,
+    privacy?: PrivacyOverrides
   ): Promise<string> {
     if (!this.config.enabled) {
       return '';
     }
+
+    const includeSystemInfo = privacy?.includeSystemInfo ?? this.config.includeSystemInfo;
+    const includeUserData = privacy?.includeUserData ?? this.config.includeUserData;
 
     // Rate limiting
     const errorKey = `${error.name}:${component}:${action}`;
@@ -133,10 +143,13 @@ export class ErrorReporter {
       context: {
         component,
         action,
-        userAgent: navigator.userAgent,
-        extensionVersion: this.getExtensionVersion(),
-        url: globalThis.location?.href,
-        settings: this.config.includeUserData ? await this.getSanitizedSettings() : undefined
+        // Per-report choices win over the configured defaults. The report
+        // dialog offers these as checkboxes, and before this they were read
+        // from the form and thrown away, so unticking them changed nothing.
+        userAgent: includeSystemInfo ? navigator.userAgent : '[withheld]',
+        extensionVersion: includeSystemInfo ? this.getExtensionVersion() : '[withheld]',
+        url: includeSystemInfo ? globalThis.location?.href : undefined,
+        settings: includeUserData ? await this.getSanitizedSettings() : undefined
       },
       metadata: {
         sessionId: this.sessionId,
@@ -401,18 +414,21 @@ export class ErrorReporter {
 
   // Utility method for manual error reporting
   public async reportIssue(
-    description: string, 
-    reproductionSteps: string[], 
-    category: ErrorReport['category'] = 'unknown'
+    description: string,
+    reproductionSteps: string[],
+    category: ErrorReport['category'] = 'unknown',
+    privacy?: PrivacyOverrides
   ): Promise<string> {
     const error = new Error(`User reported issue: ${description}`);
     error.name = 'UserReportedIssue';
     
-    return await this.captureError(error, 'user_report', 'manual_report', {
-      description,
-      reproductionSteps,
-      category
-    });
+    return await this.captureError(
+      error,
+      'user_report',
+      'manual_report',
+      { description, reproductionSteps, category },
+      privacy
+    );
   }
 }
 
@@ -444,8 +460,11 @@ export async function reportError(
 export async function reportIssue(
   description: string,
   reproductionSteps: string[],
-  category?: ErrorReport['category']
+  category?: ErrorReport['category'],
+  privacy?: PrivacyOverrides
 ): Promise<string> {
   const reporter = getErrorReporter();
-  return reporter ? await reporter.reportIssue(description, reproductionSteps, category) : '';
+  return reporter
+    ? await reporter.reportIssue(description, reproductionSteps, category, privacy)
+    : '';
 }

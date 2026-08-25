@@ -1,4 +1,4 @@
-import { TranslationSession, SessionSettings, UserSettings } from '@core/types';
+import { TranslationSession, SessionSettings } from '@core/types';
 
 export class SessionManager {
   private activeSessions: Map<number, TranslationSession> = new Map();

@@ -2,32 +2,42 @@ import { TesseractOCREngine, ImagePreprocessor } from '@core/ocr';
 import { TextRegion } from '@core/types';
 
 // Mock Tesseract
+const line = (text, confidence, bbox) => ({
+  text,
+  confidence,
+  bbox,
+  words: [{ text, bbox }],
+});
+
+// One shared worker, not a fresh object per createWorker() call. The engine
+// holds a single worker, so a per-test mockRejectedValueOnce on a throwaway
+// object never reached the code under test.
+const mockWorker = {
+  loadLanguage: jest.fn(),
+  initialize: jest.fn(),
+  setParameters: jest.fn(),
+  // The engine reads data.lines, not data.words: it moved to line-level
+  // extraction because word boxes fragment into per-character noise on CJK.
+  recognize: jest.fn(),
+  terminate: jest.fn(),
+};
+
+const DEFAULT_LINES = {
+  data: {
+    lines: [
+      line('Hello', 85, { x0: 10, y0: 10, x1: 60, y1: 30 }),
+      line('World', 90, { x0: 200, y0: 200, x1: 260, y1: 220 }),
+    ],
+  },
+};
+
 jest.mock('tesseract.js', () => ({
-  createWorker: jest.fn(() => ({
-    loadLanguage: jest.fn(),
-    initialize: jest.fn(),
-    setParameters: jest.fn(),
-    recognize: jest.fn(() => ({
-      data: {
-        words: [
-          {
-            text: 'Hello',
-            confidence: 85,
-            bbox: { x0: 10, y0: 10, x1: 60, y1: 30 }
-          },
-          {
-            text: 'World',
-            confidence: 90,
-            bbox: { x0: 70, y0: 10, x1: 120, y1: 30 }
-          }
-        ]
-      }
-    })),
-    terminate: jest.fn()
-  })),
+  createWorker: jest.fn(() => mockWorker),
   PSM: {
-    SPARSE_TEXT: 11
-  }
+    SPARSE_TEXT: 11,
+    AUTO: 3,
+    SINGLE_BLOCK: 6,
+  },
 }));
 
 describe('TesseractOCREngine', () => {
@@ -51,16 +61,23 @@ describe('TesseractOCREngine', () => {
     it('should handle initialization errors', async () => {
       const failingEngine = new TesseractOCREngine();
       // Mock worker creation to fail
-      jest.mocked(require('tesseract.js').createWorker).mockImplementationOnce(() => {
+      const createWorker = jest.mocked(require('tesseract.js').createWorker);
+      // Not Once: initialize() walks a tessdata fallback chain, so a single
+      // throw is retried against the next source and quietly succeeds.
+      createWorker.mockImplementation(() => {
         throw new Error('Worker creation failed');
       });
 
       await expect(failingEngine.initialize()).rejects.toThrow('OCR engine initialization failed');
+
+      createWorker.mockImplementation(() => mockWorker);
     });
   });
 
   describe('detectText', () => {
     beforeEach(async () => {
+      mockWorker.recognize.mockReset();
+      mockWorker.recognize.mockResolvedValue(DEFAULT_LINES);
       await ocrEngine.initialize();
     });
 
@@ -83,17 +100,12 @@ describe('TesseractOCREngine', () => {
 
     it('should filter out low confidence text', async () => {
       // Mock low confidence result
-      const mockWorker = require('tesseract.js').createWorker();
-      mockWorker.recognize.mockResolvedValueOnce({
+      // Persistent, not Once: detectText makes several recognize calls
+      // (bubble rescue, then a single-block retry when nothing was found).
+      mockWorker.recognize.mockResolvedValue({
         data: {
-          words: [
-            {
-              text: 'Low confidence',
-              confidence: 30, // Below default threshold of 60
-              bbox: { x0: 10, y0: 10, x1: 100, y1: 30 }
-            }
-          ]
-        }
+          lines: [line('Low confidence', 30, { x0: 10, y0: 10, x1: 100, y1: 30 })],
+        },
       });
 
       const regions = await ocrEngine.detectText(mockImageData);
@@ -101,10 +113,7 @@ describe('TesseractOCREngine', () => {
     });
 
     it('should handle empty image', async () => {
-      const mockWorker = require('tesseract.js').createWorker();
-      mockWorker.recognize.mockResolvedValueOnce({
-        data: { words: [] }
-      });
+      mockWorker.recognize.mockResolvedValue({ data: { lines: [] } });
 
       const regions = await ocrEngine.detectText(mockImageData);
       expect(regions).toHaveLength(0);
@@ -117,23 +126,17 @@ describe('TesseractOCREngine', () => {
     });
 
     it('should group nearby text regions', async () => {
-      // Mock closely positioned words
-      const mockWorker = require('tesseract.js').createWorker();
-      mockWorker.recognize.mockResolvedValueOnce({
+      // Two lines stacked inside one speech bubble, which is what line-level
+      // grouping is for. The old fixture placed them side by side, spacing
+      // written for word boxes: 47.5px apart against a 40px threshold (two
+      // times the average height), so it could never have merged.
+      mockWorker.recognize.mockResolvedValue({
         data: {
-          words: [
-            {
-              text: 'Hello',
-              confidence: 85,
-              bbox: { x0: 10, y0: 10, x1: 60, y1: 30 }
-            },
-            {
-              text: 'there',
-              confidence: 88,
-              bbox: { x0: 65, y0: 10, x1: 100, y1: 30 } // Close to first word
-            }
-          ]
-        }
+          lines: [
+            line('Hello', 85, { x0: 10, y0: 10, x1: 60, y1: 30 }),
+            line('there', 88, { x0: 10, y0: 32, x1: 60, y1: 52 }),
+          ],
+        },
       });
 
       const regions = await ocrEngine.detectText(mockImageData);
@@ -163,9 +166,15 @@ describe('TesseractOCREngine', () => {
       expect(language).toBe('en');
     });
 
-    it('should default to auto for unknown text', async () => {
-      const language = await ocrEngine.detectLanguage('xyz123!@#');
+    it('should default to auto when there is no script to go on', async () => {
+      // The old fixture here was 'xyz123!@#', which contains Latin letters, so
+      // 'en' was the right answer and the expectation was simply wrong.
+      const language = await ocrEngine.detectLanguage('123 !@# ...');
       expect(language).toBe('auto');
+    });
+
+    it('treats latin letters as english even among punctuation', async () => {
+      expect(await ocrEngine.detectLanguage('xyz123!@#')).toBe('en');
     });
   });
 
@@ -291,7 +300,6 @@ describe('OCR Integration Tests', () => {
     await ocrEngine.initialize();
     
     // Mock worker to throw error
-    const mockWorker = require('tesseract.js').createWorker();
     mockWorker.recognize.mockRejectedValueOnce(new Error('OCR failed'));
 
     const mockImageData = global.TestUtils.createMockImageData();

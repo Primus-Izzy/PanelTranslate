@@ -5,25 +5,46 @@ Updated: 4 August 2026. This replaces the old CHROME_TEST_RESULTS.md, which was 
 ## Automated coverage (run these, believe these)
 
 ```bash
-npm test               # 11 Jest suites, 154 tests
+npm test               # 12 Jest suites, 157 tests, all passing
 npx playwright test    # 5 e2e tests against the built extension in real Chromium
 ```
 
-Jest stands at 145 passing and 9 failing as of 5 August 2026. Every suite under
-`tests/unit/` and `tests/extension/` passes; all nine failures sit in the older
-`tests/core/` tree and none of them indicate a broken product:
+Jest stands at **157 passing, 0 failing** across 12 suites as of 5 August 2026.
+It was 145 of 154 before a housekeeping pass, and every one of those nine
+failures turned out to be a broken test rather than broken behaviour:
 
-- Seven in `tests/core/ocr/ocr-engine.test.ts` fail on
-  `canvas.convertToBlob is not a function`. jsdom does not implement
-  `OffscreenCanvas.convertToBlob`, so `detectText` throws before any of its own
-  logic runs. These need a canvas polyfill or a move to the Playwright suite.
-- `detectLanguage > should default to auto for unknown text` asserts that
-  `'xyz123!@#'` is unrecognised, but it contains Latin letters, so `'en'` is the
-  correct answer. The expectation is wrong, not the code.
-- `GoogleTranslateProvider > should handle network errors` queues a single
-  `mockRejectedValueOnce` and expects a rejection. Since 1.1.0 `fetchWithRetry`
-  retries once on a network error, so the second call succeeds. The test
-  predates the retry feature.
+- Seven `detectText` tests died on `canvas.convertToBlob is not a function`.
+  jsdom implements neither `OffscreenCanvas` nor that method, so `detectText`
+  threw inside its catch block before any OCR logic ran. The canvas mock in
+  `tests/setup.ts` now provides it.
+- The tesseract mock returned `data.words`, but the engine reads `data.lines`.
+  It moved to line-level extraction on purpose, because word boxes fragment
+  into per-character noise on CJK. Every region assertion was reading an empty
+  array. `createWorker` also handed back a fresh object per call, so a test's
+  `mockRejectedValueOnce` landed on a throwaway the engine never used. The mock
+  is now one shared worker returning the line shape.
+- Fixtures have to hold for the whole call, not just the first pass:
+  `detectText` runs a bubble-rescue pass and retries as a single block when
+  nothing was found, so a `mockResolvedValueOnce` of "no text" got the default
+  fixture back on the retry.
+- Two tests simply asserted the wrong thing. `'xyz123!@#'` was expected to be
+  unrecognised despite containing Latin letters, and a network-error test
+  predated the 1.1.0 auto-retry, so its single induced failure was recovered
+  from. Both now assert real behaviour, and the cases they had accidentally
+  been describing got tests of their own.
+- The grouping fixture placed two lines side by side 47.5px apart against a
+  40px threshold (twice the average height), spacing written back when
+  extraction was word-level. It now stacks them, which is what line-level
+  grouping is actually for.
+
+**Lint had never run at all.** `eslintConfig.extends` named
+`@typescript-eslint/recommended`, which is not resolvable (the plugin form needs
+a `plugin:` prefix), so `npm run lint` failed instantly and `npm run validate`
+could never pass. The first real run reported 74 problems. Most are
+`no-explicit-any`, a separate typing project left deliberately visible. Two were
+worth chasing: a byte-order mark at the top of `api-keys.ts` (removed), and a
+`while (true)` in the batch translator, which on inspection is a correct worker
+pool with a guaranteed break, so it stays.
 
 The Playwright suite passes 5 of 5 as of 5 August 2026, the full pipeline test
 included (about 20 seconds end to end on this machine). Three things it needs
@@ -44,7 +65,7 @@ The extension itself was never the problem in any of the above: a diagnostic
 launch confirmed the unpacked extension loads and its service worker starts at
 `background.js` every time.
 
-The e2e suite proves the full path with no network dependencies: a local server hosts a fixture page, a text image, and eng.traineddata; `pt_test_mode` installs a deterministic passthrough translator. Tests assert the overlay canvas renders on the page, the image is id-tagged, history is recorded, the options page exposes all three key fields, and the local-file page translates a dropped image.
+The e2e suite proves the full path with no network dependencies: a local server hosts a fixture page, a text image, and eng.traineddata; `pt_test_mode` installs a deterministic passthrough translator. Tests assert the overlay canvas renders on the page, the image is id-tagged, history is recorded, the options page exposes the provider key fields, and the local-file page translates a dropped image.
 
 ## Manual smoke test on real content
 

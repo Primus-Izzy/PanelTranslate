@@ -6,9 +6,7 @@
   "author": "PanelTranslate",
   "homepage_url": "https://paneltranslate.com",
   "permissions": [
-    "activeTab",
     "storage",
-    "scripting",
     "declarativeNetRequest",
     "contextMenus",
     "notifications",

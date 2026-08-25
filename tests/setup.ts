@@ -110,7 +110,11 @@ const mockCanvas = {
   height: 100,
   toBlob: jest.fn((callback) => {
     callback(new Blob(['mock'], { type: 'image/png' }));
-  })
+  }),
+  // jsdom implements neither OffscreenCanvas nor convertToBlob. Without this,
+  // imageDataToBlob throws and every detectText test fails inside the catch
+  // block before any OCR logic runs, which reads as a product failure.
+  convertToBlob: jest.fn(async () => new Blob(['mock'], { type: 'image/png' }))
 };
 
 // Mock HTMLCanvasElement

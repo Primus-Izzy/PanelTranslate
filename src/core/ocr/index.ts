@@ -272,7 +272,7 @@ export class TesseractOCREngine implements OCREngine {
     }>;
 
     lines.forEach((line, i) => {
-      const text = line.text.replace(/\s+/g, (m) => (/[　-鿿]/.test(line.text) ? '' : ' ')).trim();
+      const text = line.text.replace(/\s+/g, () => (/[\u3000-\u9fff]/.test(line.text) ? '' : ' ')).trim();
       if (!text) {
         return;
       }
