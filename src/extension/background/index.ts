@@ -54,6 +54,10 @@ const PROVIDER_KEYS: ProviderKey[] = ['google', 'deepl', 'gemini', 'openai', 'an
 /** Providers that can read an image directly, so AI mode can use them. */
 const VISION_PROVIDERS: ProviderKey[] = ['gemini', 'openai', 'anthropic'];
 
+/** Reserved session-rule id range for the temporary Referer rules. */
+const REFERER_RULE_ID_BASE = 940_000;
+const REFERER_RULE_ID_SPAN = 1000;
+
 class BackgroundService {
   private messageRouter: MessageRouter;
   private sessionManager: SessionManager;
@@ -107,6 +111,7 @@ class BackgroundService {
 
     trackEvent('extension_startup', 'performance', 'initialize');
 
+    await this.clearStaleRefererRules();
     await this.seedPersonalKeys();
     await this.setupTranslationProviders();
     await this.contextMenuManager.install();
@@ -562,6 +567,33 @@ class BackgroundService {
    * refererless fetch, so this is the only way to read them. The rule is
    * scoped to the image's host and removed immediately afterwards.
    */
+  /**
+   * Drop Referer rules left behind by a worker that was killed mid-fetch.
+   *
+   * withRefererRule removes its rule in a finally, but MV3 terminates workers
+   * without running one, and session rules outlive the worker. A rule left
+   * armed would keep rewriting the Referer on requests to that host for the
+   * rest of the browser session. Every rule this class installs sits in a
+   * reserved id range, so anything found there at startup is a leftover.
+   */
+  private async clearStaleRefererRules(): Promise<void> {
+    if (!chrome.declarativeNetRequest?.getSessionRules) return;
+
+    try {
+      const existing = await chrome.declarativeNetRequest.getSessionRules();
+      const stale = existing
+        .map((rule) => rule.id)
+        .filter((id) => id >= REFERER_RULE_ID_BASE && id < REFERER_RULE_ID_BASE + REFERER_RULE_ID_SPAN);
+
+      if (stale.length > 0) {
+        await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: stale });
+        console.warn(`Cleared ${stale.length} stale Referer rule(s) from a previous worker.`);
+      }
+    } catch (error) {
+      console.warn('Could not sweep stale Referer rules:', error);
+    }
+  }
+
   private async withRefererRule<T>(
     imageUrl: string | undefined,
     pageUrl: string | undefined,
@@ -575,14 +607,16 @@ class BackgroundService {
     let referer: string;
     try {
       domain = new URL(imageUrl).hostname;
-      const page = new URL(pageUrl);
-      page.hash = '';
-      referer = page.toString();
+      // Origin only. Clearing just the hash left the path and query string in
+      // place, so the reader's full page URL went to the image host: more than
+      // Chrome sends itself under strict-origin-when-cross-origin. Hotlink
+      // protection checks the referring site, not the path.
+      referer = new URL(pageUrl).origin;
     } catch {
       return task();
     }
 
-    const ruleId = 940_000 + (this.refererRuleCounter++ % 1000);
+    const ruleId = REFERER_RULE_ID_BASE + (this.refererRuleCounter++ % REFERER_RULE_ID_SPAN);
     try {
       await chrome.declarativeNetRequest.updateSessionRules({
         removeRuleIds: [ruleId],

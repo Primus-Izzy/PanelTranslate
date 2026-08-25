@@ -171,8 +171,11 @@ export class TesseractOCREngine implements OCREngine {
       // ORIGINAL frame (preprocessing pushes light backgrounds to white, which
       // would merge bubbles into one page-sized blob); crops still come from
       // the processed frame, which is crisper for the OCR itself.
+      // Skip a bubble only when most of it has already been read, not merely
+      // because one line was found inside it.
+      const readBoxes = regions.map((existing) => existing.boundingBox);
       const candidates = findBubbleCandidates(imageData).filter(
-        (box) => !regions.some((existing) => boxesOverlap(box, existing.boundingBox))
+        (box) => coveredFraction(box, readBoxes) < BUBBLE_RESCUE_COVERAGE
       );
       for (const box of candidates.slice(0, 8)) {
         const rescued = await this.ocrCrop(processedImage, box, minConfidence);
@@ -737,6 +740,42 @@ export function findBubbleCandidates(image: ImageData): BoundingBox[] {
 
   return boxes.sort((a, b) => b.width * b.height - a.width * a.height).slice(0, 12);
 }
+
+/**
+ * Fraction of `box` already covered by `regions`, relative to the box's own area.
+ *
+ * The bubble-rescue filter must not use boxesOverlap, which normalises by the
+ * SMALLER of the two boxes. A bubble candidate is large and a single OCR'd line
+ * inside it is small and fully contained, so that ratio is ~1.0 and a single
+ * line found anywhere inside a bubble removed the entire bubble from the rescue
+ * list. Bordered bubbles usually read partially rather than not at all, so that
+ * skipped exactly the rescues pass 2 exists to perform.
+ *
+ * Overlapping regions are double counted, which only makes the estimate more
+ * conservative; the result is clamped to 1.
+ */
+export function coveredFraction(box: BoundingBox, regions: BoundingBox[]): number {
+  const area = box.width * box.height;
+  if (area <= 0) return 1;
+
+  let covered = 0;
+  for (const region of regions) {
+    const ix = Math.max(
+      0,
+      Math.min(box.x + box.width, region.x + region.width) - Math.max(box.x, region.x)
+    );
+    const iy = Math.max(
+      0,
+      Math.min(box.y + box.height, region.y + region.height) - Math.max(box.y, region.y)
+    );
+    covered += ix * iy;
+  }
+
+  return Math.min(1, covered / area);
+}
+
+/** A bubble is considered already read once this much of it is covered. */
+export const BUBBLE_RESCUE_COVERAGE = 0.6;
 
 /** True when two boxes overlap by more than a sliver (>25% of the smaller box). */
 export function boxesOverlap(a: BoundingBox, b: BoundingBox): boolean {
