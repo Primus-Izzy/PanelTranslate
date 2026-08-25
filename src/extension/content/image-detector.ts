@@ -58,9 +58,19 @@ export class ImageDetector {
       return false;
     }
     
-    // Check aspect ratio - very wide or very tall images might be decorative
     const aspectRatio = img.naturalWidth / img.naturalHeight;
-    if (aspectRatio > 10 || aspectRatio < 0.1) {
+
+    // Very wide images are banners, dividers and rules.
+    if (aspectRatio > 10) {
+      return false;
+    }
+
+    // Tall images are the webtoon and manhwa case, which is a core use case
+    // for this extension, so height alone must not disqualify one. A strip is
+    // routinely 800x10000 (0.08) and was being rejected outright, so
+    // auto-translate silently did nothing on it. Only reject a tall image that
+    // is also physically narrow, which is what a decorative vertical rule is.
+    if (aspectRatio < 0.1 && img.naturalWidth < 200) {
       return false;
     }
     

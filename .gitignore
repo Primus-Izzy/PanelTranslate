@@ -8,3 +8,6 @@ coverage/
 *.zip
 playwright-report/
 test-results/
+
+# Working file for the audit pass, not part of the project.
+.audit-findings.json

@@ -20,6 +20,98 @@ export interface OverlayRenderer {
   hasOverlay(image: HTMLImageElement): boolean;
 }
 
+/**
+ * Lay vertical text out as columns of characters running top to bottom.
+ *
+ * The previous implementation tested `lines.length * lineHeight > maxHeight`
+ * while only appending to `lines` inside that same branch, so its length never
+ * left zero, the test never became true, and the whole translation rendered as
+ * one rotated line spilling out of the bubble. Column capacity follows from the
+ * box height, so compute it directly.
+ */
+export function wrapVerticalText(text: string, maxHeight: number, fontSize: number): string[] {
+  const charHeight = fontSize * 1.2;
+  const maxPerColumn = Math.max(1, Math.floor(maxHeight / charHeight));
+
+  const columns: string[] = [];
+  let column = '';
+
+  for (const char of text) {
+    if (column.length >= maxPerColumn) {
+      columns.push(column);
+      column = '';
+    }
+    column += char;
+  }
+
+  if (column) {
+    columns.push(column);
+  }
+
+  return columns;
+}
+
+/**
+ * Wrap to a width, falling back to character breaks.
+ *
+ * Splitting on spaces cannot wrap a language that does not use them: a Japanese
+ * or Chinese translation arrives as one enormous "word" and the old
+ * `&& currentLine` guard meant it never broke at all. A long URL does the same
+ * in any language. `measure` is injected so this stays testable without a
+ * canvas context.
+ */
+export function wrapHorizontalText(
+  text: string,
+  maxWidth: number,
+  measure: (candidate: string) => number
+): string[] {
+  const lines: string[] = [];
+
+  const breakByCharacter = (chunk: string): void => {
+    let line = '';
+    for (const char of chunk) {
+      const test = line + char;
+      if (line && measure(test) > maxWidth) {
+        lines.push(line);
+        line = char;
+      } else {
+        line = test;
+      }
+    }
+    if (line) {
+      lines.push(line);
+    }
+  };
+
+  let currentLine = '';
+
+  for (const word of text.split(' ')) {
+    const testLine = currentLine + (currentLine ? ' ' : '') + word;
+
+    if (measure(testLine) <= maxWidth) {
+      currentLine = testLine;
+      continue;
+    }
+
+    if (currentLine) {
+      lines.push(currentLine);
+      currentLine = '';
+    }
+
+    if (measure(word) > maxWidth) {
+      breakByCharacter(word);
+    } else {
+      currentLine = word;
+    }
+  }
+
+  if (currentLine) {
+    lines.push(currentLine);
+  }
+
+  return lines;
+}
+
 export class CanvasOverlayRenderer implements OverlayRenderer {
   private renderMode: RenderOptions['mode'] = 'overlay';
   private defaultOptions: RenderOptions = {
@@ -34,6 +126,16 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
   private fontMatcher: FontMatcher;
   private bubbleDetector: BubbleDetector;
   private overlayElements: Map<HTMLImageElement, HTMLElement> = new Map();
+  /**
+   * Detaches the scroll/resize listeners for one image's overlay.
+   *
+   * Without this the listeners outlived the canvas: clearOverlay removed the
+   * element but nothing removed the handlers, so every translated panel left
+   * two live listeners behind. They leak the canvas and image they close over,
+   * and each one still measures layout on every scroll tick, so a long chapter
+   * degrades scrolling in proportion to the number of panels translated.
+   */
+  private overlayCleanups: Map<HTMLImageElement, () => void> = new Map();
 
   constructor() {
     this.fontMatcher = new FontMatcher();
@@ -82,6 +184,11 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
   }
 
   clearOverlay(image: HTMLImageElement): void {
+    // Detach the position listeners before dropping the canvas, or they stay
+    // bound to a detached element for the life of the page.
+    this.overlayCleanups.get(image)?.();
+    this.overlayCleanups.delete(image);
+
     const existingOverlay = this.overlayElements.get(image);
     if (existingOverlay) {
       existingOverlay.remove();
@@ -192,9 +299,15 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     // Initial position
     updatePosition();
     
-    // Update on scroll and resize
-    window.addEventListener('scroll', updatePosition);
+    // Update on scroll and resize, and keep a way to detach them again.
+    window.addEventListener('scroll', updatePosition, { passive: true });
     window.addEventListener('resize', updatePosition);
+
+    this.overlayCleanups.get(image)?.();
+    this.overlayCleanups.set(image, () => {
+      window.removeEventListener('scroll', updatePosition);
+      window.removeEventListener('resize', updatePosition);
+    });
   }
 
   private async renderTextRegion(
@@ -321,53 +434,22 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     };
   }
 
-  private wrapTextHorizontal(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, _fontSize: number): string[] {
-    const words = text.split(' ');
-    const lines: string[] = [];
-    let currentLine = '';
-    
-    for (const word of words) {
-      const testLine = currentLine + (currentLine ? ' ' : '') + word;
-      const metrics = ctx.measureText(testLine);
-      
-      if (metrics.width > maxWidth && currentLine) {
-        lines.push(currentLine);
-        currentLine = word;
-      } else {
-        currentLine = testLine;
-      }
-    }
-    
-    if (currentLine) {
-      lines.push(currentLine);
-    }
-    
-    return lines;
+  private wrapTextHorizontal(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number,
+    _fontSize: number
+  ): string[] {
+    return wrapHorizontalText(text, maxWidth, (candidate) => ctx.measureText(candidate).width);
   }
 
-  private wrapTextVertical(ctx: CanvasRenderingContext2D, text: string, maxHeight: number, fontSize: number): string[] {
-    // For vertical text, each character might be on its own line
-    const chars = text.split('');
-    const lines: string[] = [];
-    let currentLine = '';
-    
-    for (const char of chars) {
-      const testLine = currentLine + char;
-      const lineHeight = fontSize * 1.2;
-      
-      if (lines.length * lineHeight > maxHeight && currentLine) {
-        lines.push(currentLine);
-        currentLine = char;
-      } else {
-        currentLine = testLine;
-      }
-    }
-    
-    if (currentLine) {
-      lines.push(currentLine);
-    }
-    
-    return lines;
+  private wrapTextVertical(
+    _ctx: CanvasRenderingContext2D,
+    text: string,
+    maxHeight: number,
+    fontSize: number
+  ): string[] {
+    return wrapVerticalText(text, maxHeight, fontSize);
   }
 
   private renderBackground(

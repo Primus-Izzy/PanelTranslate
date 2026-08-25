@@ -125,6 +125,32 @@ describe('TesseractOCREngine', () => {
       expect(regions.length).toBeLessThanOrEqual(1);
     });
 
+    // The regression: mergeRegions minted `merged_${Date.now()}` inside a
+    // synchronous grouping loop, so every multi-line bubble on a page shared
+    // one millisecond. Consumers that pair translations to regions by id build
+    // a Map from them, and a Map keeps only the last entry per key, so two
+    // bubbles rendered the same translation.
+    it('gives each merged bubble its own id', async () => {
+      mockWorker.recognize.mockResolvedValue({
+        data: {
+          lines: [
+            // Bubble one: two stacked lines near the top.
+            line('Hello', 85, { x0: 10, y0: 10, x1: 60, y1: 30 }),
+            line('there', 88, { x0: 10, y0: 32, x1: 60, y1: 52 }),
+            // Bubble two: two stacked lines far below, so they group separately.
+            line('Second', 85, { x0: 10, y0: 400, x1: 60, y1: 420 }),
+            line('bubble', 88, { x0: 10, y0: 422, x1: 60, y1: 442 }),
+          ],
+        },
+      });
+
+      const regions = await ocrEngine.detectText(mockImageData);
+      const ids = regions.map((r) => r.id);
+
+      expect(regions.length).toBeGreaterThan(1);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
     it('should group nearby text regions', async () => {
       // Two lines stacked inside one speech bubble, which is what line-level
       // grouping is for. The old fixture placed them side by side, spacing

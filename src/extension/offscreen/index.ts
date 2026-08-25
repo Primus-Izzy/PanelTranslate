@@ -25,9 +25,29 @@ function enqueueOcr<T>(job: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/**
+ * Jobs in flight. The idle reclaim must never terminate a worker that is
+ * still recognizing: the timer used to be armed only after a job finished and
+ * cleared only by the next arming, so a timer left over from the previous job
+ * could fire in the middle of the current one and pull the worker out from
+ * under it. That surfaced as a random "Text detection failed" on exactly the
+ * large pages that take longest.
+ */
+let activeJobs = 0;
+
+function cancelIdleShutdown(): void {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+}
+
 function scheduleIdleShutdown(): void {
-  if (idleTimer) clearTimeout(idleTimer);
+  cancelIdleShutdown();
   idleTimer = setTimeout(() => {
+    idleTimer = null;
+    // A job may have started between arming this and it firing.
+    if (activeJobs > 0) return;
     engine.cleanup().catch(() => undefined);
   }, IDLE_SHUTDOWN_MS);
 }
@@ -67,20 +87,31 @@ async function runOcr(payload: {
 }): Promise<OcrRegionResult> {
   const { source, languages, minConfidence, langPath } = payload;
 
-  // Offscreen documents only get chrome.runtime, so any storage-backed
-  // overrides (test/offline tessdata hosts) arrive in the payload.
-  await engine.initialize({
-    workerPath: chrome.runtime.getURL('tesseract/worker.min.js'),
-    corePath: chrome.runtime.getURL('tesseract/core/tesseract-core-simd.wasm.js'),
-    langPath: langPath || DEFAULT_TESSDATA_URL,
-    languages,
-  });
+  activeJobs += 1;
+  cancelIdleShutdown();
 
-  const { data, width, height } = await fetchImageData(source);
-  const regions: TextRegion[] = await engine.detectText(data, { minConfidence });
-  scheduleIdleShutdown();
+  try {
+    // Offscreen documents only get chrome.runtime, so any storage-backed
+    // overrides (test/offline tessdata hosts) arrive in the payload.
+    await engine.initialize({
+      workerPath: chrome.runtime.getURL('tesseract/worker.min.js'),
+      corePath: chrome.runtime.getURL('tesseract/core/tesseract-core-simd.wasm.js'),
+      langPath: langPath || DEFAULT_TESSDATA_URL,
+      languages,
+    });
 
-  return { regions, width, height };
+    const { data, width, height } = await fetchImageData(source);
+    const regions: TextRegion[] = await engine.detectText(data, { minConfidence });
+
+    return { regions, width, height };
+  } finally {
+    // Arm the reclaim on the failure path too. A throw from initialize, the
+    // image fetch or detectText used to skip it entirely, stranding a fully
+    // loaded worker and its wasm heap for the life of the session, since
+    // nothing ever closes the offscreen document.
+    activeJobs -= 1;
+    scheduleIdleShutdown();
+  }
 }
 
 /** Compose the translated result over the original image and return a data URL

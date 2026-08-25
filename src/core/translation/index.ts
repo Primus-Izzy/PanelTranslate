@@ -521,7 +521,7 @@ export class TranslationEngineImpl implements TranslationEngine {
   ): Promise<Translation> {
     // Cache lookups come FIRST: a repeated text must return its cached
     // translation, not trip the duplicate-skip guard below.
-    const cachedTranslation = costOptimizer.getCachedTranslation(text);
+    const cachedTranslation = costOptimizer.getCachedTranslation(text, from, to);
     if (cachedTranslation) {
       return cachedTranslation;
     }
@@ -531,7 +531,7 @@ export class TranslationEngineImpl implements TranslationEngine {
       return this.cache.get(cacheKey)!;
     }
 
-    if (!costOptimizer.shouldTranslate(text)) {
+    if (!costOptimizer.shouldTranslate(text, from, to)) {
       throw new Error('Translation skipped due to cost optimization');
     }
 
@@ -561,7 +561,7 @@ export class TranslationEngineImpl implements TranslationEngine {
         }
 
         this.cache.set(cacheKey, translation);
-        costOptimizer.cacheTranslation(text, translation);
+        costOptimizer.cacheTranslation(text, translation, from, to);
 
         if (this.cache.size > 1000) {
           const firstKey = this.cache.keys().next().value;
@@ -615,6 +615,7 @@ export class TranslationEngineImpl implements TranslationEngine {
             originalText: text,
             translatedText: text,
             confidence: 0,
+            failed: true,
             provider: this.currentProvider,
             processingTime: 0,
           };

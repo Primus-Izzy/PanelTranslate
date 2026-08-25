@@ -477,7 +477,14 @@ export class TesseractOCREngine implements OCREngine {
     });
     
     return {
-      id: `merged_${Date.now()}`,
+      // Derived from the first member, which is already unique per line.
+      // `merged_${Date.now()}` collided: groupTextRegions is a synchronous
+      // loop, so every multi-line bubble on a page got the same millisecond.
+      // Consumers that pair translations to regions by id (the local-file page
+      // and the saved-image compositor) build a Map from those ids, and a Map
+      // keeps only the last entry for a duplicate key, so two bubbles rendered
+      // the same translation and one line was silently dropped.
+      id: `merged_${regions[0].id}`,
       text: combinedText,
       boundingBox: {
         x: minX,

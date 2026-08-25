@@ -92,10 +92,11 @@ class ContentScript {
       }
     });
     
-    // Keyboard shortcuts
-    document.addEventListener('keydown', (event) => {
-      this.handleKeyboardShortcut(event);
-    });
+    // Keyboard shortcuts are NOT handled here. manifest.json binds
+    // Ctrl+Shift+A/T/O through chrome.commands, and the background routes each
+    // one back to this script as a message. A local keydown listener for the
+    // same chords ran in addition to that, so every shortcut toggled twice and
+    // a boolean toggle landed back where it started.
     
     // Page visibility change
     document.addEventListener('visibilitychange', () => {
@@ -668,25 +669,6 @@ class ContentScript {
 
   private lastRightClickedImage: HTMLImageElement | null = null;
 
-  private handleKeyboardShortcut(event: KeyboardEvent): void {
-    // Handle keyboard shortcuts
-    if (event.ctrlKey && event.shiftKey) {
-      switch (event.code) {
-        case 'KeyA':
-          event.preventDefault();
-          this.toggleAutoTranslate();
-          break;
-        case 'KeyT':
-          event.preventDefault();
-          this.translateCurrentImage();
-          break;
-        case 'KeyO':
-          event.preventDefault();
-          this.toggleOriginalView();
-          break;
-      }
-    }
-  }
 
   private pauseTranslations(): void {
     // Pause ongoing translations when page becomes hidden

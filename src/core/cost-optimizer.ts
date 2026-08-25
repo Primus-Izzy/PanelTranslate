@@ -1,5 +1,5 @@
 // Cost optimization for translation APIs
-import { Translation } from './types';
+import { Translation, Language } from './types';
 
 export interface CostOptimizationConfig {
   enableCache: boolean;
@@ -132,7 +132,7 @@ export class CostOptimizer {
   }
 
   // Check if text should be translated based on cost limits
-  shouldTranslate(text: string): boolean {
+  shouldTranslate(text: string, from: Language, to: Language): boolean {
     if (process.env.NODE_ENV === 'test') {
       return true;
     }
@@ -155,7 +155,7 @@ export class CostOptimizer {
     }
 
     // Skip duplicate text if enabled
-    if (this.config.skipDuplicateText && this.isTextCached(text)) {
+    if (this.config.skipDuplicateText && this.isTextCached(text, from, to)) {
       return false;
     }
 
@@ -163,10 +163,10 @@ export class CostOptimizer {
   }
 
   // Check if translation is already cached
-  isTextCached(text: string): boolean {
+  isTextCached(text: string, from: Language, to: Language): boolean {
     if (!this.config.enableCache) return false;
 
-    const cacheKey = this.getCacheKey(text);
+    const cacheKey = this.getCacheKey(text, from, to);
     const cached = this.textCache.get(cacheKey);
     
     if (!cached) return false;
@@ -182,10 +182,10 @@ export class CostOptimizer {
   }
 
   // Get cached translation
-  getCachedTranslation(text: string): Translation | null {
+  getCachedTranslation(text: string, from: Language, to: Language): Translation | null {
     if (!this.config.enableCache) return null;
 
-    const cacheKey = this.getCacheKey(text);
+    const cacheKey = this.getCacheKey(text, from, to);
     const cached = this.textCache.get(cacheKey);
     
     if (cached && Date.now() - cached.timestamp <= this.config.cacheDurationDays * 24 * 60 * 60 * 1000) {
@@ -199,10 +199,10 @@ export class CostOptimizer {
   }
 
   // Cache translation result
-  cacheTranslation(text: string, translation: Translation): void {
+  cacheTranslation(text: string, translation: Translation, from: Language, to: Language): void {
     if (!this.config.enableCache) return;
 
-    const cacheKey = this.getCacheKey(text);
+    const cacheKey = this.getCacheKey(text, from, to);
     this.textCache.set(cacheKey, {
       translation,
       timestamp: Date.now()
@@ -324,12 +324,22 @@ export class CostOptimizer {
     this.saveMetrics();
   }
 
-  // Get cache key for text
-  private getCacheKey(text: string): string {
-    // Normalize text and create hash-like key
+  /**
+   * Cache key for a translation.
+   *
+   * The language pair is part of the key: without it, translating a line to
+   * English and then to Spanish returned the English text, because this cache
+   * is consulted before the language-aware one in the engine.
+   *
+   * The encoded text is NOT truncated. Cutting it to 32 base64 characters kept
+   * only 24 bytes of input, which is eight characters of UTF-8 Japanese, so any
+   * two lines sharing an eight-character opening collided and were served each
+   * other's translation. The cache is capped at 1000 entries, so full-length
+   * keys cost nothing worth having.
+   */
+  private getCacheKey(text: string, from: Language, to: Language): string {
     const normalized = text.toLowerCase().trim().replace(/\s+/g, ' ');
-    const base64 = this.safeBase64(normalized);
-    return base64.substring(0, 32);
+    return `${from}->${to}|${this.safeBase64(normalized)}`;
   }
 
   private safeBase64(value: string): string {

@@ -352,13 +352,21 @@ class BackgroundService {
     await chrome.storage.local.set({ [storageKey]: value.trim() });
   }
 
-  private async handleGetApiKeys(): Promise<{ google: string; deepl: string; gemini: string }> {
-    const [google, deepl, gemini] = await Promise.all([
-      this.getApiKey('google'),
-      this.getApiKey('deepl'),
-      this.getApiKey('gemini'),
-    ]);
-    return { google: google ?? '', deepl: deepl ?? '', gemini: gemini ?? '' };
+  /**
+   * Driven off PROVIDER_KEYS rather than a hand-written list. The list version
+   * silently omitted openai and anthropic when they were added, so the settings
+   * page reported saved Claude and OpenAI keys as "not set".
+   */
+  private async handleGetApiKeys(): Promise<Record<ProviderKey, string>> {
+    const values = await Promise.all(PROVIDER_KEYS.map((provider) => this.getApiKey(provider)));
+
+    return PROVIDER_KEYS.reduce(
+      (keys, provider, index) => {
+        keys[provider] = values[index] ?? '';
+        return keys;
+      },
+      {} as Record<ProviderKey, string>
+    );
   }
 
   private async handleSaveApiKeys(
@@ -678,13 +686,29 @@ class BackgroundService {
         }
 
         const texts = ocr.regions.map((region) => region.text);
-        translations = await this.translationEngine.translateBatch(
+        const batch = await this.translationEngine.translateBatch(
           texts,
           sourceLanguage,
           targetLanguage,
           options
         );
-        regions = ocr.regions;
+
+        // A failed item carries the original text back as its "translation".
+        // Rendering it would paint the source language over itself and read as
+        // a successful no-op, so drop those; if nothing survived, fail loudly
+        // rather than reporting success over untranslated text.
+        const kept = batch
+          .map((translation, index) => ({ translation, region: ocr.regions[index] }))
+          .filter((pair) => pair.region && !pair.translation.failed);
+
+        if (kept.length === 0) {
+          throw new Error(
+            'Every text region failed to translate. Check the API key for your selected provider in Settings.'
+          );
+        }
+
+        translations = kept.map((pair) => pair.translation);
+        regions = kept.map((pair) => pair.region);
         providerUsed = translations[0]?.provider ?? settings.preferredProvider;
       }
 

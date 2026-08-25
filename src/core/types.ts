@@ -70,6 +70,13 @@ export interface Translation {
   originalText: string;
   translatedText: string;
   confidence: number;
+  /**
+   * Set when every provider failed for this item. Such a result carries the
+   * ORIGINAL text in translatedText to keep the shape intact, so callers must
+   * check this before rendering, or they will overlay the source on itself and
+   * present a total failure as a success.
+   */
+  failed?: boolean;
   provider: TranslationProvider;
   alternatives?: string[];
   detectedLanguage?: string;
