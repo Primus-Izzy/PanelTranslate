@@ -1,5 +1,5 @@
 // Cost optimization for translation APIs
-import { Translation, Language } from './types';
+import { Translation, Language, TranslationProvider } from './types';
 
 export interface CostOptimizationConfig {
   enableCache: boolean;
@@ -282,7 +282,7 @@ export class CostOptimizer {
   }
 
   // Track usage for cost monitoring
-  trackUsage(text: string, provider: 'google' | 'deepl' | 'gemini'): void {
+  trackUsage(text: string, provider: TranslationProvider): void {
     this.metrics.dailyCharacters += text.length;
     this.metrics.dailyRequests += 1;
 
@@ -294,21 +294,35 @@ export class CostOptimizer {
   }
 
   // Estimate API cost
-  private estimateCost(characters: number, provider: 'google' | 'deepl' | 'gemini'): number {
-    if (provider === 'gemini') {
-      // Gemini Flash free tier covers typical personal use; treat as zero-cost estimate.
-      return 0;
-    }
+  /**
+   * Rough cost estimate, for the two providers that bill per character.
+   *
+   * The previous version had a bare `else` that priced everything it did not
+   * recognise at DeepL's rate. Once OpenAI and Anthropic were added they landed
+   * there, so token-billed providers were being costed at $25 per million
+   * CHARACTERS, a number with no relationship to what they actually charge.
+   *
+   * Gemini, OpenAI and Anthropic bill per token, at rates that vary by model,
+   * and AI mode sends whole images priced as image tokens. None of that can be
+   * derived from a character count, so this returns 0 for them rather than
+   * inventing a figure. charactersByProvider records the volume regardless, so
+   * a caller can show real usage without a fabricated price.
+   */
+  private estimateCost(characters: number, provider: TranslationProvider): number {
     if (provider === 'google') {
-      // Google: $20 per million characters after 500k free
+      // $20 per million characters after the 500k monthly free allowance.
       const freeChars = 500000;
       const billableChars = Math.max(0, characters - freeChars);
       return (billableChars / 1000000) * 20;
-    } else {
-      // DeepL: $6.99/month for 500k chars, then $25 per million
-      // Simplified: assume pay-per-use at $25/million
+    }
+
+    if (provider === 'deepl') {
+      // Simplified to pay-per-use at $25 per million characters.
       return (characters / 1000000) * 25;
     }
+
+    // Token-billed: not estimable from character count.
+    return 0;
   }
 
   // Get current cost metrics
