@@ -101,7 +101,6 @@ module.exports = {
         { from: 'src/extension/popup/popup.css', to: 'popup.css' },
         { from: 'src/extension/options/options.html', to: 'options.html' },
         { from: 'src/extension/options/options.css', to: 'options.css' },
-        { from: 'src/extension/options/error-report.css', to: 'error-report.css', noErrorOnMissing: true },
         { from: 'src/extension/offscreen/offscreen.html', to: 'offscreen.html' },
         { from: 'src/extension/local/local.html', to: 'local.html' },
         { from: 'src/extension/local/local.css', to: 'local.css' },

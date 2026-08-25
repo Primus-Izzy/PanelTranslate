@@ -175,12 +175,14 @@ export class ErrorReporter {
     // Auto-report if enabled
     if (this.config.autoReport) {
       this.submitReport(reportId).catch(console.error);
-    } else {
-      // Show user notification for critical errors
-      if (severity === 'critical') {
-        this.showErrorNotification(report);
-      }
     }
+    // No user-facing notification is raised from here. This module used to
+    // inject its own error box into the page for critical errors, carrying a
+    // "Send Report" button that called submitReport() and then told the user
+    // "Error report sent" when submitReport only writes to local storage.
+    // It also rendered unstyled, because its CSS was never loaded by anything.
+    // The content script already owns a styled error surface
+    // (UIController.showError, .paneltranslate-error in content.css).
 
     console.error(`[PanelTranslate Error] ${component}:${action}`, error, { reportId });
     
@@ -268,57 +270,6 @@ export class ErrorReporter {
     error.stack = errorData.stack;
     
     this.captureError(error, errorData.component, errorData.action, errorData.metadata);
-  }
-
-  private showErrorNotification(report: ErrorReport): void {
-    // Create user-friendly error notification
-    const notification = document.createElement('div');
-    notification.className = 'paneltranslate-error-notification';
-    notification.innerHTML = `
-      <div class="error-notification-content">
-        <div class="error-icon">⚠️</div>
-        <div class="error-message">
-          <h4>Something went wrong</h4>
-          <p>${this.getUserFriendlyMessage(report.error.message)}</p>
-        </div>
-        <div class="error-actions">
-          <button class="btn btn-sm btn-secondary error-dismiss">Dismiss</button>
-          <button class="btn btn-sm btn-primary error-report">Send Report</button>
-        </div>
-      </div>
-    `;
-
-    // Add to page
-    document.body.appendChild(notification);
-
-    // Setup event listeners
-    const dismissBtn = notification.querySelector('.error-dismiss');
-    const reportBtn = notification.querySelector('.error-report');
-    
-    dismissBtn?.addEventListener('click', () => {
-      notification.remove();
-    });
-    
-    reportBtn?.addEventListener('click', async () => {
-      await this.submitReport(report.id);
-      notification.innerHTML = `
-        <div class="error-notification-content">
-          <div class="error-icon">✓</div>
-          <div class="error-message">
-            <p>Thank you! Error report sent.</p>
-          </div>
-        </div>
-      `;
-      
-      setTimeout(() => notification.remove(), 3000);
-    });
-
-    // Auto-dismiss after 10 seconds
-    setTimeout(() => {
-      if (notification.parentNode) {
-        notification.remove();
-      }
-    }, 10000);
   }
 
   private getUserFriendlyMessage(errorMessage: string): string {

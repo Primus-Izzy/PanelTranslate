@@ -613,7 +613,10 @@ class OptionsApp {
     }
 
     try {
-      await this.sendMessage({ type: 'RESET_SETTINGS' });
+      const response = await this.sendMessage<{ error?: string }>({ type: 'RESET_SETTINGS' });
+      if (response?.error) {
+        throw new Error(response.error);
+      }
       await this.loadSettings();
       this.updateUI();
       this.showSuccess('Settings reset to defaults');
@@ -653,10 +656,13 @@ class OptionsApp {
     try {
       const text = await file.text();
 
-      await this.sendMessage({
+      const response = await this.sendMessage<{ error?: string }>({
         type: 'IMPORT_SETTINGS',
         payload: { settingsJson: text },
       });
+      if (response?.error) {
+        throw new Error(response.error);
+      }
 
       await this.loadSettings();
       this.updateUI();

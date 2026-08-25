@@ -17,11 +17,11 @@ Right-click any image and pick "Translate with PanelTranslate". A few seconds la
 
 Two engines, your choice:
 
-CLASSIC MODE runs Tesseract OCR inside the extension on your machine, then translates the detected text with Google Translate, DeepL, or Gemini using your own API key.
+CLASSIC MODE runs Tesseract OCR inside the extension on your machine, then translates the detected text with Google Translate, DeepL, Gemini, OpenAI or Claude using your own API key.
 
-AI MODE sends the image to Google's Gemini, which reads and translates it in one step. It is noticeably better on stylized manga fonts and vertical Japanese text. Free Gemini keys are available at aistudio.google.com.
+AI MODE sends the image to Gemini, OpenAI or Claude, which reads and translates it in one step. It is noticeably better on stylized manga fonts and vertical Japanese text. If one provider is out of quota, AI mode falls back to whichever other vision key you have saved.
 
-Your keys, your data: API keys are stored locally on your device and used only to call the provider you chose. Translation history stays on your device (last 100, can be cleared or disabled). No accounts, no tracking servers, no middleman.
+Your keys, your data: API keys and translation history are stored locally on your device and never synchronised. Settings do sync through your Chrome account so they follow you between machines. No accounts, no tracking servers, no middleman.
 
 Features:
 - Right-click translation for any image
@@ -29,7 +29,7 @@ Features:
 - Local file translator with downloadable results
 - Translation history on your device
 - Keyboard shortcuts (Ctrl+Shift+T to translate, Ctrl+Shift+A for auto mode)
-- Google Translate, DeepL, and Gemini support
+- Google Translate, DeepL, Gemini, OpenAI and Claude support
 
 **Category:** Productivity (or Accessibility)
 **Language:** English
@@ -52,7 +52,7 @@ Features:
   - `offscreen`: MV3 service workers cannot host web workers; OCR (Tesseract wasm) runs in an offscreen document.
   - **Host permissions (`<all_urls>`):** the extension must fetch the image bytes of whatever page the user translates on; manga CDNs are cross-origin and unpredictable. Fetches happen only on explicit user action or on sites the user added to auto-translate.
 - **Remote code:** none. All executable code ships in the package. Tesseract language data files (`.traineddata`, pure data, no code) are downloaded on first use and cached.
-- **Data use:** image data is sent only to the translation provider the user configured (Google, DeepL, or Gemini) using the user's own API key. Nothing is sent to the developer. Declare "user activity: none collected by developer".
+- **Data use:** image data is sent only to the translation provider the user configured (Google, DeepL, Gemini, OpenAI or Anthropic) using the user's own API key. Nothing is sent to the developer. Classic mode additionally downloads Tesseract language data from tessdata.projectnaptha.com, with cdn.jsdelivr.net and raw.githubusercontent.com as fallbacks. Note that settings (including the auto-translate site list) use chrome.storage.sync and therefore traverse the user's Google account; API keys use chrome.storage.local and do not. Declare "user activity: none collected by developer".
 - **Privacy policy:** host `PRIVACY_POLICY.md` (for example on paneltranslate.com or a GitHub page) and paste the URL.
 
 ## Submission steps

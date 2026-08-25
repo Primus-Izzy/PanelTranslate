@@ -123,6 +123,8 @@ class BackgroundService {
     this.messageRouter.register('SESSION_END', this.handleSessionEnd.bind(this));
     this.messageRouter.register('GET_USAGE_STATS', this.handleGetUsageStats.bind(this));
     this.messageRouter.register('CLEAR_CACHE', this.handleClearCache.bind(this));
+    this.messageRouter.register('RESET_SETTINGS', this.handleResetSettings.bind(this));
+    this.messageRouter.register('IMPORT_SETTINGS', this.handleImportSettings.bind(this));
     this.messageRouter.register('GET_API_KEYS', this.handleGetApiKeys.bind(this));
     this.messageRouter.register('SAVE_API_KEYS', this.handleSaveApiKeys.bind(this));
     this.messageRouter.register('TEST_API_KEY', this.handleTestApiKey.bind(this));
@@ -357,6 +359,33 @@ class BackgroundService {
    * silently omitted openai and anthropic when they were added, so the settings
    * page reported saved Claude and OpenAI keys as "not set".
    */
+  /**
+   * The settings page has always sent RESET_SETTINGS and IMPORT_SETTINGS, and
+   * nothing registered a handler for either. The router answered "Unknown
+   * message type", the page ignored the response and reported success, so both
+   * buttons claimed to work while changing nothing. SettingsManager already
+   * implemented the operations; only the wiring was missing.
+   */
+  private async handleResetSettings(): Promise<{ success: true }> {
+    await this.settingsManager.resetSettings();
+    // Keys and provider choice may have changed, so rebuild the engine.
+    await this.setupTranslationProviders();
+    return { success: true };
+  }
+
+  private async handleImportSettings(message: ExtensionMessage): Promise<{ success: true }> {
+    const payload = message.payload as { settingsJson?: string } | undefined;
+    const settingsJson = payload?.settingsJson;
+
+    if (typeof settingsJson !== 'string' || !settingsJson.trim()) {
+      throw new Error('No settings data was provided to import.');
+    }
+
+    await this.settingsManager.importSettings(settingsJson);
+    await this.setupTranslationProviders();
+    return { success: true };
+  }
+
   private async handleGetApiKeys(): Promise<Record<ProviderKey, string>> {
     const values = await Promise.all(PROVIDER_KEYS.map((provider) => this.getApiKey(provider)));
 

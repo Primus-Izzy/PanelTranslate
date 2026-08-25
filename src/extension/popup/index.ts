@@ -17,10 +17,6 @@ class PopupApp {
 
   private async initialize(): Promise<void> {
     try {
-      // Initialize analytics early
-      initializeAnalytics();
-      trackEvent('popup_open', 'ui', 'show');
-
       // Get current tab
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       this.currentTab = tab;
@@ -32,6 +28,20 @@ class PopupApp {
         this.loadUsageStats(),
         this.loadPageImageCount()
       ]);
+
+      // Analytics only after the user's preference is known. The popup is its
+      // own module instance, so a bare initializeAnalytics() here built one
+      // from the built-in defaults (enabled: true) and quietly overrode the
+      // telemetry toggle for everything the popup recorded, even while the
+      // background honoured it. trackEvent no-ops until this runs, so nothing
+      // is recorded before the preference is loaded.
+      initializeAnalytics({
+        enabled: this.settings?.privacySettings?.enableTelemetry ?? false,
+        collectPerformanceMetrics: true,
+        collectUsageStats: true,
+        collectErrorReports: this.settings?.privacySettings?.shareUsageData ?? false,
+      });
+      trackEvent('popup_open', 'ui', 'show');
 
       // Setup analytics components
       const analyticsContainer = document.getElementById('analytics-container');
