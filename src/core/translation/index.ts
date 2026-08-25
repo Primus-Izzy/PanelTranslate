@@ -305,6 +305,27 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
   }
 }
 
+/**
+ * Build the form body for a DeepL translate call.
+ *
+ * DeepL auto-detects the source language when `source_lang` is OMITTED. The
+ * previous code set it to an empty string for 'auto', and URLSearchParams
+ * faithfully sends `source_lang=`, which is not a documented value. Classic
+ * mode always passes 'auto', so every call carried it.
+ */
+export function buildDeepLParams(text: string, from: Language, to: Language): URLSearchParams {
+  const params = new URLSearchParams({
+    text,
+    target_lang: to.toUpperCase(),
+  });
+
+  if (from && from !== 'auto') {
+    params.set('source_lang', from.toUpperCase());
+  }
+
+  return params;
+}
+
 export class DeepLProvider implements TranslationProviderInterface {
   private apiKey: string;
   private baseURL: string;
@@ -334,11 +355,7 @@ export class DeepLProvider implements TranslationProviderInterface {
           Authorization: `DeepL-Auth-Key ${this.apiKey}`,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: new URLSearchParams({
-          text,
-          source_lang: from === 'auto' ? '' : from.toUpperCase(),
-          target_lang: to.toUpperCase(),
-        }),
+        body: buildDeepLParams(text, from, to),
       });
 
       if (!response.ok) {

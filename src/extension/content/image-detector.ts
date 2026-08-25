@@ -3,7 +3,16 @@ export class ImageDetector {
   private intersectionObserver: IntersectionObserver | null = null;
   private isMonitoring = false;
   private onImageLoadedCallback: ((img: HTMLImageElement) => void) | null = null;
-  private processedImages = new WeakSet<HTMLImageElement>();
+  /**
+   * Last source processed per <img>, not merely "seen this element".
+   *
+   * Lazy-loading readers recycle <img> nodes and swap src as you scroll, which
+   * is exactly why the MutationObserver watches src and srcset. Keying on the
+   * element alone meant the first panel marked the node processed and every
+   * later panel through it was discarded by the early return, so the observer
+   * fired and the handler threw the event away.
+   */
+  private processedImages = new WeakMap<HTMLImageElement, string>();
 
   constructor() {
     this.setupObservers();
@@ -139,11 +148,13 @@ export class ImageDetector {
   }
 
   private processImage(img: HTMLImageElement): void {
-    // Skip if already processed
-    if (this.processedImages.has(img)) return;
-    
-    // Mark as processed
-    this.processedImages.add(img);
+    // Both observed attributes take part in the key: a reader may swap srcset
+    // while leaving src untouched.
+    const sourceKey = `${img.src}|${img.srcset}`;
+    if (!img.src && !img.srcset) return;
+    if (this.processedImages.get(img) === sourceKey) return;
+
+    this.processedImages.set(img, sourceKey);
     
     // Start observing this image
     if (this.intersectionObserver) {
@@ -339,11 +350,11 @@ export class ImageDetector {
   }
 
   getProcessedImageCount(): number {
-    // WeakSet has no size; kept for interface compatibility.
+    // A WeakMap has no size; kept for interface compatibility.
     return -1;
   }
 
   clearProcessedImages(): void {
-    this.processedImages = new WeakSet<HTMLImageElement>();
+    this.processedImages = new WeakMap<HTMLImageElement, string>();
   }
 }
