@@ -44,13 +44,13 @@ Features:
 
 - **Single purpose:** Translate text found inside images on web pages and local files.
 - **Permission justifications:**
-  - `activeTab` / `scripting`: run the translation overlay on the page the user invokes it on.
+  - `declarativeNetRequest`: hotlink-protected images (common on manga sites) refuse a fetch without the page's Referer, so while one image is fetched a temporary session rule sends the page's origin (not its path) as the Referer to that image's host only, and is removed straight afterwards.
   - `storage`: store user settings, API keys (locally), and translation history.
   - `contextMenus`: the right-click "Translate with PanelTranslate" entry.
   - `notifications`: completion and error notices for long translations.
   - `downloads`: the optional "save translated page" feature writes the composed PNG to Downloads/PanelTranslate, only on user action or with the auto-save setting the user enabled.
   - `offscreen`: MV3 service workers cannot host web workers; OCR (Tesseract wasm) runs in an offscreen document.
-  - **Host permissions (`<all_urls>`):** the extension must fetch the image bytes of whatever page the user translates on; manga CDNs are cross-origin and unpredictable. Fetches happen only on explicit user action or on sites the user added to auto-translate.
+  - **Host permissions (`http://*/*`, `https://*/*`):** the extension must fetch the image bytes of whatever page the user translates on; manga CDNs are cross-origin and unpredictable. Fetches happen only on explicit user action or on sites the user added to auto-translate.
 - **Remote code:** none. All executable code ships in the package. Tesseract language data files (`.traineddata`, pure data, no code) are downloaded on first use and cached.
 - **Data use:** image data is sent only to the translation provider the user configured (Google, DeepL, Gemini, OpenAI or Anthropic) using the user's own API key. Nothing is sent to the developer. Classic mode additionally downloads Tesseract language data from tessdata.projectnaptha.com, with cdn.jsdelivr.net and raw.githubusercontent.com as fallbacks. Note that settings (including the auto-translate site list) use chrome.storage.sync and therefore traverse the user's Google account; API keys use chrome.storage.local and do not. Declare "user activity: none collected by developer".
 - **Privacy policy:** host `PRIVACY_POLICY.md` (for example on paneltranslate.com or a GitHub page) and paste the URL.
@@ -59,10 +59,10 @@ Features:
 
 1. `npm run build && npm run package` → upload the zip from `web-ext-artifacts/` or `dist.zip` output.
 2. Fill listing + privacy tab from this file.
-3. Submit for review. Expect questions about `<all_urls>`; the justification above answers them.
+3. Submit for review. Expect questions about the broad host permissions; the justification above answers them.
 
 ## Post-publish checklist
 
 - Replace fixture screenshots with real-content captures.
 - Rotate any API keys ever committed to this repo's docs (the old CHROME_TEST_RESULTS.md contained live keys; they must be revoked).
-- Tag the release: `git tag v1.0.0` once the repo is under version control.
+- Tag the release to match the manifest version: `git tag v1.1.6`.

@@ -44,7 +44,7 @@ Classic mode also downloads Tesseract language data files (pure data, no code) o
 
 ## Permissions in plain words
 
-The extension asks for access to sites so it can fetch and overlay the images you ask it to translate, storage to keep your settings and keys, a context menu entry, downloads for the save-translated-image feature, notifications, and an offscreen page where text recognition runs. It acts only when you invoke it or on sites you explicitly put on your auto-translate list.
+The extension asks for access to sites so it can fetch and overlay the images you ask it to translate, storage to keep your settings and keys, a context menu entry, downloads for the save-translated-image feature, notifications, an offscreen page where text recognition runs, and a temporary network rule: some image hosts refuse a request without the page's address, so while such an image is fetched the extension sends the page's origin (for example `https://example.com`, never the full path) to that image's host, and removes the rule straight afterwards. It acts only when you invoke it or on sites you explicitly put on your auto-translate list.
 
 ## Contact
 
