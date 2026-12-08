@@ -1,4 +1,11 @@
-import { UserSettings, RateLimitSettings, PrivacySettings, KeyboardShortcuts } from '@core/types';
+import { UserSettings, RateLimitSettings, PrivacySettings, KeyboardShortcuts, SessionSettings } from '@core/types';
+
+/** One day's usage counters, stored under usage_<yyyy-mm-dd>. */
+export interface DailyUsage {
+  translations: number;
+  ocr: number;
+  api_calls: number;
+}
 
 export class SettingsManager {
   private settings: UserSettings | null = null;
@@ -100,13 +107,13 @@ export class SettingsManager {
     }
   }
 
-  async getSiteSettings(hostname: string): Promise<any> {
+  async getSiteSettings(hostname: string): Promise<Partial<SessionSettings>> {
     const settings = await this.getSettings();
     const siteSettings = settings.siteSpecificSettings || {};
     return siteSettings[hostname] || {};
   }
 
-  async updateSiteSettings(hostname: string, siteSettings: any): Promise<void> {
+  async updateSiteSettings(hostname: string, siteSettings: Partial<SessionSettings>): Promise<void> {
     const settings = await this.getSettings();
     const allSiteSettings = settings.siteSpecificSettings || {};
     
@@ -326,7 +333,16 @@ export class SettingsManager {
   }
 
   // Usage tracking
-  async incrementUsageCounter(type: 'translation' | 'ocr' | 'api_call'): Promise<void> {
+  private usageWrites: Promise<void> = Promise.resolve();
+
+  /** Adds one to today's counter. Calls run one after another so simultaneous increments are not lost. */
+  incrementUsageCounter(type: 'translation' | 'ocr' | 'api_call'): Promise<void> {
+    const run = this.usageWrites.then(() => this.writeUsageIncrement(type));
+    this.usageWrites = run.catch(() => undefined);
+    return run;
+  }
+
+  private async writeUsageIncrement(type: 'translation' | 'ocr' | 'api_call'): Promise<void> {
     const today = new Date().toISOString().split('T')[0];
     const usageKey = `usage_${today}`;
     
@@ -354,7 +370,7 @@ export class SettingsManager {
     }
   }
 
-  async getUsageStats(): Promise<any> {
+  async getUsageStats(): Promise<DailyUsage> {
     const today = new Date().toISOString().split('T')[0];
     const usageKey = `usage_${today}`;
     

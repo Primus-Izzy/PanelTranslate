@@ -141,6 +141,25 @@ export interface TranslationSession {
   settings: SessionSettings;
 }
 
+export interface SessionStats {
+  sessionId: string;
+  /** Seconds since the session started. */
+  duration: number;
+  imagesProcessed: number;
+  translationsCompleted: number;
+  status: TranslationSession['status'];
+  url: string;
+}
+
+/** What GET_USAGE_STATS returns to the popup. */
+export interface UsageSummary {
+  sessionsToday: number;
+  translationsToday: number;
+  /** Images translated today (UTC day), kept in storage so it survives the service worker sleeping. */
+  imagesTranslatedToday: number;
+  processingQueue: number;
+}
+
 export interface SessionSettings {
   autoTranslate: boolean;
   targetLanguage: Language;
@@ -164,7 +183,8 @@ export interface UserSettings {
   privacySettings: PrivacySettings;
   keyboardShortcuts: KeyboardShortcuts;
   autoTranslateSites: string[];
-  siteSpecificSettings: Record<string, SessionSettings>;
+  /** Per-site overrides of the session defaults, keyed by hostname. */
+  siteSpecificSettings: Record<string, Partial<SessionSettings>>;
   performance: PerformanceStats;
 }
 
@@ -192,7 +212,7 @@ export interface KeyboardShortcuts {
 
 export interface ExtensionMessage {
   type: string;
-  payload?: any;
+  payload?: unknown;
   tabId?: number;
   timestamp?: number;
 }
@@ -231,7 +251,7 @@ export interface ErrorMessage extends ExtensionMessage {
   payload: {
     error: string;
     code: string;
-    details?: any;
+    details?: Record<string, unknown>;
   };
 }
 
@@ -337,13 +357,13 @@ export type ExtensionEventType =
   | 'CACHE_UPDATED';
 
 // API Response types
-export interface APIResponse<T = any> {
+export interface APIResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: {
     code: string;
     message: string;
-    details?: any;
+    details?: unknown;
   };
   meta?: {
     requestId: string;

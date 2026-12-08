@@ -28,7 +28,7 @@ export class CostOptimizer {
   private config: CostOptimizationConfig;
   private metrics: CostMetrics;
   private textCache: Map<string, { translation: Translation; timestamp: number }> = new Map();
-  private requestQueue: Array<() => Promise<any>> = [];
+  private requestQueue: Array<() => Promise<void>> = [];
   private isProcessingQueue = false;
   private lastRequestTime = 0;
   private memoryMetrics: CostMetrics | null = null;

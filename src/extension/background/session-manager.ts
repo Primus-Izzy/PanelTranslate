@@ -1,4 +1,4 @@
-import { TranslationSession, SessionSettings } from '@core/types';
+import { TranslationSession, SessionSettings, SessionStats, Translation } from '@core/types';
 
 export class SessionManager {
   private activeSessions: Map<number, TranslationSession> = new Map();
@@ -66,7 +66,7 @@ export class SessionManager {
     }
   }
 
-  addTranslationToSession(tabId: number, imageId: string, translations: any[]): void {
+  addTranslationToSession(tabId: number, imageId: string, translations: Translation[]): void {
     const session = this.activeSessions.get(tabId);
     if (session) {
       session.translations.set(imageId, translations);
@@ -128,7 +128,7 @@ export class SessionManager {
     console.log(`Cleared ${inactiveSessions.length} inactive sessions`);
   }
 
-  getSessionStats(tabId: number): any {
+  getSessionStats(tabId: number): SessionStats | null {
     const session = this.activeSessions.get(tabId);
     if (!session) return null;
 

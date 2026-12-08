@@ -15,6 +15,7 @@ import {
   Translation,
   HistoryEntry,
   EngineMode,
+  UsageSummary,
 } from '@core/types';
 import { isoToTesseractLanguages, isBundledLanguageSet } from '@core/ocr/languages';
 import { createTranslationEngine, GoogleTranslateProvider, DeepLProvider } from '@core/translation';
@@ -41,6 +42,7 @@ import type { VisionResult } from '@core/translation/vision';
 import { addHistoryEntry, getHistory, clearHistory } from '@core/history';
 import { initializeAnalytics, trackEvent, trackError } from '@core/analytics';
 import { initializeErrorReporter, reportError } from '@core/error-reporting/error-reporter';
+import { payloadRecord, isImageSource } from '@core/message-payload';
 import { MessageRouter } from './message-router';
 import { SessionManager } from './session-manager';
 import { SettingsManager } from './settings-manager';
@@ -792,6 +794,7 @@ class BackgroundService {
 
       await this.deliverToRequester(sender, response);
       this.sessionManager.recordTranslations(sender.tab?.id ?? 0, translations.length);
+      void this.settingsManager.incrementUsageCounter('translation');
       trackEvent('image_translated', 'translation', engineMode, { value: translations.length });
 
       if (settings.privacySettings.saveTranslationHistory) {
@@ -1019,8 +1022,8 @@ class BackgroundService {
   private async handleGetSiteAutoTranslateStatus(
     message: ExtensionMessage
   ): Promise<{ enabled: boolean }> {
-    const hostname = message.payload?.hostname;
-    if (!hostname) {
+    const { hostname } = payloadRecord(message);
+    if (typeof hostname !== 'string' || !hostname) {
       return { enabled: false };
     }
     const settings = await this.settingsManager.getSettings();
@@ -1082,11 +1085,16 @@ class BackgroundService {
   private async handleSaveTranslatedImage(
     message: ExtensionMessage
   ): Promise<{ success: boolean; error?: string }> {
-    const { source, regions, translations, pageUrl } = message.payload ?? {};
-    if (!source || !Array.isArray(regions) || !Array.isArray(translations)) {
+    const { source, regions, translations, pageUrl } = payloadRecord(message);
+    if (!isImageSource(source) || !Array.isArray(regions) || !Array.isArray(translations)) {
       return { success: false, error: 'Nothing to save for this image yet' };
     }
-    const result = await this.composeAndDownload(source, regions, translations, pageUrl);
+    const result = await this.composeAndDownload(
+      source,
+      regions as TextRegion[],
+      translations as Translation[],
+      typeof pageUrl === 'string' ? pageUrl : undefined
+    );
     // The content script shows "Saved to Downloads/PanelTranslate" in-page.
     return result;
   }
@@ -1118,14 +1126,12 @@ class BackgroundService {
     }
   }
 
-  private async handleGetUsageStats(): Promise<{
-    sessionsToday: number;
-    translationsToday: number;
-    processingQueue: number;
-  }> {
+  private async handleGetUsageStats(): Promise<UsageSummary> {
+    const daily = await this.settingsManager.getUsageStats();
     return {
       sessionsToday: this.sessionManager.getSessionCount(),
       translationsToday: this.sessionManager.getTranslationCount(),
+      imagesTranslatedToday: Number(daily.translations) || 0,
       processingQueue: 0,
     };
   }

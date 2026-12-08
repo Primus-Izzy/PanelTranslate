@@ -1,6 +1,7 @@
 import { ExtensionMessage, ImageSource, OcrRegionResult, TextRegion, Translation } from '@core/types';
 import { TesseractOCREngine, DEFAULT_TESSDATA_URL } from '@core/ocr';
 import { drawTranslationsOnCanvas } from '@core/render-utils';
+import { payloadRecord, isImageSource } from '@core/message-payload';
 
 /**
  * Offscreen OCR host.
@@ -77,6 +78,32 @@ async function fetchImageData(source: ImageSource): Promise<{ data: ImageData; w
   } finally {
     bitmap.close();
   }
+}
+
+type OcrRequest = Parameters<typeof runOcr>[0];
+type ComposeRequest = Parameters<typeof composeImage>[0];
+
+/** The OFFSCREEN_OCR payload, checked: any extension context can send this document messages. */
+function asOcrRequest(message: ExtensionMessage): OcrRequest {
+  const { source, languages, minConfidence, langPath } = payloadRecord(message);
+  if (!isImageSource(source) || typeof languages !== 'string' || typeof minConfidence !== 'number') {
+    throw new Error('Invalid OCR request');
+  }
+  return { source, languages, minConfidence, langPath: typeof langPath === 'string' ? langPath : undefined };
+}
+
+/** The OFFSCREEN_COMPOSE payload, checked the same way. */
+function asComposeRequest(message: ExtensionMessage): ComposeRequest {
+  const { source, regions, translations, fontScale } = payloadRecord(message);
+  if (!isImageSource(source) || !Array.isArray(regions) || !Array.isArray(translations)) {
+    throw new Error('Invalid compose request');
+  }
+  return {
+    source,
+    regions: regions as TextRegion[],
+    translations: translations as Translation[],
+    fontScale: typeof fontScale === 'number' ? fontScale : undefined,
+  };
 }
 
 async function runOcr(payload: {
@@ -158,7 +185,7 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'OFFSCREEN_OCR') {
-      enqueueOcr(() => runOcr(message.payload))
+      enqueueOcr(() => runOcr(asOcrRequest(message)))
         .then((result) => sendResponse({ success: true, result }))
         .catch((error: unknown) => {
           console.error('Offscreen OCR failed:', error);
@@ -171,7 +198,8 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'OFFSCREEN_COMPOSE') {
-      composeImage(message.payload)
+      Promise.resolve()
+        .then(() => composeImage(asComposeRequest(message)))
         .then((dataUrl) => sendResponse({ success: true, dataUrl }))
         .catch((error: unknown) => {
           console.error('Offscreen compose failed:', error);

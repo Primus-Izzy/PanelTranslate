@@ -363,6 +363,21 @@ describe('SettingsManager', () => {
       });
     });
 
+    it('should not lose increments when several images finish at once', async () => {
+      const today = new Date().toISOString().split('T')[0];
+      const store: Record<string, unknown> = {};
+      mockChrome.storage.local.get.mockImplementation(async (key: string) =>
+        key in store ? { [key]: store[key] } : {}
+      );
+      mockChrome.storage.local.set.mockImplementation(async (items: Record<string, unknown>) => {
+        Object.assign(store, items);
+      });
+
+      await Promise.all([1, 2, 3, 4, 5].map(() => settingsManager.incrementUsageCounter('translation')));
+
+      expect(store[`usage_${today}`]).toEqual({ translations: 5, ocr: 0, api_calls: 0 });
+    });
+
     it('should get usage statistics', async () => {
       const today = new Date().toISOString().split('T')[0];
       const mockUsage = { translations: 5, ocr: 3, api_calls: 8 };

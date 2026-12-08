@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **The popup's daily usage bar always showed 0.** It read `currentPeriod.imagesTranslated`, a field the background never sends, and the stored per-day counter (`incrementUsageCounter`) was never called: the only count lived in service-worker memory, which Chrome clears whenever the worker sleeps. Each translated image now adds one to the stored counter for the day (increments run one after another, so images finishing together are not lost), and `GET_USAGE_STATS` returns it as `imagesTranslatedToday`. Typing the message responses is what exposed this.
+- **Message payloads are checked before use.** `ExtensionMessage.payload` was `any`; it is now `unknown`, and each handler reads it through `payloadRecord` and checks every field's type before using it. Image sources must be `{ kind: 'url', url }` or `{ kind: 'dataUrl', dataUrl }`. The offscreen document validates its OCR and compose requests the same way, since any extension context, content scripts included, can message it.
 - **The error report dialog's privacy checkboxes did nothing.** "Include system info" and "Include settings" were read from the form and then discarded: `reportIssue` took no per-report options, so the reporter always fell back to its configured defaults. Unticking either changed nothing about what was sent. Both now govern the report through a `PrivacyOverrides` type threaded to `captureError`, covering the user agent, extension version, URL and settings. Lint found this one as a plain "assigned but never used", which is worth noting: it reads like a tidy-up and was a privacy control that did not work.
 - **Lint had never run.** `eslintConfig.extends` named `@typescript-eslint/recommended`, which is not a resolvable config (the plugin form needs a `plugin:` prefix), so `npm run lint` failed instantly and `npm run validate` could never pass. With the config corrected, the first real run reported 74 problems. The 16 unused-variable and handful of correctness findings are worth acting on; the 50 `no-explicit-any` findings are a separate typing project and are left visible rather than silenced.
 - **The OCR test suite was not testing OCR.** Its tesseract mock returned `data.words`, but the engine reads `data.lines` (it moved to line-level extraction because word boxes fragment into per-character noise on CJK), so every region assertion saw an empty array. `createWorker` also returned a fresh object per call, so a test's `mockRejectedValueOnce` landed on a throwaway and never reached the engine. The mock is now a single shared worker returning the line shape, and the error-path tests account for the tessdata fallback chain, which quietly retried a single induced failure into success.
@@ -19,6 +21,7 @@
 
 ### Changed
 
+- Every `no-explicit-any` finding is replaced with a precise type (`unknown` where the value comes from another context), so `npm run lint` now reports no problems.
 - `API_SETUP_GUIDE.md` rewritten around the five providers, with the model fallback chains and a section on what a `limit: 0` quota error actually means.
 
 ## [1.1.6] - 2026-08-04

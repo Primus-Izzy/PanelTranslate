@@ -1,11 +1,19 @@
-import { UserSettings } from '@core/types';
+import { ExtensionMessage, SessionStats, TranslationProvider, UsageSummary, UserSettings } from '@core/types';
 import { initializeAnalytics, trackEvent } from '@core/analytics';
 import { PopupAnalytics, PopupPerformanceMonitor } from './analytics';
+
+const TRANSLATION_PROVIDERS: readonly string[] = [
+  'google', 'deepl', 'gemini', 'openai', 'anthropic', 'test', 'custom_llm', 'offline',
+] satisfies readonly TranslationProvider[];
+
+function isTranslationProvider(value: string): value is TranslationProvider {
+  return TRANSLATION_PROVIDERS.includes(value);
+}
 
 class PopupApp {
   private settings: UserSettings | null = null;
   private currentTab: chrome.tabs.Tab | null = null;
-  private sessionStats: any = null;
+  private sessionStats: SessionStats | null = null;
   /** Translatable images the content script sees; null = script unreachable. */
   private pageImageCount: number | null = null;
   private popupAnalytics: PopupAnalytics | null = null;
@@ -64,7 +72,7 @@ class PopupApp {
 
   private async loadSettings(): Promise<void> {
     try {
-      const response = await this.sendMessage({ type: 'GET_SETTINGS' });
+      const response = await this.sendMessage<UserSettings | undefined>({ type: 'GET_SETTINGS' });
       this.settings = response || this.getDefaultSettings();
     } catch (error) {
       console.error('Failed to load settings:', error);
@@ -74,7 +82,7 @@ class PopupApp {
 
   private async loadSessionStats(): Promise<void> {
     try {
-      const response = await this.sendMessage({ 
+      const response = await this.sendMessage<SessionStats | null>({
         type: 'GET_SESSION_STATS',
         payload: { tabId: this.currentTab?.id }
       });
@@ -112,7 +120,7 @@ class PopupApp {
 
   private async loadUsageStats(): Promise<void> {
     try {
-      const response = await this.sendMessage({ type: 'GET_USAGE_STATS' });
+      const response = await this.sendMessage<UsageSummary | undefined>({ type: 'GET_USAGE_STATS' });
       this.updateUsageDisplay(response);
     } catch (error) {
       console.error('Failed to load usage stats:', error);
@@ -281,11 +289,11 @@ class PopupApp {
     }
   }
 
-  private updateUsageDisplay(usageStats: any): void {
+  private updateUsageDisplay(usageStats: UsageSummary | undefined): void {
     const usageContainer = document.getElementById('usageStats');
     if (!usageContainer || !usageStats) return;
 
-    const dailyUsed = usageStats.currentPeriod?.imagesTranslated || 0;
+    const dailyUsed = Number(usageStats.imagesTranslatedToday) || 0;
     const dailyLimit = this.settings?.rateLimits?.dailyLimit || 100;
     const percentage = Math.round((dailyUsed / dailyLimit) * 100);
 
@@ -344,6 +352,10 @@ class PopupApp {
   private async handleProviderChange(event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement;
     const provider = select.value;
+    if (!isTranslationProvider(provider)) {
+      console.warn('Unknown translation provider:', provider);
+      return;
+    }
 
     try {
       await this.updateSetting('preferredProvider', provider);
@@ -435,10 +447,10 @@ class PopupApp {
     }
   }
 
-  private async updateSetting(key: string, value: any): Promise<void> {
+  private async updateSetting<K extends keyof UserSettings>(key: K, value: UserSettings[K]): Promise<void> {
     if (!this.settings) return;
 
-    (this.settings as any)[key] = value;
+    this.settings[key] = value;
     
     await this.sendMessage({
       type: 'SETTINGS_UPDATE',
@@ -506,7 +518,7 @@ class PopupApp {
     }
   }
 
-  private sendMessage(message: any): Promise<any> {
+  private sendMessage<T = Record<string, unknown>>(message: ExtensionMessage): Promise<T> {
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage(message, (response) => {
         if (chrome.runtime.lastError) {

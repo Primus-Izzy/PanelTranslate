@@ -28,7 +28,7 @@ export interface ErrorReport {
     sessionId: string;
     userId?: string;
     reproductionSteps?: string[];
-    additionalInfo?: Record<string, any>;
+    additionalInfo?: Record<string, unknown>;
   };
   severity: 'low' | 'medium' | 'high' | 'critical';
   category: 'ocr' | 'translation' | 'ui' | 'network' | 'storage' | 'unknown';
@@ -103,7 +103,7 @@ export class ErrorReporter {
     error: Error,
     component: string,
     action: string,
-    additionalInfo?: Record<string, any>,
+    additionalInfo?: Record<string, unknown>,
     privacy?: PrivacyOverrides
   ): Promise<string> {
     if (!this.config.enabled) {
@@ -264,12 +264,22 @@ export class ErrorReporter {
     }
   }
 
-  private handleRemoteError(errorData: any): void {
-    const error = new Error(errorData.message);
-    error.name = errorData.name;
-    error.stack = errorData.stack;
-    
-    this.captureError(error, errorData.component, errorData.action, errorData.metadata);
+  /** An error_report message from another extension context; every field is checked before use. */
+  private handleRemoteError(errorData: unknown): void {
+    const data = errorData !== null && typeof errorData === 'object' ? (errorData as Record<string, unknown>) : {};
+    const text = (value: unknown, fallback: string): string =>
+      typeof value === 'string' && value ? value : fallback;
+
+    const error = new Error(text(data.message, 'Unknown error'));
+    error.name = text(data.name, 'Error');
+    if (typeof data.stack === 'string') {
+      error.stack = data.stack;
+    }
+    const metadata = data.metadata !== null && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
+      ? (data.metadata as Record<string, unknown>)
+      : undefined;
+
+    this.captureError(error, text(data.component, 'unknown'), text(data.action, 'unknown'), metadata);
   }
 
   private getUserFriendlyMessage(errorMessage: string): string {
@@ -402,7 +412,7 @@ export async function reportError(
   error: Error,
   component: string,
   action: string,
-  additionalInfo?: Record<string, any>
+  additionalInfo?: Record<string, unknown>
 ): Promise<string> {
   const reporter = getErrorReporter();
   return reporter ? await reporter.captureError(error, component, action, additionalInfo) : '';

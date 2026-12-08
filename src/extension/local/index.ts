@@ -1,4 +1,5 @@
 import {
+  ErrorMessage,
   ExtensionMessage,
   TextRegion,
   Translation,
@@ -252,10 +253,13 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     }
   }
 
-  if (message.type === 'ERROR' && message.payload?.details?.imageId === pendingImageId) {
-    translateBtn.disabled = false;
-    setStatus(message.payload.error ?? 'Translation failed', 'error');
-    pendingImageId = '';
+  if (message.type === 'ERROR') {
+    const { error, details } = (message as ErrorMessage).payload ?? {};
+    if (pendingImageId && details?.imageId === pendingImageId) {
+      translateBtn.disabled = false;
+      setStatus(typeof error === 'string' && error ? error : 'Translation failed', 'error');
+      pendingImageId = '';
+    }
   }
 });
 

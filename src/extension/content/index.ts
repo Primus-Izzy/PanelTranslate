@@ -3,8 +3,13 @@ import {
   TranslateImageMessage,
   TranslationCompleteMessage,
   ErrorMessage,
-  ImageSource
+  ImageSource,
+  UserSettings,
+  RenderOptions,
+  TextRegion,
+  Translation
 } from '@core/types';
+import { payloadRecord } from '@core/message-payload';
 import { createOverlayRenderer } from '@core/overlay';
 import { ImageDetector } from './image-detector';
 import { PageScanner } from './page-scanner';
@@ -25,9 +30,9 @@ class ContentScript {
   private completionWaiters = new Map<string, (outcome: 'done' | 'failed') => void>();
   /** Console-printed secret for the devtools debug bridge (pages can't read it). */
   private debugToken = Math.random().toString(36).slice(2, 12);
-  private translatedImages = new Map<HTMLImageElement, any>();
+  private translatedImages = new Map<HTMLImageElement, { translations: Translation[]; regions: TextRegion[] }>();
   private originalViewShown = false;
-  private renderOptions: any = undefined;
+  private renderOptions: RenderOptions | undefined = undefined;
   private autoInitiated = new Set<string>();
 
   constructor() {
@@ -41,7 +46,7 @@ class ContentScript {
     
     try {
       // Pull overlay preferences (text size, colors) for first renders
-      const settings = await this.sendMessage({ type: 'GET_SETTINGS' });
+      const settings = await this.sendMessage<Partial<UserSettings>>({ type: 'GET_SETTINGS' });
       if (settings?.overlaySettings) {
         this.renderOptions = settings.overlaySettings;
         this.overlayRenderer.updateAppearance(settings.overlaySettings);
@@ -131,7 +136,7 @@ class ContentScript {
   private async handleMessage(
     message: ExtensionMessage, 
     sender: chrome.runtime.MessageSender, 
-    sendResponse: (response?: any) => void
+    sendResponse: (response?: unknown) => void
   ): Promise<void> {
     try {
       switch (message.type) {
@@ -295,7 +300,7 @@ class ContentScript {
       return;
     }
 
-    const response = await this.sendMessage({
+    const response = await this.sendMessage<{ success?: boolean; error?: string }>({
       type: 'SAVE_TRANSLATED_IMAGE',
       payload: {
         source: this.captureImageSource(imageElement, url),
@@ -313,7 +318,8 @@ class ContentScript {
   }
 
   private async handleContextImageTranslate(message: ExtensionMessage): Promise<void> {
-    const { srcUrl, targetLanguage } = message.payload;
+    const { srcUrl, targetLanguage } = payloadRecord(message);
+    if (typeof srcUrl !== 'string' || !srcUrl) return;
 
     // Find image by src URL
     const images = document.querySelectorAll('img');
@@ -333,7 +339,7 @@ class ContentScript {
       this.translatedImages.delete(targetImage);
     }
 
-    await this.translateImage(targetImage, targetLanguage);
+    await this.translateImage(targetImage, typeof targetLanguage === 'string' ? targetLanguage : undefined);
   }
 
   /**
@@ -451,8 +457,9 @@ class ContentScript {
   }
 
   private async handleAutoTranslateSiteDetected(message: ExtensionMessage): Promise<void> {
-    const { hostname } = message.payload;
-    
+    const { hostname } = payloadRecord(message);
+    if (typeof hostname !== 'string' || !hostname) return;
+
     // Show notification that auto-translate is available
     this.uiController.showAutoTranslateNotification(hostname, () => {
       this.toggleAutoTranslate();
@@ -460,7 +467,9 @@ class ContentScript {
   }
 
   private async handleSettingsChanged(message: ExtensionMessage): Promise<void> {
-    const { settings } = message.payload;
+    const payloadSettings = payloadRecord(message).settings;
+    if (payloadSettings === null || typeof payloadSettings !== 'object') return;
+    const settings = payloadSettings as Partial<UserSettings>;
 
     // Update renderer settings
     if (settings.overlaySettings) {
@@ -567,7 +576,7 @@ class ContentScript {
         }
       };
 
-      const ack = await this.sendMessage(message);
+      const ack = await this.sendMessage<{ error?: string }>(message);
       if (!ack || ack.error) {
         throw new Error(ack?.error || 'Background did not accept the request');
       }
@@ -682,7 +691,7 @@ class ContentScript {
 
   private async checkAutoTranslateStatus(): Promise<void> {
     // Check if auto-translate is enabled for current site
-    const response = await this.sendMessage({
+    const response = await this.sendMessage<{ enabled?: boolean }>({
       type: 'GET_SITE_AUTO_TRANSLATE_STATUS',
       payload: { hostname: window.location.hostname }
     });
@@ -691,14 +700,15 @@ class ContentScript {
   }
 
   private async getDefaultTargetLanguage(): Promise<string> {
-    const response = await this.sendMessage({
+    const response = await this.sendMessage<Partial<UserSettings>>({
       type: 'GET_SETTINGS'
     });
     
     return response?.defaultLanguage || 'en';
   }
 
-  private sendMessage(message: ExtensionMessage): Promise<any> {
+  /** Sends a message to the background; resolves undefined when the extension context is gone. */
+  private sendMessage<T = Record<string, unknown>>(message: ExtensionMessage): Promise<T | undefined> {
     return new Promise((resolve) => {
       if (!extensionContextAlive()) {
         resolve(undefined);
