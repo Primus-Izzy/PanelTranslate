@@ -1,3 +1,5 @@
+import { ExtensionMessage } from '@core/types';
+
 export class AutoTranslateManager {
   private isEnabled = false;
   private processingQueue: HTMLImageElement[] = [];
@@ -184,7 +186,7 @@ export class AutoTranslateManager {
     }
   }
 
-  private handleProcessingError(img: HTMLImageElement, error: any): void {
+  private handleProcessingError(img: HTMLImageElement, error: unknown): void {
     const retries = this.retryAttempts.get(img) || 0;
     
     if (retries < this.maxRetries) {
@@ -266,7 +268,7 @@ export class AutoTranslateManager {
     }
   }
 
-  private sendMessage(message: any): Promise<any> {
+  private sendMessage(message: ExtensionMessage): Promise<{ canProcess?: boolean }> {
     return new Promise((resolve) => {
       chrome.runtime.sendMessage(message, (response) => {
         resolve(response);
@@ -322,12 +324,20 @@ export class AutoTranslateManager {
 }
 
 // Type definitions
+interface AutoTranslateSettings {
+  batchSize: number;
+  delayBetweenBatches: number;
+  prioritizeViewport: boolean;
+  respectRateLimit: boolean;
+  pauseOnHidden: boolean;
+}
+
 interface QueueStatus {
   isEnabled: boolean;
   isProcessing: boolean;
   queueLength: number;
   currentBatchSize: number;
-  settings: any;
+  settings: AutoTranslateSettings;
 }
 
 interface ProcessingStats {
@@ -336,5 +346,5 @@ interface ProcessingStats {
   estimatedTimeRemaining: number;
   retryCount: number;
   batchSize: number;
-  settings: any;
+  settings: AutoTranslateSettings;
 }

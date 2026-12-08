@@ -8,7 +8,7 @@ export interface AnalyticsEvent {
   value?: number;
   timestamp: number;
   sessionId: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface PerformanceMetric {
@@ -16,7 +16,7 @@ export interface PerformanceMetric {
   value: number;
   unit: 'ms' | 'bytes' | 'count' | 'percent';
   timestamp: number;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface UsageStats {
@@ -38,6 +38,16 @@ export interface AnalyticsConfig {
   sessionTimeout: number; // milliseconds
   maxEventsPerSession: number;
   persistData: boolean;
+}
+
+interface PerformanceMemory {
+  usedJSHeapSize: number;
+  totalJSHeapSize: number;
+  jsHeapSizeLimit: number;
+}
+
+interface PerformanceWithMemory extends Performance {
+  memory?: PerformanceMemory;
 }
 
 export class AnalyticsManager {
@@ -82,7 +92,7 @@ export class AnalyticsManager {
   trackEvent(name: string, category: AnalyticsEvent['category'], action: string, options: {
     label?: string;
     value?: number;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
   } = {}): void {
     if (!this.config.enabled) return;
 
@@ -103,7 +113,7 @@ export class AnalyticsManager {
   }
 
   // Performance metrics
-  recordMetric(name: string, value: number, unit: PerformanceMetric['unit'], metadata?: Record<string, any>): void {
+  recordMetric(name: string, value: number, unit: PerformanceMetric['unit'], metadata?: Record<string, unknown>): void {
     if (!this.config.collectPerformanceMetrics) return;
 
     const metric: PerformanceMetric = {
@@ -190,7 +200,7 @@ export class AnalyticsManager {
   }
 
   // Error tracking
-  trackError(error: Error, context?: string, metadata?: Record<string, any>): void {
+  trackError(error: Error, context?: string, metadata?: Record<string, unknown>): void {
     if (!this.config.collectErrorReports) return;
 
     this.trackEvent('error', 'error', error.name, {
@@ -227,8 +237,9 @@ export class AnalyticsManager {
 
   // Memory monitoring
   recordMemoryUsage(): void {
-    if ((performance as any).memory) {
-      const memory = (performance as any).memory;
+    const perf = performance as PerformanceWithMemory;
+    if (perf.memory) {
+      const memory = perf.memory;
       this.recordMetric('memory_used', memory.usedJSHeapSize, 'bytes');
       this.recordMetric('memory_total', memory.totalJSHeapSize, 'bytes');
       this.recordMetric('memory_limit', memory.jsHeapSizeLimit, 'bytes');
@@ -376,7 +387,7 @@ export function trackEvent(
   name: string, 
   category: AnalyticsEvent['category'], 
   action: string, 
-  options?: { label?: string; value?: number; metadata?: Record<string, any>; }
+  options?: { label?: string; value?: number; metadata?: Record<string, unknown>; }
 ): void {
   const analytics = getAnalytics();
   analytics?.trackEvent(name, category, action, options);
@@ -386,13 +397,13 @@ export function recordMetric(
   name: string, 
   value: number, 
   unit: PerformanceMetric['unit'],
-  metadata?: Record<string, any>
+  metadata?: Record<string, unknown>
 ): void {
   const analytics = getAnalytics();
   analytics?.recordMetric(name, value, unit, metadata);
 }
 
-export function trackError(error: Error, context?: string, metadata?: Record<string, any>): void {
+export function trackError(error: Error, context?: string, metadata?: Record<string, unknown>): void {
   const analytics = getAnalytics();
   analytics?.trackError(error, context, metadata);
 }

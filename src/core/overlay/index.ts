@@ -373,7 +373,7 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
   private clearBubbleArea(
     ctx: CanvasRenderingContext2D,
     box: { x: number; y: number; width: number; height: number },
-    _bubbleInfo: any
+    _bubbleInfo: { hasBubble: boolean; bubbleType?: string }
   ): void {
     // For now, use simple clear - can be enhanced with actual bubble detection
     const padding = 2;

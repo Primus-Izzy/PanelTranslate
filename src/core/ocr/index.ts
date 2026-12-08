@@ -1,6 +1,10 @@
 import { createWorker, Worker as TesseractWorker, PSM } from 'tesseract.js';
 import { TextRegion, BoundingBox, LayoutInfo, OCROptions, Language } from '../types';
 
+interface OcrWord {
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+}
+
 export interface OCREngineConfig {
   /** chrome-extension:// URL of the bundled tesseract worker script */
   workerPath?: string;
@@ -374,7 +378,7 @@ export class TesseractOCREngine implements OCREngine {
     this.activeLanguages = '';
   }
 
-  private detectOrientation(word: any): 'horizontal' | 'vertical' | 'curved' {
+  private detectOrientation(word: OcrWord): 'horizontal' | 'vertical' | 'curved' {
     const bbox = word.bbox;
     const width = bbox.x1 - bbox.x0;
     const height = bbox.y1 - bbox.y0;
@@ -387,7 +391,7 @@ export class TesseractOCREngine implements OCREngine {
     return 'horizontal';
   }
 
-  private estimateFontSize(word: any): number {
+  private estimateFontSize(word: OcrWord): number {
     const bbox = word.bbox;
     const height = bbox.y1 - bbox.y0;
     
