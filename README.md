@@ -2,7 +2,7 @@
 
 Translate text inside manga, comics, and images right on the page. A Manifest V3 Chrome extension with two engines and bring-your-own-key providers.
 
-**Status: v1.1.6, feature-complete.** All 5 Playwright e2e tests pass against the built extension in real Chromium, including the full pipeline (OCR, translate, overlay rendered on the page, history recorded) and a settings save that is verified to reach storage. The Jest suite runs 186 tests and all of them pass, and lint and the type check report no problems. `TESTING_NOTES.md` records what the previously "known failing" nine turned out to be: every one was a broken test rather than broken behaviour, including an OCR mock that fed the engine a data shape it had stopped reading. Not yet published to the Chrome Web Store; see `STORE_LISTING.md` for the submission kit.
+**Status: v1.1.7, feature-complete.** All 5 Playwright e2e tests pass against the built extension in real Chromium, including the full pipeline (OCR, translate, overlay rendered on the page, history recorded) and a settings save that is verified to reach storage. The Jest suite runs 186 tests and all of them pass, and lint and the type check report no problems. `TESTING_NOTES.md` records what the previously "known failing" nine turned out to be: every one was a broken test rather than broken behaviour, including an OCR mock that fed the engine a data shape it had stopped reading. Not yet published to the Chrome Web Store; see `STORE_LISTING.md` for the submission kit.
 
 ## What it does
 

@@ -53,7 +53,7 @@ Features:
   - **Host permissions (`http://*/*`, `https://*/*`):** the extension must fetch the image bytes of whatever page the user translates on; manga CDNs are cross-origin and unpredictable. Fetches happen only on explicit user action or on sites the user added to auto-translate.
 - **Remote code:** none. All executable code ships in the package. Tesseract language data files (`.traineddata`, pure data, no code) are downloaded on first use and cached.
 - **Data use:** image data is sent only to the translation provider the user configured (Google, DeepL, Gemini, OpenAI or Anthropic) using the user's own API key. Nothing is sent to the developer. Classic mode additionally downloads Tesseract language data from tessdata.projectnaptha.com, with cdn.jsdelivr.net and raw.githubusercontent.com as fallbacks. Note that settings (including the auto-translate site list) use chrome.storage.sync and therefore traverse the user's Google account; API keys use chrome.storage.local and do not. Declare "user activity: none collected by developer".
-- **Privacy policy:** host `PRIVACY_POLICY.md` (for example on paneltranslate.com or a GitHub page) and paste the URL.
+- **Privacy policy:** host `PRIVACY_POLICY.md` (for example as a GitHub Pages page) and paste the URL.
 
 ## Submission steps
 
@@ -65,4 +65,4 @@ Features:
 
 - Replace fixture screenshots with real-content captures.
 - Rotate any API keys ever committed to this repo's docs (the old CHROME_TEST_RESULTS.md contained live keys; they must be revoked).
-- Tag the release to match the manifest version: `git tag v1.1.6`.
+- Tag the release to match the manifest version: `git tag v1.1.7`.

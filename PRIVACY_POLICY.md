@@ -48,4 +48,4 @@ The extension asks for access to sites so it can fetch and overlay the images yo
 
 ## Contact
 
-Questions: hello@paneltranslate.com
+Questions: open an issue at <https://github.com/Primus-Izzy/PanelTranslate/issues>.

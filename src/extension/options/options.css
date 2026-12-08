@@ -640,3 +640,33 @@ input[data-key-state='warning'] {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ink3);
 }
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+
+.shortcut-keys {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.shortcut-keys.is-unset {
+  color: var(--ink3);
+  font-style: italic;
+}

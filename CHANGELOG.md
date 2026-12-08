@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.7] - 2026-12-08
+
+### Fixed
+
+- **The usage limits did nothing.** Settings > Usage Limits saved a daily limit and a requests-per-minute limit, but only the popup's usage bar ever looked at them. Both are now enforced in the background right before each provider call (the Classic translation call, the AI vision call, and the local-image page's text translation). The daily limit uses the same per-day counter the popup bar shows, plus images still being translated; requests per minute uses a sliding one-minute window. When a limit is reached the translation fails with a clear message ("Daily limit of 100 images reached. Change it in Settings > Usage Limits.") in the usual error notice, with no Retry button and no automatic retry, and auto-translate stops queueing new images until the limit can pass again. A limit of 0 or an empty field means no limit (the defaults stay 100 a day and 10 a minute); the settings page now says so and accepts 0. Importing settings no longer turns a 0 limit back into the default. Images translated on the local-image page now count toward the daily total too.
+- **Auto-translate's rate-limit check had no handler.** The content script asked the background `CHECK_RATE_LIMIT` and got no answer, which read as "limit exceeded". The background now answers it, and a limit error is never retried.
+- **The popup's provider list offered two of the five providers.** It now lists Google Translate, DeepL, Gemini, OpenAI and Claude, the same as the settings page, shows the saved choice, and saves to the same setting.
+- **The popup's footer showed `v0.1.0`.** It now shows the installed version from the manifest. The settings page footer does the same instead of a hard-coded number.
+- **The popup's usage bar could use the wrong limit.** It was drawn before settings had loaded, so it assumed 100 whatever you had set. It now waits for settings, and shows the count without a bar when there is no daily limit.
+- **The Shortcuts section had fields that did nothing.** The text boxes were saved but never changed any shortcut, and "Open Settings" had no command at all. The section is now a read-only list of the extension's real shortcuts (from Chrome, or "Not set") with a "Change shortcuts in Chrome" button that opens `chrome://extensions/shortcuts`. The fake shortcut settings are removed and any stored values are ignored.
+- **Engine Mode said AI mode needs a Gemini key.** It works with a Gemini, OpenAI or Claude key; the settings text and the local-image page now say so.
+- **The local-image page overstated privacy.** It said the image is processed locally and nothing is uploaded except to your translation provider. It now says what happens: in Classic mode the text is read on your computer and only the detected text goes to your translation provider; in AI mode the image goes to your AI provider.
+- **Help, Privacy and homepage links pointed at paneltranslate.com, which does not exist.** They now point to the project's GitHub page (Help and homepage) and `PRIVACY_POLICY.md` (Privacy).
+- **Package metadata** (`repository`, `bugs`, `homepage`) pointed at the wrong GitHub project and now point to `Primus-Izzy/PanelTranslate`.
+- **Importing settings dropped the Gemini, OpenAI and Claude provider choice.** The import check only knew Google Translate and DeepL, so an exported file that chose one of the three AI providers came back with the old provider. It now accepts every provider the popup and settings offer.
+- **Contact addresses at paneltranslate.com, which does not exist,** in the privacy policy, the contributing guide and the user guide now point to GitHub issues. The design documents in `docs/` say at the top that they describe plans, not the extension as built.
+- **`BUILD.md` described a build that does not exist.** It listed `workers/ocr-worker.js`, `vendors.js` and `common.js`, said Node 18, and left out the `offscreen`, `local` and `tesseract` outputs. It now matches `webpack.config.js` and a real `npm run build`, and requires Node 22.
+
 ## [Unreleased] - housekeeping pass
 
 ### Fixed

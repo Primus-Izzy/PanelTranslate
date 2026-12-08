@@ -10,14 +10,14 @@
   <main class="wrap">
     <header class="top">
       <h1>Translate a Local Image</h1>
-      <p>Drop in a manga page, comic panel, or screenshot from your computer. Nothing is uploaded anywhere except to your configured translation provider.</p>
+      <p>Drop in a manga page, comic panel, or screenshot from your computer. In Classic mode the text is read on your computer and only the detected text is sent to your translation provider. In AI mode the image itself is sent to your AI provider (Gemini, OpenAI or Claude).</p>
     </header>
 
     <section id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Choose or drop an image">
       <div class="drop-inner">
         <div class="drop-icon">🖼️</div>
         <p><strong>Drop an image here</strong> or click to choose a file</p>
-        <p class="drop-hint">PNG, JPG, WEBP · processed locally</p>
+        <p class="drop-hint">PNG, JPG, WEBP</p>
       </div>
       <input type="file" id="fileInput" accept="image/*" hidden>
     </section>

@@ -1,5 +1,8 @@
 # PanelTranslate User Guide
 
+> Parts of this guide describe features from the original plan that were not built. The
+> [README](../README.md) describes the extension as it is.
+
 ## Table of Contents
 
 1. [Getting Started](#getting-started)
@@ -339,10 +342,8 @@ A: Yes, 50% discount available for students with valid .edu email address.
 ### Support Channels
 
 - **Built-in Help**: Click "Help" in extension popup
-- **Documentation**: Visit [docs.paneltranslate.com](https://docs.paneltranslate.com)
-- **Community Discord**: [discord.gg/paneltranslate](https://discord.gg/paneltranslate)
-- **Email Support**: support@paneltranslate.com
-- **GitHub Issues**: For bug reports and feature requests
+- **Documentation**: the [README](../README.md)
+- **GitHub Issues**: <https://github.com/Primus-Izzy/PanelTranslate/issues> for questions, bug reports and feature requests
 
 ### Community Resources
 

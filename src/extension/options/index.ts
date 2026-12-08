@@ -44,6 +44,10 @@ class OptionsApp {
       await this.loadApiKeys();
       this.setupEventListeners();
       this.updateUI();
+      const footerVersion = document.getElementById('footerVersion');
+      if (footerVersion) {
+        footerVersion.textContent = `PanelTranslate v${chrome.runtime.getManifest().version}`;
+      }
       await this.renderHistory();
       console.log('Options page initialized');
     } catch (error) {
@@ -169,6 +173,56 @@ class OptionsApp {
 
     // Keyboard shortcuts
     this.setupKeyboardShortcuts();
+
+    // Shortcuts are owned by Chrome: show them read-only and link to its page.
+    const openShortcutsBtn = document.getElementById('openShortcuts');
+    if (openShortcutsBtn) {
+      openShortcutsBtn.addEventListener('click', () => {
+        void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+      });
+    }
+    void this.renderShortcuts();
+  }
+
+  /** Read-only list of the extension's commands and their current keys, from chrome.commands. */
+  private async renderShortcuts(): Promise<void> {
+    const list = document.getElementById('shortcutsList');
+    if (!list) return;
+
+    list.textContent = '';
+    try {
+      const commands = (await chrome.commands.getAll()).filter((c) => c.description);
+      if (commands.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'setting-description';
+        empty.textContent = 'No shortcuts are defined.';
+        list.appendChild(empty);
+        return;
+      }
+
+      for (const command of commands) {
+        const row = document.createElement('div');
+        row.className = 'shortcut-row';
+        row.setAttribute('role', 'listitem');
+
+        const name = document.createElement('span');
+        name.className = 'shortcut-name';
+        name.textContent = command.description ?? command.name ?? '';
+
+        const keys = document.createElement('span');
+        keys.className = command.shortcut ? 'shortcut-keys' : 'shortcut-keys is-unset';
+        keys.textContent = command.shortcut || 'Not set';
+
+        row.append(name, keys);
+        list.appendChild(row);
+      }
+    } catch (error) {
+      console.error('Failed to read shortcuts:', error);
+      const failed = document.createElement('p');
+      failed.className = 'setting-description';
+      failed.textContent = 'Could not read shortcuts. Use the button below to see them in Chrome.';
+      list.appendChild(failed);
+    }
   }
 
   private setupChangeTracking(): void {
@@ -253,20 +307,6 @@ class OptionsApp {
       this.setInputValue('enableTelemetry', this.settings.privacySettings.enableTelemetry);
       this.setInputValue('cacheTranslations', this.settings.privacySettings.cacheTranslations);
       this.setInputValue('cacheDuration', this.settings.privacySettings.cacheDuration);
-    }
-
-    // Keyboard shortcuts
-    if (this.settings.keyboardShortcuts) {
-      this.setInputValue(
-        'toggleAutoTranslate',
-        this.settings.keyboardShortcuts.toggleAutoTranslate
-      );
-      this.setInputValue(
-        'translateCurrentImage',
-        this.settings.keyboardShortcuts.translateCurrentImage
-      );
-      this.setInputValue('showHideOriginal', this.settings.keyboardShortcuts.showHideOriginal);
-      this.setInputValue('openSettings', this.settings.keyboardShortcuts.openSettings);
     }
 
     // Auto-translate sites
@@ -601,14 +641,6 @@ class OptionsApp {
       cacheDuration: getNumber('cacheDuration', 7),
     };
 
-    // Keyboard shortcuts
-    settings.keyboardShortcuts = {
-      toggleAutoTranslate: getString('toggleAutoTranslate'),
-      translateCurrentImage: getString('translateCurrentImage'),
-      showHideOriginal: getString('showHideOriginal'),
-      openSettings: getString('openSettings'),
-    };
-
     // Auto-translate sites
     const sitesText = getString('autoTranslateSites');
     settings.autoTranslateSites = sitesText
@@ -934,12 +966,6 @@ class OptionsApp {
         enableTelemetry: false,
         cacheTranslations: true,
         cacheDuration: 7,
-      },
-      keyboardShortcuts: {
-        toggleAutoTranslate: 'Ctrl+Shift+A',
-        translateCurrentImage: 'Ctrl+Shift+T',
-        showHideOriginal: 'Ctrl+Shift+O',
-        openSettings: 'Ctrl+Shift+S',
       },
     } as UserSettings;
   }

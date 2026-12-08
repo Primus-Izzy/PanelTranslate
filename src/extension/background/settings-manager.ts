@@ -1,10 +1,4 @@
-import {
-  UserSettings,
-  RateLimitSettings,
-  PrivacySettings,
-  KeyboardShortcuts,
-  SessionSettings,
-} from '@core/types';
+import { UserSettings, RateLimitSettings, PrivacySettings, SessionSettings } from '@core/types';
 
 /** One day's usage counters, stored under usage_<yyyy-mm-dd>. */
 export interface DailyUsage {
@@ -31,6 +25,9 @@ export class SettingsManager {
         ...defaultSettings,
         ...(storedSettings as Partial<UserSettings>),
       } as UserSettings;
+      // Shortcuts used to be saved here but never did anything (Chrome owns
+      // them); drop any stored copy so it is not written back.
+      delete (this.settings as unknown as Record<string, unknown>).keyboardShortcuts;
 
       await this.applyOneTimeMigrations();
 
@@ -195,13 +192,6 @@ export class SettingsManager {
       cacheDuration: 7, // days
     };
 
-    const defaultKeyboardShortcuts: KeyboardShortcuts = {
-      toggleAutoTranslate: 'Ctrl+Shift+A',
-      translateCurrentImage: 'Ctrl+Shift+T',
-      showHideOriginal: 'Ctrl+Shift+O',
-      openSettings: 'Ctrl+Shift+S',
-    };
-
     return {
       defaultLanguage: 'en',
       autoTranslateEnabled: false,
@@ -223,7 +213,6 @@ export class SettingsManager {
       },
       rateLimits: defaultRateLimits,
       privacySettings: defaultPrivacySettings,
-      keyboardShortcuts: defaultKeyboardShortcuts,
       autoTranslateSites: [],
       siteSpecificSettings: {},
       performance: {
@@ -261,10 +250,12 @@ export class SettingsManager {
       validated.autoTranslateEnabled = settings.autoTranslateEnabled;
     }
 
-    // Validate provider
+    // Validate provider (every provider the popup and Settings offer, plus two older values)
     if (
       settings.preferredProvider &&
-      ['google', 'deepl', 'custom_llm', 'offline'].includes(settings.preferredProvider)
+      ['google', 'deepl', 'gemini', 'openai', 'anthropic', 'custom_llm', 'offline'].includes(
+        settings.preferredProvider
+      )
     ) {
       validated.preferredProvider = settings.preferredProvider;
     }
@@ -279,10 +270,16 @@ export class SettingsManager {
 
     // Validate rate limits
     if (settings.rateLimits && typeof settings.rateLimits === 'object') {
+      // 0 means "no limit" for the two enforced limits, so only a missing value
+      // falls back to the default.
+      const limitOrDefault = (value: unknown, fallback: number): number =>
+        value === undefined || value === null
+          ? fallback
+          : Math.max(0, Math.floor(Number(value)) || 0);
       validated.rateLimits = {
-        dailyLimit: Math.max(0, settings.rateLimits.dailyLimit || 100),
+        dailyLimit: limitOrDefault(settings.rateLimits.dailyLimit, 100),
         monthlyLimit: Math.max(0, settings.rateLimits.monthlyLimit || 3000),
-        requestsPerMinute: Math.max(1, settings.rateLimits.requestsPerMinute || 10),
+        requestsPerMinute: limitOrDefault(settings.rateLimits.requestsPerMinute, 10),
         charactersPerDay: Math.max(0, settings.rateLimits.charactersPerDay || 50000),
       };
     }

@@ -81,9 +81,9 @@
                 <label for="engineMode" class="setting-label">Engine Mode</label>
                 <select id="engineMode" name="engineMode" class="setting-input">
                   <option value="classic">Classic (Tesseract OCR + translation API)</option>
-                  <option value="ai">AI (Gemini reads and translates in one step)</option>
+                  <option value="ai">AI (a vision model reads and translates in one step)</option>
                 </select>
-                <p class="setting-description">AI mode gives the best results on manga and stylized text; it needs a Gemini key</p>
+                <p class="setting-description">AI mode gives the best results on manga and stylized text; it needs a Gemini, OpenAI or Claude API key</p>
               </div>
 
               <div class="setting-group">
@@ -392,15 +392,15 @@
               <div class="setting-group">
                 <label for="dailyLimit" class="setting-label">Daily Translation Limit</label>
                 <input type="number" id="dailyLimit" name="dailyLimit"
-                       min="1" max="10000" value="100" class="setting-input">
-                <p class="setting-description">Maximum images to translate per day</p>
+                       min="0" max="10000" value="100" class="setting-input">
+                <p class="setting-description">Maximum images to translate per day. Translations stop when it is reached. 0 or empty means no limit</p>
               </div>
 
               <div class="setting-group">
                 <label for="requestsPerMinute" class="setting-label">Requests Per Minute</label>
                 <input type="number" id="requestsPerMinute" name="requestsPerMinute"
-                       min="1" max="100" value="10" class="setting-input">
-                <p class="setting-description">Maximum translation requests per minute</p>
+                       min="0" max="100" value="10" class="setting-input">
+                <p class="setting-description">Maximum translation requests per minute (one per image). 0 or empty means no limit</p>
               </div>
             </div>
           </section>
@@ -412,30 +412,14 @@
               <p class="section-description">Quick actions while reading</p>
             </div>
 
-            <div class="settings-grid">
-              <div class="setting-group">
-                <label for="toggleAutoTranslate" class="setting-label">Toggle Auto-Translate</label>
-                <input type="text" id="toggleAutoTranslate" name="toggleAutoTranslate"
-                       value="Ctrl+Shift+A" class="setting-input">
-              </div>
-
-              <div class="setting-group">
-                <label for="translateCurrentImage" class="setting-label">Translate Current Image</label>
-                <input type="text" id="translateCurrentImage" name="translateCurrentImage"
-                       value="Ctrl+Shift+T" class="setting-input">
-              </div>
-
-              <div class="setting-group">
-                <label for="showHideOriginal" class="setting-label">Show/Hide Original</label>
-                <input type="text" id="showHideOriginal" name="showHideOriginal"
-                       value="Ctrl+Shift+O" class="setting-input">
-              </div>
-
-              <div class="setting-group">
-                <label for="openSettings" class="setting-label">Open Settings</label>
-                <input type="text" id="openSettings" name="openSettings"
-                       value="Ctrl+Shift+S" class="setting-input">
-              </div>
+            <div id="shortcutsList" class="shortcuts-list" role="list">
+              <p class="setting-description">Loading shortcuts…</p>
+            </div>
+            <p class="setting-description">Shortcuts are managed by Chrome. Use the button below to change them.</p>
+            <div class="action-buttons">
+              <button type="button" id="openShortcuts" class="btn btn-secondary">
+                Change shortcuts in Chrome
+              </button>
             </div>
           </section>
 
@@ -481,7 +465,7 @@
     <!-- Footer -->
     <footer class="footer">
       <div class="footer-info">
-        <span>PanelTranslate v1.1.6</span>
+        <span id="footerVersion">PanelTranslate</span>
         <span>•</span>
         <span>Your keys and history never leave this device</span>
         <span>•</span>

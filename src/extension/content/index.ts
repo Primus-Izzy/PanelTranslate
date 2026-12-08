@@ -8,6 +8,7 @@ import {
   RenderOptions,
   TextRegion,
   Translation,
+  LIMIT_REACHED_CODE,
 } from '@core/types';
 import { payloadRecord } from '@core/message-payload';
 import { createOverlayRenderer } from '@core/overlay';
@@ -37,6 +38,8 @@ class ContentScript {
   private originalViewShown = false;
   private renderOptions: RenderOptions | undefined = undefined;
   private autoInitiated = new Set<string>();
+  /** Auto mode queues nothing until this time after a usage limit stopped a translation. */
+  private limitBlockedUntil = 0;
 
   constructor() {
     this.setupMessageHandlers();
@@ -290,6 +293,19 @@ class ContentScript {
       return;
     }
 
+    // A reached usage limit is not retried: a Retry button would fail the same
+    // way, and auto mode stops queueing images until the limit can pass again.
+    if (code === LIMIT_REACHED_CODE) {
+      const alreadyBlocked = this.isLimitBlocked();
+      const retryAfterMs = Number(details?.retryAfterMs);
+      this.limitBlockedUntil =
+        Date.now() + (Number.isFinite(retryAfterMs) && retryAfterMs > 0 ? retryAfterMs : 60_000);
+      if (!wasAuto || !alreadyBlocked) {
+        this.uiController.showError(error, code);
+      }
+      return;
+    }
+
     if (failedImage) {
       this.uiController.showError(error, code, {
         label: 'Retry',
@@ -496,10 +512,19 @@ class ContentScript {
       this.overlayRenderer.updateAppearance(settings.overlaySettings);
     }
 
+    // New limits may lift a block that was in place.
+    if (settings.rateLimits) {
+      this.limitBlockedUntil = 0;
+    }
+
     // Update auto-translate if needed
     if (settings.autoTranslateEnabled !== undefined) {
       this.isAutoTranslateEnabled = settings.autoTranslateEnabled;
     }
+  }
+
+  private isLimitBlocked(): boolean {
+    return Date.now() < this.limitBlockedUntil;
   }
 
   private async startAutoTranslate(): Promise<void> {
@@ -513,6 +538,7 @@ class ContentScript {
 
     // Translate existing images that contain text
     for (const img of existingImages) {
+      if (this.isLimitBlocked()) break;
       if (await this.imageDetector.hasText(img)) {
         await this.translateImage(img, undefined, { auto: true });
       }
@@ -531,6 +557,9 @@ class ContentScript {
   private async handleNewImage(img: HTMLImageElement): Promise<void> {
     if (!this.isAutoTranslateEnabled) return;
 
+    // A usage limit was just reached: do not queue more work for it.
+    if (this.isLimitBlocked()) return;
+
     // Auto mode sticks to primary content; thumbnails and covers are skipped.
     if (!this.getPrimaryContentImages().includes(img)) return;
 
@@ -546,6 +575,9 @@ class ContentScript {
     flags?: { auto?: boolean }
   ): Promise<'dispatched' | 'skipped'> {
     const imageId = this.getOrCreateImageId(imageElement);
+    if (flags?.auto && this.isLimitBlocked()) {
+      return 'skipped';
+    }
     if (flags?.auto) {
       this.autoInitiated.add(imageId);
     }

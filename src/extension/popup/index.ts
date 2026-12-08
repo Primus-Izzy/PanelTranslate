@@ -27,6 +27,7 @@ class PopupApp {
   private settings: UserSettings | null = null;
   private currentTab: chrome.tabs.Tab | null = null;
   private sessionStats: SessionStats | null = null;
+  private usageStats: UsageSummary | undefined;
   /** Translatable images the content script sees; null = script unreachable. */
   private pageImageCount: number | null = null;
   private popupAnalytics: PopupAnalytics | null = null;
@@ -37,6 +38,8 @@ class PopupApp {
   }
 
   private async initialize(): Promise<void> {
+    this.showVersion();
+
     try {
       // Get current tab
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -49,6 +52,9 @@ class PopupApp {
         this.loadUsageStats(),
         this.loadPageImageCount(),
       ]);
+
+      // The limit comes from settings, which load alongside the usage numbers.
+      this.updateUsageDisplay(this.usageStats);
 
       // Analytics only after the user's preference is known. The popup is its
       // own module instance, so a bare initializeAnalytics() here built one
@@ -80,6 +86,14 @@ class PopupApp {
     } catch (error) {
       console.error('Failed to initialize popup:', error);
       this.showError('Failed to initialize extension popup');
+    }
+  }
+
+  /** Footer version label, taken from the manifest so it can never drift. */
+  private showVersion(): void {
+    const label = document.getElementById('footerVersion');
+    if (label) {
+      label.textContent = `v${chrome.runtime.getManifest().version}`;
     }
   }
 
@@ -136,7 +150,10 @@ class PopupApp {
       const response = await this.sendMessage<UsageSummary | undefined>({
         type: 'GET_USAGE_STATS',
       });
-      this.updateUsageDisplay(response);
+      this.usageStats = response;
+      if (this.settings) {
+        this.updateUsageDisplay(response);
+      }
     } catch (error) {
       console.error('Failed to load usage stats:', error);
     }
@@ -309,8 +326,24 @@ class PopupApp {
     if (!usageContainer || !usageStats) return;
 
     const dailyUsed = Number(usageStats.imagesTranslatedToday) || 0;
-    const dailyLimit = this.settings?.rateLimits?.dailyLimit || 100;
-    const percentage = Math.round((dailyUsed / dailyLimit) * 100);
+    // 0 means no limit (same rule the background enforces); only a missing value defaults to 100.
+    const configuredLimit = this.settings?.rateLimits?.dailyLimit;
+    const dailyLimit =
+      configuredLimit === undefined || configuredLimit === null
+        ? 100
+        : Math.max(0, Math.floor(Number(configuredLimit)) || 0);
+
+    if (dailyLimit === 0) {
+      usageContainer.innerHTML = `
+      <div class="usage-item">
+        <div class="usage-label">Daily Usage</div>
+        <div class="usage-text">${dailyUsed} images (no daily limit)</div>
+      </div>
+    `;
+      return;
+    }
+
+    const percentage = Math.min(100, Math.round((dailyUsed / dailyLimit) * 100));
 
     usageContainer.innerHTML = `
       <div class="usage-item">
@@ -374,7 +407,8 @@ class PopupApp {
 
     try {
       await this.updateSetting('preferredProvider', provider);
-      this.showSuccess(`Translation provider changed to ${provider}`);
+      const label = select.selectedOptions[0]?.textContent || provider;
+      this.showSuccess(`Translation provider changed to ${label}`);
     } catch (error) {
       console.error('Failed to change provider:', error);
       this.showError('Failed to update provider setting');
@@ -427,7 +461,7 @@ class PopupApp {
   }
 
   private handleOpenHelp(): void {
-    chrome.tabs.create({ url: 'https://paneltranslate.com/help' });
+    chrome.tabs.create({ url: 'https://github.com/Primus-Izzy/PanelTranslate#readme' });
     window.close();
   }
 
@@ -571,12 +605,6 @@ class PopupApp {
         enableTelemetry: false,
         cacheTranslations: true,
         cacheDuration: 7,
-      },
-      keyboardShortcuts: {
-        toggleAutoTranslate: 'Ctrl+Shift+A',
-        translateCurrentImage: 'Ctrl+Shift+T',
-        showHideOriginal: 'Ctrl+Shift+O',
-        openSettings: 'Ctrl+Shift+S',
       },
     } as UserSettings;
   }

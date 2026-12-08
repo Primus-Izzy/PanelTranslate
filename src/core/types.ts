@@ -179,12 +179,14 @@ export interface UserSettings {
   overlaySettings: RenderOptions;
   rateLimits: RateLimitSettings;
   privacySettings: PrivacySettings;
-  keyboardShortcuts: KeyboardShortcuts;
   autoTranslateSites: string[];
   /** Per-site overrides of the session defaults, keyed by hostname. */
   siteSpecificSettings: Record<string, Partial<SessionSettings>>;
   performance: PerformanceStats;
 }
+
+/** ErrorMessage code used when a Settings > Usage Limits limit stops a translation. Not retried. */
+export const LIMIT_REACHED_CODE = 'LIMIT_REACHED';
 
 export interface RateLimitSettings {
   dailyLimit: number;
@@ -199,13 +201,6 @@ export interface PrivacySettings {
   enableTelemetry: boolean;
   cacheTranslations: boolean;
   cacheDuration: number; // days
-}
-
-export interface KeyboardShortcuts {
-  toggleAutoTranslate: string;
-  translateCurrentImage: string;
-  showHideOriginal: string;
-  openSettings: string;
 }
 
 export interface ExtensionMessage {

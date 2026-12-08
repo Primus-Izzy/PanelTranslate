@@ -4,7 +4,7 @@ This guide covers building, testing, and packaging the PanelTranslate browser ex
 
 ## Prerequisites
 
-- **Node.js** >= 18.0.0
+- **Node.js** >= 22 (see `engines` in `package.json`)
 - **npm** >= 9.0.0
 - **Git** (for version control)
 
@@ -56,34 +56,48 @@ npm run package
 ## Build Architecture
 
 ### Webpack Configuration
-- **Base**: `webpack.config.js` - Shared configuration
-- **Development**: `webpack.dev.js` - Development optimizations
-- **Production**: `webpack.prod.js` - Production optimizations
+- `webpack.config.js` is the only configuration `npm run build`, `build:dev` and `dev` use. It sets the mode from `NODE_ENV` / `--mode`.
+- `webpack.dev.js` and `webpack.prod.js` are not referenced by any script (they need `webpack-merge`, which is not listed in `package.json`).
 
 ### Entry Points
-- `background.js` - Service worker/background script
-- `content.js` - Content script for page interaction
-- `popup.js` - Extension popup interface
-- `options.js` - Settings/options page
-- `workers/ocr-worker.js` - OCR processing worker
+Each entry is bundled into a single self-contained file, with no chunk splitting (MV3 service workers and content scripts cannot load shared chunks).
+
+| Entry | Source | Output |
+| --- | --- | --- |
+| `background` | `src/extension/background/index.ts` | `background.js` (service worker) |
+| `content` | `src/extension/content/index.ts` | `content.js` (content script) |
+| `popup` | `src/extension/popup/index.ts` | `popup.js` |
+| `options` | `src/extension/options/index.ts` | `options.js` |
+| `offscreen` | `src/extension/offscreen/index.ts` | `offscreen.js` (runs Tesseract OCR for the background) |
+| `local` | `src/extension/local/index.ts` | `local.js` (the "Translate Local Image" page) |
 
 ### Output Structure
+This is the real output of `npm run build`:
 ```
 dist/
-├── manifest.json          # Extension manifest
-├── background.js          # Background script
-├── content.js            # Content script
-├── popup.js              # Popup interface
-├── popup.html            # Popup HTML
-├── options.js            # Options page script
-├── options.html          # Options page HTML
-├── popup.css             # Popup styles
-├── options.css           # Options styles
-├── content.css           # Content script styles
-├── vendors.js            # Third-party libraries
-├── common.js             # Shared code chunks
-└── icons/                # Extension icons
+├── manifest.json
+├── background.js
+├── content.js
+├── content.css
+├── popup.js
+├── popup.html
+├── popup.css
+├── options.js
+├── options.html
+├── options.css
+├── offscreen.js
+├── offscreen.html
+├── local.js
+├── local.html
+├── local.css
+├── icons/                 # icon-16/32/48/128/512 .png
+└── tesseract/
+    ├── worker.min.js      # Tesseract worker (plus worker.min.js.LICENSE.txt)
+    └── core/
+        └── tesseract-core-simd.wasm.js   # OCR engine (wasm, SIMD build)
 ```
+
+`npm run build:personal` additionally copies OCR language data to `dist/tessdata/` and embeds the owner's API keys; do not publish those builds.
 
 ## Development Workflow
 
@@ -149,7 +163,7 @@ Creates:
 ### Production Features
 - **Code Minification** - Terser for JavaScript, CSS minimizer
 - **Dead Code Elimination** - Webpack tree shaking
-- **Code Splitting** - Vendor and common chunks
+- **No Code Splitting** - every entry is one self-contained file
 - **Asset Optimization** - Compressed images and fonts
 - **Source Map Generation** - Disabled in production for security
 
@@ -192,7 +206,7 @@ npm run test -- --verbose
 ### Environment Issues
 
 **Node.js Version**
-- Ensure Node.js >= 18.0.0
+- Ensure Node.js >= 22
 - Use `nvm` for version management
 
 **Memory Issues**

@@ -39,7 +39,7 @@ We pledge to make participation in our project a harassment-free experience for 
 
 ### Enforcement
 
-Project maintainers have the right and responsibility to remove, edit, or reject comments, commits, code, wiki edits, issues, and other contributions that are not aligned to this Code of Conduct. Report unacceptable behavior to [conduct@paneltranslate.com](mailto:conduct@paneltranslate.com).
+Project maintainers have the right and responsibility to remove, edit, or reject comments, commits, code, wiki edits, issues, and other contributions that are not aligned to this Code of Conduct. Report unacceptable behavior by opening an issue at <https://github.com/Primus-Izzy/PanelTranslate/issues>, or privately to the maintainer through their GitHub profile, <https://github.com/Primus-Izzy>.
 
 ## Getting Started
 
@@ -554,4 +554,4 @@ We recognize contributors in several ways:
 
 Thank you for contributing to PanelTranslate! Your efforts help make manga and visual content accessible to readers worldwide. 🌍📚
 
-For questions about contributing, reach out to [contributors@paneltranslate.com](mailto:contributors@paneltranslate.com).
+For questions about contributing, open an issue at <https://github.com/Primus-Izzy/PanelTranslate/issues>.

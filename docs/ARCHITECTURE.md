@@ -1,5 +1,10 @@
 # PanelTranslate Architecture Documentation
 
+> **Early design document.** It describes plans, not the extension as built. There is no hosted
+> PanelTranslate API or `paneltranslate.com` service: the extension reads text with OCR on your computer
+> and calls the translation or AI provider you choose directly, with your own key. For how it works
+> today, see the [README](../README.md) and [BUILD.md](../BUILD.md).
+
 ## System Overview
 
 PanelTranslate is designed as a distributed system with multiple components working together to provide seamless image translation capabilities. The architecture follows microservices principles with clear separation of concerns between OCR, translation, rendering, and user interface components.

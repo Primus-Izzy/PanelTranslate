@@ -1,5 +1,10 @@
 # PanelTranslate API Documentation
 
+> **Early design document.** It describes plans, not the extension as built. There is no hosted
+> PanelTranslate API or `paneltranslate.com` service: the extension reads text with OCR on your computer
+> and calls the translation or AI provider you choose directly, with your own key. For how it works
+> today, see the [README](../README.md) and [BUILD.md](../BUILD.md).
+
 ## Overview
 
 The PanelTranslate API provides programmatic access to image text detection, translation, and overlay rendering capabilities. This documentation covers both the internal extension APIs and the public developer API.

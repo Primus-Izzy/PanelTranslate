@@ -16,6 +16,7 @@ import {
   HistoryEntry,
   EngineMode,
   UsageSummary,
+  LIMIT_REACHED_CODE,
 } from '@core/types';
 import { isoToTesseractLanguages, isBundledLanguageSet } from '@core/ocr/languages';
 import { createTranslationEngine, GoogleTranslateProvider, DeepLProvider } from '@core/translation';
@@ -47,6 +48,7 @@ import { MessageRouter } from './message-router';
 import { SessionManager } from './session-manager';
 import { SettingsManager } from './settings-manager';
 import { ContextMenuManager } from './context-menu-manager';
+import { UsageLimiter, LimitReachedError } from './usage-limiter';
 
 type ProviderKey = 'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic';
 
@@ -66,6 +68,7 @@ class BackgroundService {
   private settingsManager: SettingsManager;
   private contextMenuManager: ContextMenuManager;
   private translationEngine = createTranslationEngine();
+  private usageLimiter = new UsageLimiter();
   private initializePromise: Promise<void> | null = null;
 
   constructor() {
@@ -129,6 +132,7 @@ class BackgroundService {
     this.messageRouter.register('SESSION_START', this.handleSessionStart.bind(this));
     this.messageRouter.register('SESSION_END', this.handleSessionEnd.bind(this));
     this.messageRouter.register('GET_USAGE_STATS', this.handleGetUsageStats.bind(this));
+    this.messageRouter.register('CHECK_RATE_LIMIT', this.handleCheckRateLimit.bind(this));
     this.messageRouter.register('CLEAR_CACHE', this.handleClearCache.bind(this));
     this.messageRouter.register('RESET_SETTINGS', this.handleResetSettings.bind(this));
     this.messageRouter.register('IMPORT_SETTINGS', this.handleImportSettings.bind(this));
@@ -729,6 +733,11 @@ class BackgroundService {
     const engineMode: EngineMode = settings.engineMode === 'ai' ? 'ai' : 'classic';
     const targetLanguage = options.targetLanguage || settings.defaultLanguage || 'en';
     const sourceLanguage = options.sourceLanguage || 'auto';
+    const reservation: { current?: { release: () => void } } = {};
+    // Called right before the provider call (Classic translation or AI vision).
+    const reserveProviderCall = async (): Promise<void> => {
+      reservation.current = await this.reserveProviderCall();
+    };
 
     try {
       let regions: TextRegion[];
@@ -747,7 +756,8 @@ class BackgroundService {
               sourceLanguage,
               targetLanguage,
               naturalWidth,
-              naturalHeight
+              naturalHeight,
+              reserveProviderCall
             )
         );
         regions = result.regions;
@@ -760,6 +770,7 @@ class BackgroundService {
         }
 
         const texts = ocr.regions.map((region) => region.text);
+        await reserveProviderCall();
         const batch = await this.translationEngine.translateBatch(
           texts,
           sourceLanguage,
@@ -803,7 +814,8 @@ class BackgroundService {
 
       await this.deliverToRequester(sender, response);
       this.sessionManager.recordTranslations(sender.tab?.id ?? 0, translations.length);
-      void this.settingsManager.incrementUsageCounter('translation');
+      await this.settingsManager.incrementUsageCounter('translation');
+      reservation.current?.release();
       trackEvent('image_translated', 'translation', engineMode, { value: translations.length });
 
       if (settings.privacySettings.saveTranslationHistory) {
@@ -850,19 +862,49 @@ class BackgroundService {
           'This site blocks direct image downloads, and the on-page capture also failed. Scroll the panel fully into view, let it finish loading, and retry.';
       }
 
+      const limitError = error instanceof LimitReachedError ? error : null;
       const errorResponse: ErrorMessage = {
         type: 'ERROR',
         payload: {
           error: messageText,
-          code: isNoText ? 'NO_TEXT' : 'TRANSLATION_FAILED',
-          details: { imageId },
+          code: limitError ? LIMIT_REACHED_CODE : isNoText ? 'NO_TEXT' : 'TRANSLATION_FAILED',
+          details: limitError
+            ? { imageId, limit: limitError.kind, retryAfterMs: limitError.retryAfterMs }
+            : { imageId },
         },
         tabId: sender.tab?.id,
       };
 
       await this.deliverToRequester(sender, errorResponse);
       // Errors surface as the on-page toast (with Retry); no OS notification.
+    } finally {
+      reservation.current?.release();
     }
+  }
+
+  /** Claim one provider call against the usage limits, or throw LimitReachedError. */
+  private async reserveProviderCall(): Promise<{ release: () => void }> {
+    const settings = await this.settingsManager.getSettings();
+    const used = Number((await this.settingsManager.getUsageStats()).translations) || 0;
+    return this.usageLimiter.acquire(settings.rateLimits, used);
+  }
+
+  /** Answers the content script's auto-translate pre-check without consuming a request. */
+  private async handleCheckRateLimit(): Promise<{
+    canProcess: boolean;
+    reason?: string;
+    limit?: string;
+    retryAfterMs?: number;
+  }> {
+    const settings = await this.settingsManager.getSettings();
+    const used = Number((await this.settingsManager.getUsageStats()).translations) || 0;
+    const result = this.usageLimiter.check(settings.rateLimits, used);
+    return {
+      canProcess: result.allowed,
+      reason: result.message,
+      limit: result.kind,
+      retryAfterMs: result.retryAfterMs,
+    };
   }
 
   /** Content scripts get tabs.sendMessage; extension pages (local mode) get runtime broadcast. */
@@ -882,7 +924,8 @@ class BackgroundService {
     sourceLanguage: string,
     targetLanguage: string,
     naturalWidth: number,
-    naturalHeight: number
+    naturalHeight: number,
+    reserveProviderCall: () => Promise<void>
   ): Promise<{ regions: TextRegion[]; translations: Translation[] }> {
     const testMode = (await chrome.storage.local.get('pt_test_mode')).pt_test_mode;
     if (testMode) {
@@ -925,6 +968,7 @@ class BackgroundService {
 
     const { provider, apiKey } = visionChoice;
     const { base64Data, mimeType } = await this.fetchImageAsBase64(source);
+    await reserveProviderCall();
     const visionParams = {
       apiKey,
       base64Data,
@@ -982,15 +1026,32 @@ class BackgroundService {
 
   private async handleTranslateTexts(
     message: ExtensionMessage
-  ): Promise<{ translations: Translation[] }> {
+  ): Promise<{ translations?: Translation[]; error?: string; code?: string }> {
     const { texts, sourceLanguage, targetLanguage } = (message as TranslateTextsMessage).payload;
-    const translations = await this.translationEngine.translateBatch(
-      texts,
-      sourceLanguage || 'auto',
-      targetLanguage,
-      { targetLanguage }
-    );
-    return { translations };
+
+    let reservation: { release: () => void };
+    try {
+      reservation = await this.reserveProviderCall();
+    } catch (error) {
+      if (error instanceof LimitReachedError) {
+        return { error: error.message, code: LIMIT_REACHED_CODE };
+      }
+      throw error;
+    }
+
+    try {
+      const translations = await this.translationEngine.translateBatch(
+        texts,
+        sourceLanguage || 'auto',
+        targetLanguage,
+        { targetLanguage }
+      );
+      // A local-page image counts toward the daily total like any other.
+      await this.settingsManager.incrementUsageCounter('translation');
+      return { translations };
+    } finally {
+      reservation.release();
+    }
   }
 
   // ---------------------------------------------------------------- misc handlers

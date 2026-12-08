@@ -19,8 +19,8 @@ import { drawTranslationsOnCanvas } from '@core/render-utils';
  *
  * Classic mode runs Tesseract right here (extension pages can host workers) and
  * sends only the detected text to the background for translation. AI mode hands
- * the image to the background, which calls Gemini. Either way the image stays
- * on this machine except for the provider call the user configured.
+ * the image to the background, which sends it to the configured AI provider
+ * (Gemini, OpenAI or Claude). The image leaves this machine only in AI mode.
  */
 
 const dropZone = document.getElementById('dropZone') as HTMLElement;
@@ -66,7 +66,7 @@ async function loadSettings(): Promise<void> {
   } catch {
     settings = null;
   }
-  const mode = settings?.engineMode === 'ai' ? 'AI mode (Gemini)' : 'Classic mode (Tesseract)';
+  const mode = settings?.engineMode === 'ai' ? 'AI mode' : 'Classic mode (Tesseract)';
   modeBadge.textContent = mode;
   if (settings?.defaultLanguage) {
     targetSelect.value = settings.defaultLanguage;
@@ -226,7 +226,7 @@ async function classicTranslate(target: string): Promise<void> {
 }
 
 async function aiTranslate(target: string): Promise<void> {
-  setStatus('Sending to Gemini for reading and translation…');
+  setStatus('Sending to your AI provider for reading and translation…');
   pendingImageId = `local_${Date.now()}`;
 
   const ack = await sendMessage<{ accepted?: boolean; error?: string }>({

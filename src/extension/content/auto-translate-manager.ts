@@ -1,5 +1,22 @@
 import { ExtensionMessage } from '@core/types';
 
+/** A usage limit (Settings > Usage Limits) is reached. Retrying cannot help, so it is never retried. */
+export class UsageLimitError extends Error {
+  constructor(
+    message: string,
+    readonly retryAfterMs: number
+  ) {
+    super(message);
+    this.name = 'UsageLimitError';
+  }
+}
+
+interface RateLimitReply {
+  canProcess?: boolean;
+  reason?: string;
+  retryAfterMs?: number;
+}
+
 export class AutoTranslateManager {
   private isEnabled = false;
   private processingQueue: HTMLImageElement[] = [];
@@ -8,6 +25,8 @@ export class AutoTranslateManager {
   private processingDelay = 1000; // ms between batches
   private retryAttempts = new Map<HTMLImageElement, number>();
   private maxRetries = 2;
+  /** Nothing is queued until this time after a usage limit was reached. */
+  private limitBlockedUntil = 0;
 
   private settings = {
     batchSize: 3,
@@ -37,6 +56,9 @@ export class AutoTranslateManager {
 
   addImageToQueue(img: HTMLImageElement, priority: 'high' | 'normal' | 'low' = 'normal'): void {
     if (!this.isEnabled) return;
+
+    // A usage limit is in force: do not queue more images.
+    if (Date.now() < this.limitBlockedUntil) return;
 
     // Check if image is already in queue
     if (this.processingQueue.includes(img)) return;
@@ -160,9 +182,12 @@ export class AutoTranslateManager {
     try {
       // Check rate limits if enabled
       if (this.settings.respectRateLimit) {
-        const canProcess = await this.checkRateLimit();
-        if (!canProcess) {
-          throw new Error('Rate limit exceeded');
+        const limit = await this.checkRateLimit();
+        if (!limit.canProcess) {
+          throw new UsageLimitError(
+            limit.reason || 'Usage limit reached',
+            limit.retryAfterMs ?? 60_000
+          );
         }
       }
 
@@ -186,6 +211,17 @@ export class AutoTranslateManager {
   }
 
   private handleProcessingError(img: HTMLImageElement, error: unknown): void {
+    if (error instanceof UsageLimitError) {
+      // No retry: stop queueing until the limit can pass again.
+      this.limitBlockedUntil = Date.now() + error.retryAfterMs;
+      this.retryAttempts.delete(img);
+      this.clearQueue();
+      document.dispatchEvent(
+        new CustomEvent('paneltranslate:processing-error', { detail: { image: img, error } })
+      );
+      return;
+    }
+
     const retries = this.retryAttempts.get(img) || 0;
 
     if (retries < this.maxRetries) {
@@ -253,21 +289,23 @@ export class AutoTranslateManager {
     );
   }
 
-  private async checkRateLimit(): Promise<boolean> {
+  private async checkRateLimit(): Promise<RateLimitReply> {
     try {
       // Query background script for current rate limit status
       const response = await this.sendMessage({
         type: 'CHECK_RATE_LIMIT',
       });
 
-      return response?.canProcess || false;
+      // No answer (worker asleep, context gone): the background still enforces
+      // the limits before each provider call, so do not block here.
+      return response && typeof response.canProcess === 'boolean' ? response : { canProcess: true };
     } catch (error) {
       console.warn('Failed to check rate limit:', error);
-      return true; // Assume OK if check fails
+      return { canProcess: true }; // Assume OK if check fails
     }
   }
 
-  private sendMessage(message: ExtensionMessage): Promise<{ canProcess?: boolean }> {
+  private sendMessage(message: ExtensionMessage): Promise<RateLimitReply | undefined> {
     return new Promise((resolve) => {
       chrome.runtime.sendMessage(message, (response) => {
         resolve(response);
