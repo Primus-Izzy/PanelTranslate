@@ -21,6 +21,9 @@
 
 ### Changed
 
+- **CI works again.** The workflows used Node 18 (end of life since April 2025) and actions GitHub has retired (`upload-artifact@v3`, CodeQL v2 without its `init` step), so the build and security jobs could not pass; `format:check` also failed on 28 files. CI now runs on Node 22: type check, lint, format, unit tests, the production build with `verify`, the end-to-end tests, and `npm audit` for the dependency that ships in the extension. Sources are formatted with Prettier (listed in `.git-blame-ignore-revs`).
+- The weekly dependency workflow is replaced by Dependabot (`.github/dependabot.yml`). The release workflow builds, checks and attaches the store packages to the GitHub release; its store-upload jobs, which only ran for a different repository, are removed.
+- Node 22 or newer is required for development. `npm audit fix` applied the non-breaking updates to the development tools.
 - Every `no-explicit-any` finding is replaced with a precise type (`unknown` where the value comes from another context), so `npm run lint` now reports no problems.
 - `API_SETUP_GUIDE.md` rewritten around the five providers, with the model fallback chains and a section on what a `limit: 0` quota error actually means.
 

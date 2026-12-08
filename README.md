@@ -38,10 +38,10 @@ Five providers are supported, and you only need one. AI mode uses your preferred
 ## Development
 
 ```bash
-npm ci                 # install (Node 18+)
+npm ci                 # install (Node 22+)
 npm run build          # clean production build into dist/ (no keys, store-safe)
 npm run build:personal # same build with YOUR keys from .env seeded in (see below)
-npm test               # 157 unit tests (Jest), all passing
+npm test               # 186 unit tests (Jest), all passing
 npm run lint           # ESLint (no problems)
 npx playwright test    # 5 e2e tests (loads dist/ into real Chromium)
                        # first run needs: npx playwright install chromium

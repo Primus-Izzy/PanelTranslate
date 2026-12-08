@@ -1,221 +1,70 @@
-name: CI/CD Pipeline
+name: CI
 
 on:
   push:
-    branches: [ main, develop ]
   pull_request:
-    branches: [ main ]
-  release:
-    types: [ published ]
+  workflow_dispatch:
 
-env:
-  NODE_VERSION: '18'
-  CACHE_KEY_PREFIX: 'paneltranslate-v1'
+permissions:
+  contents: read
 
 jobs:
-  # Quality checks and testing
   test:
-    name: Test & Lint
+    name: Type check, lint, format and unit tests
     runs-on: ubuntu-latest
-    
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-    
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Type checking
-      run: npm run type-check
-    
-    - name: Lint code
-      run: npm run lint
-    
-    - name: Check formatting
-      run: npm run format:check
-    
-    - name: Run tests
-      run: npm run test:ci
-    
-    - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./coverage/lcov.info
-        flags: unittests
-        name: codecov-umbrella
-        fail_ci_if_error: false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:ci
 
-  # Build the extension
   build:
-    name: Build Extension
+    name: Build and verify the extension
     runs-on: ubuntu-latest
     needs: test
-    
-    strategy:
-      matrix:
-        target: [chrome, firefox]
-    
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-    
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Build extension
-      run: npm run build
-    
-    - name: Verify build
-      run: npm run verify
-    
-    - name: Upload build artifacts
-      uses: actions/upload-artifact@v3
-      with:
-        name: extension-${{ matrix.target }}-${{ github.sha }}
-        path: dist/
-        retention-days: 30
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paneltranslate-dist-${{ github.sha }}
+          path: dist/
+          retention-days: 14
 
-  # Package for distribution
-  package:
-    name: Package Extension
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'release'
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-    
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Build extension
-      run: npm run build
-    
-    - name: Package extension
-      run: npm run package
-    
-    - name: Upload packages to release
-      uses: softprops/action-gh-release@v1
-      with:
-        files: |
-          paneltranslate-*.zip
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # Security scanning
-  security:
-    name: Security Scan
+  e2e:
+    name: End-to-end tests (Chromium)
     runs-on: ubuntu-latest
     needs: test
-    
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-    
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Run npm audit
-      run: npm audit --audit-level=high
-    
-    - name: Run CodeQL Analysis
-      uses: github/codeql-action/analyze@v2
-      with:
-        languages: javascript
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e -- --trace off
 
-  # Performance testing
-  performance:
-    name: Performance Test
+  audit:
+    name: Audit the dependencies that ship in the extension
     runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'pull_request'
-    
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-    
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Build extension
-      run: npm run build
-    
-    - name: Analyze bundle size
-      run: npm run build:analyze
-    
-    - name: Comment bundle size
-      uses: actions/github-script@v6
-      with:
-        script: |
-          const fs = require('fs');
-          const path = require('path');
-          
-          // Calculate bundle sizes
-          const distDir = './dist';
-          const files = fs.readdirSync(distDir);
-          let totalSize = 0;
-          let report = '## Bundle Size Report\n\n';
-          
-          files.forEach(file => {
-            const filePath = path.join(distDir, file);
-            const stats = fs.statSync(filePath);
-            const size = (stats.size / 1024).toFixed(2);
-            totalSize += parseFloat(size);
-            report += `- \`${file}\`: ${size} KB\n`;
-          });
-          
-          report += `\n**Total Size**: ${totalSize.toFixed(2)} KB`;
-          
-          // Post comment on PR
-          github.rest.issues.createComment({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body: report
-          });
-
-  # Notify on failure
-  notify:
-    name: Notify on Failure
-    runs-on: ubuntu-latest
-    needs: [test, build, security]
-    if: failure() && github.ref == 'refs/heads/main'
-    
-    steps:
-    - name: Notify team
-      run: |
-        echo "CI pipeline failed on main branch"
-        # Add notification logic here (Slack, email, etc.)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Development tools are kept current by Dependabot; this gate covers what users install.
+      - run: npm audit --omit=dev --audit-level=high

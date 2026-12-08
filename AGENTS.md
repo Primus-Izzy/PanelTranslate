@@ -28,4 +28,4 @@
 
 ## Environment & Configuration
 - Copy `.env.example` to `.env`, supply API keys for Google Translate, DeepL, and Tesseract worker paths, and never commit populated secrets.
-- Use Node 18+ with npm 9+; run `npm run clean` before packaging and rely on `scripts/package.js` plus `npm run package:chrome|firefox` for release artifacts.
+- Use Node 22+ with npm 9+; run `npm run clean` before packaging and rely on `scripts/package.js` plus `npm run package:chrome|firefox` for release artifacts.
