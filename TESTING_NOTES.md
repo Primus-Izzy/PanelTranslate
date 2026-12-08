@@ -5,12 +5,12 @@ Updated: 4 August 2026. This replaces the old CHROME_TEST_RESULTS.md, which was 
 ## Automated coverage (run these, believe these)
 
 ```bash
-npm test               # 12 Jest suites, 157 tests, all passing
+npm test               # 17 Jest suites, 186 tests, all passing
 npx playwright test    # 5 e2e tests against the built extension in real Chromium
 ```
 
-Jest stands at **157 passing, 0 failing** across 12 suites as of 5 August 2026.
-It was 145 of 154 before a housekeeping pass, and every one of those nine
+Jest stands at **186 passing, 0 failing** across 17 suites as of 8 December 2026
+(157 across 12 suites on 5 August 2026). It was 145 of 154 before a housekeeping pass, and every one of those nine
 failures turned out to be a broken test rather than broken behaviour:
 
 - Seven `detectText` tests died on `canvas.convertToBlob is not a function`.
@@ -41,7 +41,8 @@ failures turned out to be a broken test rather than broken behaviour:
 `@typescript-eslint/recommended`, which is not resolvable (the plugin form needs
 a `plugin:` prefix), so `npm run lint` failed instantly and `npm run validate`
 could never pass. The first real run reported 74 problems. Most are
-`no-explicit-any`, a separate typing project left deliberately visible. Two were
+`no-explicit-any`, a separate typing project left visible at the time and finished
+in December 2026: lint now reports no problems. Two were
 worth chasing: a byte-order mark at the top of `api-keys.ts` (removed), and a
 `while (true)` in the batch translator, which on inspection is a correct worker
 pool with a guaranteed break, so it stays.

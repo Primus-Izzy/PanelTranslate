@@ -4,9 +4,7 @@ import { defineConfig } from '@playwright/test';
 // The spec manages its own persistent context and fixture web server.
 export default defineConfig({
   testDir: './tests/e2e',
-  // Only the Playwright spec. tests/e2e also holds basic-translation.test.ts,
-  // a Jest-style file that Playwright's default testMatch would pick up and
-  // fail to collect on its `@jest/globals` import, taking the whole run down.
+  // Build first (npm run build): the spec loads the extension from dist/.
   testMatch: '**/*.spec.ts',
   fullyParallel: false,
   workers: 1,
