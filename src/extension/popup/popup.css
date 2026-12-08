@@ -7,7 +7,8 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
   line-height: 1.4;
   color: #333;
@@ -94,7 +95,7 @@ body {
 }
 
 .notification-success {
-  border-left: 4px solid #4CAF50;
+  border-left: 4px solid #4caf50;
 }
 
 .notification-error {
@@ -157,7 +158,7 @@ section {
 }
 
 .page-status.enabled {
-  color: #4CAF50;
+  color: #4caf50;
 }
 
 .page-status.disabled {
@@ -221,7 +222,7 @@ section {
   cursor: pointer;
 }
 
-.setting-label input[type="checkbox"] {
+.setting-label input[type='checkbox'] {
   margin-right: 8px;
 }
 
@@ -319,7 +320,7 @@ section {
 }
 
 .usage-fill {
-  background: linear-gradient(90deg, #4CAF50 0%, #ffeb3b 80%, #f44336 100%);
+  background: linear-gradient(90deg, #4caf50 0%, #ffeb3b 80%, #f44336 100%);
   height: 100%;
   border-radius: 10px;
   transition: width 0.3s ease;
@@ -408,11 +409,11 @@ section {
     width: 100%;
     min-width: 280px;
   }
-  
+
   .action-buttons {
     flex-direction: column;
   }
-  
+
   .action-button {
     width: 100%;
   }
@@ -425,7 +426,7 @@ section {
 }
 
 .loading::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 50%;
   left: 50%;
@@ -439,8 +440,12 @@ section {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Focus styles for accessibility */
@@ -457,11 +462,11 @@ input:focus {
     background: #1a1a1a;
     color: #e0e0e0;
   }
-  
+
   .popup-header {
     background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
   }
-  
+
   .page-info,
   .stats-content,
   .usage-content,
@@ -470,24 +475,24 @@ input:focus {
     border-color: #4a5568;
     color: #e0e0e0;
   }
-  
+
   .setting-select {
     background: #2d3748;
     border-color: #4a5568;
     color: #e0e0e0;
   }
-  
+
   .section-toggle {
     background: #2d3748;
     border-color: #4a5568;
     color: #e0e0e0;
   }
-  
+
   .popup-footer {
     background: #2d3748;
     border-color: #4a5568;
   }
-  
+
   .notification {
     background: #2d3748;
     border-color: #4a5568;

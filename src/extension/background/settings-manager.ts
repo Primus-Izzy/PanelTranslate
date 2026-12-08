@@ -1,4 +1,10 @@
-import { UserSettings, RateLimitSettings, PrivacySettings, KeyboardShortcuts, SessionSettings } from '@core/types';
+import {
+  UserSettings,
+  RateLimitSettings,
+  PrivacySettings,
+  KeyboardShortcuts,
+  SessionSettings,
+} from '@core/types';
 
 /** One day's usage counters, stored under usage_<yyyy-mm-dd>. */
 export interface DailyUsage {
@@ -23,7 +29,7 @@ export class SettingsManager {
       const defaultSettings = this.getDefaultSettings();
       this.settings = {
         ...defaultSettings,
-        ...(storedSettings as Partial<UserSettings>)
+        ...(storedSettings as Partial<UserSettings>),
       } as UserSettings;
 
       await this.applyOneTimeMigrations();
@@ -51,20 +57,20 @@ export class SettingsManager {
 
     this.settings = {
       ...this.settings!,
-      ...partialSettings
+      ...partialSettings,
     };
 
     try {
       await chrome.storage.sync.set({
-        [this.STORAGE_KEY]: this.settings
+        [this.STORAGE_KEY]: this.settings,
       });
 
       console.log('Settings updated:', partialSettings);
-      
+
       // Notify other parts of the extension about settings change
       chrome.runtime.sendMessage({
         type: 'SETTINGS_CHANGED',
-        payload: { settings: this.settings }
+        payload: { settings: this.settings },
       });
     } catch (error) {
       console.error('Failed to save settings:', error);
@@ -74,12 +80,12 @@ export class SettingsManager {
 
   async resetSettings(): Promise<void> {
     this.settings = this.getDefaultSettings();
-    
+
     try {
       await chrome.storage.sync.set({
-        [this.STORAGE_KEY]: this.settings
+        [this.STORAGE_KEY]: this.settings,
       });
-      
+
       console.log('Settings reset to defaults');
     } catch (error) {
       console.error('Failed to reset settings:', error);
@@ -95,10 +101,10 @@ export class SettingsManager {
   async importSettings(settingsJson: string): Promise<void> {
     try {
       const importedSettings = JSON.parse(settingsJson) as Partial<UserSettings>;
-      
+
       // Validate imported settings
       const validatedSettings = this.validateSettings(importedSettings);
-      
+
       await this.updateSettings(validatedSettings);
       console.log('Settings imported successfully');
     } catch (error) {
@@ -113,17 +119,20 @@ export class SettingsManager {
     return siteSettings[hostname] || {};
   }
 
-  async updateSiteSettings(hostname: string, siteSettings: Partial<SessionSettings>): Promise<void> {
+  async updateSiteSettings(
+    hostname: string,
+    siteSettings: Partial<SessionSettings>
+  ): Promise<void> {
     const settings = await this.getSettings();
     const allSiteSettings = settings.siteSpecificSettings || {};
-    
+
     allSiteSettings[hostname] = {
       ...allSiteSettings[hostname],
-      ...siteSettings
+      ...siteSettings,
     };
 
     await this.updateSettings({
-      siteSpecificSettings: allSiteSettings
+      siteSpecificSettings: allSiteSettings,
     });
   }
 
@@ -150,7 +159,7 @@ export class SettingsManager {
       if (this.settings.privacySettings?.saveTranslationHistory) {
         this.settings.privacySettings = {
           ...this.settings.privacySettings,
-          saveTranslationHistory: false
+          saveTranslationHistory: false,
         };
         changed = true;
       }
@@ -174,7 +183,7 @@ export class SettingsManager {
       dailyLimit: 100,
       monthlyLimit: 3000,
       requestsPerMinute: 10,
-      charactersPerDay: 50000
+      charactersPerDay: 50000,
     };
 
     const defaultPrivacySettings: PrivacySettings = {
@@ -183,14 +192,14 @@ export class SettingsManager {
       shareUsageData: false,
       enableTelemetry: false,
       cacheTranslations: true,
-      cacheDuration: 7 // days
+      cacheDuration: 7, // days
     };
 
     const defaultKeyboardShortcuts: KeyboardShortcuts = {
       toggleAutoTranslate: 'Ctrl+Shift+A',
       translateCurrentImage: 'Ctrl+Shift+T',
       showHideOriginal: 'Ctrl+Shift+O',
-      openSettings: 'Ctrl+Shift+S'
+      openSettings: 'Ctrl+Shift+S',
     };
 
     return {
@@ -210,7 +219,7 @@ export class SettingsManager {
         opacity: 0.9,
         backgroundColor: '#ffffff',
         textColor: '#000000',
-        fontScale: 1
+        fontScale: 1,
       },
       rateLimits: defaultRateLimits,
       privacySettings: defaultPrivacySettings,
@@ -224,7 +233,7 @@ export class SettingsManager {
           renderingTime: 0,
           totalProcessingTime: 0,
           memoryUsage: 0,
-          cacheHitRate: 0
+          cacheHitRate: 0,
         },
         overall: {
           ocrAccuracy: 0,
@@ -232,10 +241,10 @@ export class SettingsManager {
           renderingTime: 0,
           totalProcessingTime: 0,
           memoryUsage: 0,
-          cacheHitRate: 0
+          cacheHitRate: 0,
         },
-        lastUpdated: new Date()
-      }
+        lastUpdated: new Date(),
+      },
     };
   }
 
@@ -253,8 +262,10 @@ export class SettingsManager {
     }
 
     // Validate provider
-    if (settings.preferredProvider && 
-        ['google', 'deepl', 'custom_llm', 'offline'].includes(settings.preferredProvider)) {
+    if (
+      settings.preferredProvider &&
+      ['google', 'deepl', 'custom_llm', 'offline'].includes(settings.preferredProvider)
+    ) {
       validated.preferredProvider = settings.preferredProvider;
     }
 
@@ -262,7 +273,7 @@ export class SettingsManager {
     if (settings.overlaySettings && typeof settings.overlaySettings === 'object') {
       validated.overlaySettings = {
         ...this.getDefaultSettings().overlaySettings,
-        ...settings.overlaySettings
+        ...settings.overlaySettings,
       };
     }
 
@@ -272,7 +283,7 @@ export class SettingsManager {
         dailyLimit: Math.max(0, settings.rateLimits.dailyLimit || 100),
         monthlyLimit: Math.max(0, settings.rateLimits.monthlyLimit || 3000),
         requestsPerMinute: Math.max(1, settings.rateLimits.requestsPerMinute || 10),
-        charactersPerDay: Math.max(0, settings.rateLimits.charactersPerDay || 50000)
+        charactersPerDay: Math.max(0, settings.rateLimits.charactersPerDay || 50000),
       };
     }
 
@@ -283,14 +294,14 @@ export class SettingsManager {
         shareUsageData: Boolean(settings.privacySettings.shareUsageData),
         enableTelemetry: Boolean(settings.privacySettings.enableTelemetry),
         cacheTranslations: Boolean(settings.privacySettings.cacheTranslations),
-        cacheDuration: Math.max(1, settings.privacySettings.cacheDuration || 7)
+        cacheDuration: Math.max(1, settings.privacySettings.cacheDuration || 7),
       };
     }
 
     // Validate auto-translate sites
     if (Array.isArray(settings.autoTranslateSites)) {
       validated.autoTranslateSites = settings.autoTranslateSites.filter(
-        site => typeof site === 'string' && site.length > 0
+        (site) => typeof site === 'string' && site.length > 0
       );
     }
 
@@ -299,9 +310,9 @@ export class SettingsManager {
 
   async migrateSettings(oldVersion: string, newVersion: string): Promise<void> {
     console.log(`Migrating settings from ${oldVersion} to ${newVersion}`);
-    
+
     const settings = await this.getSettings();
-    
+
     // Add migration logic here for future versions
     if (oldVersion < '1.0.0') {
       // Example migration: add new default settings
@@ -313,7 +324,7 @@ export class SettingsManager {
             renderingTime: 0,
             totalProcessingTime: 0,
             memoryUsage: 0,
-            cacheHitRate: 0
+            cacheHitRate: 0,
           },
           overall: {
             ocrAccuracy: 0,
@@ -321,13 +332,13 @@ export class SettingsManager {
             renderingTime: 0,
             totalProcessingTime: 0,
             memoryUsage: 0,
-            cacheHitRate: 0
+            cacheHitRate: 0,
           },
-          lastUpdated: new Date()
+          lastUpdated: new Date(),
         };
       }
     }
-    
+
     await this.updateSettings(settings);
     console.log('Settings migration completed');
   }
@@ -345,25 +356,25 @@ export class SettingsManager {
   private async writeUsageIncrement(type: 'translation' | 'ocr' | 'api_call'): Promise<void> {
     const today = new Date().toISOString().split('T')[0];
     const usageKey = `usage_${today}`;
-    
+
     try {
       const result = await chrome.storage.local.get(usageKey);
       const usage = {
         translations: 0,
         ocr: 0,
         api_calls: 0,
-        ...(result[usageKey] || {})
+        ...(result[usageKey] || {}),
       };
 
       const usageKeyMap: Record<typeof type, 'translations' | 'ocr' | 'api_calls'> = {
         translation: 'translations',
         ocr: 'ocr',
-        api_call: 'api_calls'
+        api_call: 'api_calls',
       };
 
       const metricKey = usageKeyMap[type];
       usage[metricKey] = (Number(usage[metricKey]) || 0) + 1;
-      
+
       await chrome.storage.local.set({ [usageKey]: usage });
     } catch (error) {
       console.error('Failed to update usage counter:', error);
@@ -373,7 +384,7 @@ export class SettingsManager {
   async getUsageStats(): Promise<DailyUsage> {
     const today = new Date().toISOString().split('T')[0];
     const usageKey = `usage_${today}`;
-    
+
     try {
       const result = await chrome.storage.local.get(usageKey);
       return result[usageKey] || { translations: 0, ocr: 0, api_calls: 0 };
@@ -386,8 +397,8 @@ export class SettingsManager {
   async clearUsageHistory(): Promise<void> {
     try {
       const allKeys = await chrome.storage.local.get();
-      const usageKeys = Object.keys(allKeys).filter(key => key.startsWith('usage_'));
-      
+      const usageKeys = Object.keys(allKeys).filter((key) => key.startsWith('usage_'));
+
       await chrome.storage.local.remove(usageKeys);
       console.log(`Cleared ${usageKeys.length} usage history entries`);
     } catch (error) {

@@ -1,7 +1,7 @@
 import { ExtensionMessage } from '@core/types';
 
 export type MessageHandler = (
-  message: ExtensionMessage, 
+  message: ExtensionMessage,
   sender: chrome.runtime.MessageSender,
   sendResponse?: (response?: unknown) => void
 ) => unknown;
@@ -27,12 +27,12 @@ export class MessageRouter {
   }
 
   async route(
-    message: ExtensionMessage, 
+    message: ExtensionMessage,
     sender: chrome.runtime.MessageSender,
     sendResponse?: (response?: unknown) => void
   ): Promise<unknown> {
     const handlers = this.handlers.get(message.type);
-    
+
     if (!handlers || handlers.length === 0) {
       console.warn(`No handlers registered for message type: ${message.type}`);
       if (sendResponse) {
@@ -44,13 +44,13 @@ export class MessageRouter {
     try {
       // Execute all handlers in parallel
       const results = await Promise.allSettled(
-        handlers.map(handler => handler(message, sender, sendResponse))
+        handlers.map((handler) => handler(message, sender, sendResponse))
       );
 
       // Combine successful results
       const successfulResults = results
-        .filter(result => result.status === 'fulfilled')
-        .map(result => (result as PromiseFulfilledResult<unknown>).value);
+        .filter((result) => result.status === 'fulfilled')
+        .map((result) => (result as PromiseFulfilledResult<unknown>).value);
 
       const hasSuccessfulResults = successfulResults.length > 0;
       const shouldReturnArray = handlers.length > 1;
@@ -63,9 +63,7 @@ export class MessageRouter {
         return errorResponse;
       }
 
-      const responsePayload = shouldReturnArray
-        ? successfulResults
-        : successfulResults[0];
+      const responsePayload = shouldReturnArray ? successfulResults : successfulResults[0];
 
       if (sendResponse) {
         sendResponse(responsePayload);

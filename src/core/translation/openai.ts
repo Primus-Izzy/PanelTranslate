@@ -225,7 +225,8 @@ export class OpenAIProvider implements TranslationProviderInterface {
 
   async translate(text: string, from: Language, to: Language): Promise<Translation> {
     const startTime = Date.now();
-    const sourceHint = from === 'auto' ? 'Detect the source language.' : `Source language: ${from}.`;
+    const sourceHint =
+      from === 'auto' ? 'Detect the source language.' : `Source language: ${from}.`;
 
     const result = await callOpenAIWithFallback(this.apiKey, this.model, [
       {
@@ -254,7 +255,31 @@ export class OpenAIProvider implements TranslationProviderInterface {
 
   getSupportedLanguages(): Language[] {
     // Not list-constrained; expose the common set the UI offers.
-    return ['en', 'ja', 'ko', 'zh', 'zh-cn', 'zh-tw', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'pl', 'nl', 'yo', 'ig', 'ha'];
+    return [
+      'en',
+      'ja',
+      'ko',
+      'zh',
+      'zh-cn',
+      'zh-tw',
+      'es',
+      'fr',
+      'de',
+      'pt',
+      'it',
+      'ru',
+      'ar',
+      'hi',
+      'id',
+      'vi',
+      'th',
+      'tr',
+      'pl',
+      'nl',
+      'yo',
+      'ig',
+      'ha',
+    ];
   }
 
   async isAvailable(): Promise<boolean> {

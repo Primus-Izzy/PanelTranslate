@@ -236,7 +236,8 @@ export class GeminiProvider implements TranslationProviderInterface {
 
   async translate(text: string, from: Language, to: Language): Promise<Translation> {
     const startTime = Date.now();
-    const sourceHint = from === 'auto' ? 'Detect the source language.' : `Source language: ${from}.`;
+    const sourceHint =
+      from === 'auto' ? 'Detect the source language.' : `Source language: ${from}.`;
     const result = await callGeminiWithFallback(this.apiKey, this.model, {
       contents: [
         {
@@ -270,7 +271,31 @@ export class GeminiProvider implements TranslationProviderInterface {
 
   getSupportedLanguages(): Language[] {
     // Gemini is not list-constrained; expose the common set the UI offers.
-    return ['en', 'ja', 'ko', 'zh', 'zh-cn', 'zh-tw', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'pl', 'nl', 'yo', 'ig', 'ha'];
+    return [
+      'en',
+      'ja',
+      'ko',
+      'zh',
+      'zh-cn',
+      'zh-tw',
+      'es',
+      'fr',
+      'de',
+      'pt',
+      'it',
+      'ru',
+      'ar',
+      'hi',
+      'id',
+      'vi',
+      'th',
+      'tr',
+      'pl',
+      'nl',
+      'yo',
+      'ig',
+      'ha',
+    ];
   }
 
   async isAvailable(): Promise<boolean> {

@@ -46,7 +46,7 @@ export class CostOptimizer {
       batchSize: 5,
       minOcrConfidence: 0.7,
       skipDuplicateText: true,
-      ...config
+      ...config,
     };
 
     this.metrics = this.loadMetrics();
@@ -72,7 +72,7 @@ export class CostOptimizer {
       totalCost: 0,
       charactersSaved: 0,
       requestsSaved: 0,
-      lastReset: new Date()
+      lastReset: new Date(),
     };
 
     const storage = this.getStorage();
@@ -109,7 +109,6 @@ export class CostOptimizer {
     return { ...defaultMetrics };
   }
 
-
   private saveMetrics(): void {
     this.memoryMetrics = { ...this.metrics };
 
@@ -123,7 +122,7 @@ export class CostOptimizer {
         'paneltranslate_cost_metrics',
         JSON.stringify({
           ...this.metrics,
-          lastReset: this.metrics.lastReset.toISOString()
+          lastReset: this.metrics.lastReset.toISOString(),
         })
       );
     } catch (error) {
@@ -143,7 +142,10 @@ export class CostOptimizer {
       return false;
     }
 
-    if (this.metrics.dailyCharacters + text.length > this.config.maxCharactersPerRequest * this.config.maxDailyTranslations) {
+    if (
+      this.metrics.dailyCharacters + text.length >
+      this.config.maxCharactersPerRequest * this.config.maxDailyTranslations
+    ) {
       console.warn('Daily character limit approaching');
       return false;
     }
@@ -168,7 +170,7 @@ export class CostOptimizer {
 
     const cacheKey = this.getCacheKey(text, from, to);
     const cached = this.textCache.get(cacheKey);
-    
+
     if (!cached) return false;
 
     // Check if cache is still valid
@@ -187,8 +189,11 @@ export class CostOptimizer {
 
     const cacheKey = this.getCacheKey(text, from, to);
     const cached = this.textCache.get(cacheKey);
-    
-    if (cached && Date.now() - cached.timestamp <= this.config.cacheDurationDays * 24 * 60 * 60 * 1000) {
+
+    if (
+      cached &&
+      Date.now() - cached.timestamp <= this.config.cacheDurationDays * 24 * 60 * 60 * 1000
+    ) {
       this.metrics.charactersSaved += text.length;
       this.metrics.requestsSaved += 1;
       this.saveMetrics();
@@ -205,7 +210,7 @@ export class CostOptimizer {
     const cacheKey = this.getCacheKey(text, from, to);
     this.textCache.set(cacheKey, {
       translation,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
 
     // Limit cache size (keep most recent 1000 entries)
@@ -223,7 +228,7 @@ export class CostOptimizer {
       return [];
     }
 
-    return texts.map(text => {
+    return texts.map((text) => {
       if (typeof text !== 'string') {
         return '';
       }
@@ -231,7 +236,6 @@ export class CostOptimizer {
       return text.trim();
     });
   }
-
 
   // Rate-limited request queue
   async queueRequest<T>(requestFn: () => Promise<T>): Promise<T> {
@@ -260,15 +264,15 @@ export class CostOptimizer {
       // Rate limiting: ensure minimum time between requests
       const minInterval = 60000 / this.config.requestsPerMinute; // milliseconds per request
       const timeSinceLastRequest = Date.now() - this.lastRequestTime;
-      
+
       if (timeSinceLastRequest < minInterval) {
-        await new Promise(resolve => setTimeout(resolve, minInterval - timeSinceLastRequest));
+        await new Promise((resolve) => setTimeout(resolve, minInterval - timeSinceLastRequest));
       }
 
       // Process batch of requests
       const batch = this.requestQueue.splice(0, this.config.concurrentTranslations);
-      const promises = batch.map(requestFn => requestFn());
-      
+      const promises = batch.map((requestFn) => requestFn());
+
       try {
         await Promise.all(promises);
       } catch (error) {
@@ -380,7 +384,7 @@ export class CostOptimizer {
   cleanupCache(): void {
     const maxAge = this.config.cacheDurationDays * 24 * 60 * 60 * 1000;
     const now = Date.now();
-    
+
     for (const [key, value] of this.textCache.entries()) {
       if (now - value.timestamp > maxAge) {
         this.textCache.delete(key);
@@ -391,19 +395,22 @@ export class CostOptimizer {
   // Get optimization recommendations
   getOptimizationTips(): string[] {
     const tips: string[] = [];
-    
+
     if (!this.config.enableCache) {
       tips.push('Enable translation caching to avoid re-translating the same text');
     }
-    
+
     if (this.config.batchSize < 5) {
       tips.push('Increase batch size to reduce API calls');
     }
-    
-    if (this.metrics.dailyCharacters > this.config.maxCharactersPerRequest * this.config.maxDailyTranslations * 0.8) {
+
+    if (
+      this.metrics.dailyCharacters >
+      this.config.maxCharactersPerRequest * this.config.maxDailyTranslations * 0.8
+    ) {
       tips.push('Approaching daily character limit - consider increasing OCR confidence threshold');
     }
-    
+
     if (this.metrics.requestsSaved < this.metrics.dailyRequests * 0.3) {
       tips.push('Cache hit rate is low - consider increasing cache duration');
     }
@@ -424,5 +431,5 @@ export const costOptimizer = new CostOptimizer({
   concurrentTranslations: 3,
   batchSize: 5,
   minOcrConfidence: 0.7,
-  skipDuplicateText: true
+  skipDuplicateText: true,
 });

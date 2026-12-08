@@ -282,7 +282,7 @@
 }
 
 .paneltranslate-image-translated::after {
-  content: "✓" !important;
+  content: '✓' !important;
   position: absolute !important;
   top: 8px !important;
   right: 8px !important;
@@ -356,39 +356,52 @@
 
 /* Animations */
 @keyframes paneltranslate-spin {
-  0% { transform: rotate(0deg) !important; }
-  100% { transform: rotate(360deg) !important; }
+  0% {
+    transform: rotate(0deg) !important;
+  }
+  100% {
+    transform: rotate(360deg) !important;
+  }
 }
 
 @keyframes paneltranslate-fade-in {
-  from { 
-    opacity: 0 !important; 
-    transform: scale(0.9) !important; 
+  from {
+    opacity: 0 !important;
+    transform: scale(0.9) !important;
   }
-  to { 
-    opacity: 1 !important; 
-    transform: scale(1) !important; 
+  to {
+    opacity: 1 !important;
+    transform: scale(1) !important;
   }
 }
 
 @keyframes paneltranslate-fade-out {
-  0%, 70% { opacity: 1 !important; }
-  100% { opacity: 0 !important; }
+  0%,
+  70% {
+    opacity: 1 !important;
+  }
+  100% {
+    opacity: 0 !important;
+  }
 }
 
 @keyframes paneltranslate-slide-down {
-  from { transform: translateY(-100%) !important; }
-  to { transform: translateY(0) !important; }
+  from {
+    transform: translateY(-100%) !important;
+  }
+  to {
+    transform: translateY(0) !important;
+  }
 }
 
 @keyframes paneltranslate-slide-in {
-  from { 
-    transform: translateX(100%) !important; 
-    opacity: 0 !important; 
+  from {
+    transform: translateX(100%) !important;
+    opacity: 0 !important;
   }
-  to { 
-    transform: translateX(0) !important; 
-    opacity: 1 !important; 
+  to {
+    transform: translateX(0) !important;
+    opacity: 1 !important;
   }
 }
 
@@ -398,7 +411,7 @@
   .paneltranslate-complete {
     border: 2px solid white !important;
   }
-  
+
   .paneltranslate-notification-bar {
     border-bottom: 2px solid white !important;
   }
@@ -411,7 +424,7 @@
     border: 2px solid white !important;
     border-radius: 50% !important;
   }
-  
+
   .paneltranslate-indicator,
   .paneltranslate-complete,
   .paneltranslate-notification-bar,
@@ -419,7 +432,7 @@
   .paneltranslate-error {
     animation: none !important;
   }
-  
+
   .paneltranslate-progress-fill {
     transition: none !important;
   }
@@ -431,39 +444,39 @@
     background: #2d3748 !important;
     color: #e2e8f0 !important;
   }
-  
+
   .paneltranslate-progress-title {
     color: #e2e8f0 !important;
   }
-  
+
   .paneltranslate-progress-message {
     color: #a0aec0 !important;
   }
-  
+
   .paneltranslate-progress-bar {
     background: #4a5568 !important;
   }
-  
+
   .paneltranslate-language-selector {
     background: #2d3748 !important;
     color: #e2e8f0 !important;
   }
-  
+
   .paneltranslate-selector-title {
     color: #e2e8f0 !important;
   }
-  
+
   .paneltranslate-language-select {
     background: #4a5568 !important;
     border-color: #718096 !important;
     color: #e2e8f0 !important;
   }
-  
+
   .paneltranslate-error {
     background: #2d3748 !important;
     color: #e2e8f0 !important;
   }
-  
+
   .paneltranslate-error-message {
     color: #a0aec0 !important;
   }
@@ -475,24 +488,24 @@
     padding: 8px 12px !important;
     font-size: 12px !important;
   }
-  
+
   .paneltranslate-notification-content {
     flex-direction: column !important;
     gap: 8px !important;
     align-items: flex-start !important;
   }
-  
+
   .paneltranslate-progress-card {
     margin: 16px !important;
     min-width: auto !important;
   }
-  
+
   .paneltranslate-error {
     left: 16px !important;
     right: 16px !important;
     max-width: none !important;
   }
-  
+
   .paneltranslate-language-selector {
     left: 16px !important;
     right: 16px !important;

@@ -47,11 +47,7 @@ export function isAnthropicModelMissing(error: unknown): boolean {
   return /not_found_error|model:|does not exist/i.test(error.message);
 }
 
-async function callAnthropic(
-  apiKey: string,
-  model: string,
-  content: unknown[]
-): Promise<string> {
+async function callAnthropic(apiKey: string, model: string, content: unknown[]): Promise<string> {
   const response = await fetchWithRetry(`${ANTHROPIC_BASE}/messages`, {
     method: 'POST',
     headers: {
@@ -85,7 +81,9 @@ async function callAnthropic(
   const data = await response.json();
   const text = Array.isArray(data?.content)
     ? data.content
-        .map((part: { type?: string; text?: string }) => (part?.type === 'text' ? part.text ?? '' : ''))
+        .map((part: { type?: string; text?: string }) =>
+          part?.type === 'text' ? (part.text ?? '') : ''
+        )
         .join('')
     : '';
   if (!text.trim()) {
@@ -243,7 +241,8 @@ export class AnthropicProvider implements TranslationProviderInterface {
 
   async translate(text: string, from: Language, to: Language): Promise<Translation> {
     const startTime = Date.now();
-    const sourceHint = from === 'auto' ? 'Detect the source language.' : `Source language: ${from}.`;
+    const sourceHint =
+      from === 'auto' ? 'Detect the source language.' : `Source language: ${from}.`;
 
     const result = await callAnthropicWithFallback(this.apiKey, this.model, [
       {
@@ -272,7 +271,31 @@ export class AnthropicProvider implements TranslationProviderInterface {
 
   getSupportedLanguages(): Language[] {
     // Not list-constrained; expose the common set the UI offers.
-    return ['en', 'ja', 'ko', 'zh', 'zh-cn', 'zh-tw', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'pl', 'nl', 'yo', 'ig', 'ha'];
+    return [
+      'en',
+      'ja',
+      'ko',
+      'zh',
+      'zh-cn',
+      'zh-tw',
+      'es',
+      'fr',
+      'de',
+      'pt',
+      'it',
+      'ru',
+      'ar',
+      'hi',
+      'id',
+      'vi',
+      'th',
+      'tr',
+      'pl',
+      'nl',
+      'yo',
+      'ig',
+      'ha',
+    ];
   }
 
   async isAvailable(): Promise<boolean> {

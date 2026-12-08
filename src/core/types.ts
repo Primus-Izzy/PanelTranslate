@@ -43,9 +43,7 @@ export type EngineMode = 'classic' | 'ai';
 
 /** Where the pixels for a translation request come from. Never raw pixel data:
  *  pixels do not survive chrome message serialization and bloat the channel. */
-export type ImageSource =
-  | { kind: 'url'; url: string }
-  | { kind: 'dataUrl'; dataUrl: string };
+export type ImageSource = { kind: 'url'; url: string } | { kind: 'dataUrl'; dataUrl: string };
 
 export interface HistoryEntry {
   id: string;
@@ -342,7 +340,7 @@ export interface PerformanceStats {
 }
 
 // Event types for the extension
-export type ExtensionEventType = 
+export type ExtensionEventType =
   | 'TRANSLATE_IMAGE'
   | 'TRANSLATION_COMPLETE'
   | 'SETTINGS_UPDATE'
@@ -396,9 +394,3 @@ export interface UsageStatsResponse extends APIResponse {
     };
   };
 }
-
-
-
-
-
-

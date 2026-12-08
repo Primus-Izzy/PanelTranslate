@@ -59,7 +59,7 @@ export class ErrorReporter {
       includeSystemInfo: true,
       maxReportsPerSession: 10,
       rateLimitWindow: 60000, // 1 minute
-      ...config
+      ...config,
     };
 
     this.sessionId = this.generateSessionId();
@@ -80,7 +80,7 @@ export class ErrorReporter {
       this.captureError(new Error(event.message), 'global', 'unhandled_error', {
         filename: event.filename,
         lineno: event.lineno,
-        colno: event.colno
+        colno: event.colno,
       });
     }) as never);
 
@@ -117,7 +117,7 @@ export class ErrorReporter {
     const errorKey = `${error.name}:${component}:${action}`;
     const now = Date.now();
     const lastReport = this.lastReportTime.get(errorKey) || 0;
-    
+
     if (now - lastReport < this.config.rateLimitWindow) {
       return '';
     }
@@ -138,7 +138,7 @@ export class ErrorReporter {
       error: {
         name: error.name,
         message: error.message,
-        stack: error.stack
+        stack: error.stack,
       },
       context: {
         component,
@@ -149,15 +149,15 @@ export class ErrorReporter {
         userAgent: includeSystemInfo ? navigator.userAgent : '[withheld]',
         extensionVersion: includeSystemInfo ? this.getExtensionVersion() : '[withheld]',
         url: includeSystemInfo ? globalThis.location?.href : undefined,
-        settings: includeUserData ? await this.getSanitizedSettings() : undefined
+        settings: includeUserData ? await this.getSanitizedSettings() : undefined,
       },
       metadata: {
         sessionId: this.sessionId,
-        additionalInfo
+        additionalInfo,
       },
       severity,
       category,
-      resolved: false
+      resolved: false,
     };
 
     // Store report
@@ -169,7 +169,7 @@ export class ErrorReporter {
     trackError(error, `${component}:${action}`, {
       reportId,
       severity,
-      category
+      category,
     });
 
     // Auto-report if enabled
@@ -185,7 +185,7 @@ export class ErrorReporter {
     // (UIController.showError, .paneltranslate-error in content.css).
 
     console.error(`[PanelTranslate Error] ${component}:${action}`, error, { reportId });
-    
+
     return reportId;
   }
 
@@ -195,9 +195,11 @@ export class ErrorReporter {
 
   private determineSeverity(error: Error, component: string): ErrorReport['severity'] {
     // Critical errors that break core functionality
-    if (error.name === 'ChunkLoadError' || 
-        error.message.includes('Extension context invalidated') ||
-        component === 'background' && error.message.includes('storage')) {
+    if (
+      error.name === 'ChunkLoadError' ||
+      error.message.includes('Extension context invalidated') ||
+      (component === 'background' && error.message.includes('storage'))
+    ) {
       return 'critical';
     }
 
@@ -218,20 +220,23 @@ export class ErrorReporter {
     if (component.includes('ocr') || error.message.includes('tesseract')) {
       return 'ocr';
     }
-    
+
     if (component.includes('translation') || error.message.includes('translate')) {
       return 'translation';
     }
-    
+
     if (component.includes('ui') || component.includes('popup') || component.includes('content')) {
       return 'ui';
     }
-    
-    if (error.message.includes('fetch') || error.message.includes('network') || 
-        error.name === 'NetworkError') {
+
+    if (
+      error.message.includes('fetch') ||
+      error.message.includes('network') ||
+      error.name === 'NetworkError'
+    ) {
       return 'network';
     }
-    
+
     if (error.message.includes('storage') || component.includes('storage')) {
       return 'storage';
     }
@@ -251,13 +256,13 @@ export class ErrorReporter {
     try {
       const result = await chrome.storage.sync.get('userSettings');
       const settings = result.userSettings || {};
-      
+
       // Remove sensitive data
       const sanitized = { ...settings };
       delete sanitized.googleApiKey;
       delete sanitized.deeplApiKey;
       delete sanitized.userId;
-      
+
       return sanitized;
     } catch {
       return {};
@@ -266,7 +271,10 @@ export class ErrorReporter {
 
   /** An error_report message from another extension context; every field is checked before use. */
   private handleRemoteError(errorData: unknown): void {
-    const data = errorData !== null && typeof errorData === 'object' ? (errorData as Record<string, unknown>) : {};
+    const data =
+      errorData !== null && typeof errorData === 'object'
+        ? (errorData as Record<string, unknown>)
+        : {};
     const text = (value: unknown, fallback: string): string =>
       typeof value === 'string' && value ? value : fallback;
 
@@ -275,19 +283,25 @@ export class ErrorReporter {
     if (typeof data.stack === 'string') {
       error.stack = data.stack;
     }
-    const metadata = data.metadata !== null && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
-      ? (data.metadata as Record<string, unknown>)
-      : undefined;
+    const metadata =
+      data.metadata !== null && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
+        ? (data.metadata as Record<string, unknown>)
+        : undefined;
 
-    this.captureError(error, text(data.component, 'unknown'), text(data.action, 'unknown'), metadata);
+    this.captureError(
+      error,
+      text(data.component, 'unknown'),
+      text(data.action, 'unknown'),
+      metadata
+    );
   }
 
   private getUserFriendlyMessage(errorMessage: string): string {
     const friendlyMessages: Record<string, string> = {
-      'fetch': 'Network connection issue. Please check your internet connection.',
-      'translate': 'Translation service is temporarily unavailable.',
-      'tesseract': 'Text recognition failed. The image may be unclear or in an unsupported format.',
-      'storage': 'Unable to save settings. Please try again.',
+      fetch: 'Network connection issue. Please check your internet connection.',
+      translate: 'Translation service is temporarily unavailable.',
+      tesseract: 'Text recognition failed. The image may be unclear or in an unsupported format.',
+      storage: 'Unable to save settings. Please try again.',
       'context invalidated': 'Extension was updated. Please refresh the page.',
     };
 
@@ -309,13 +323,13 @@ export class ErrorReporter {
     try {
       // In a real implementation, this would send to your error reporting service
       // For now, we'll store it locally and log it
-      
+
       await this.storeReportLocally(report);
-      
+
       // Mark as submitted
       report.resolved = true;
       this.reports.set(reportId, report);
-      
+
       console.log('Error report submitted:', reportId, report);
       return true;
     } catch (error) {
@@ -328,13 +342,13 @@ export class ErrorReporter {
     try {
       const result = await chrome.storage.local.get('error_reports');
       const reports = result.error_reports || [];
-      
+
       // Keep only last 50 reports
       reports.push(report);
       if (reports.length > 50) {
         reports.splice(0, reports.length - 50);
       }
-      
+
       await chrome.storage.local.set({ error_reports: reports });
     } catch (error) {
       console.error('Failed to store error report locally:', error);
@@ -362,12 +376,12 @@ export class ErrorReporter {
   public async exportReports(): Promise<string> {
     const reports = this.getReports();
     const analytics = getAnalytics();
-    
+
     const exportData = {
       reports,
       analytics: analytics?.exportAnalytics(),
       timestamp: new Date().toISOString(),
-      sessionId: this.sessionId
+      sessionId: this.sessionId,
     };
 
     return JSON.stringify(exportData, null, 2);
@@ -382,7 +396,7 @@ export class ErrorReporter {
   ): Promise<string> {
     const error = new Error(`User reported issue: ${description}`);
     error.name = 'UserReportedIssue';
-    
+
     return await this.captureError(
       error,
       'user_report',

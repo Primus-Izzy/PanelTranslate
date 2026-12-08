@@ -3,7 +3,7 @@ export class UIController {
   private progressContainer: HTMLElement | null = null;
   private indicators = new Map<HTMLImageElement, HTMLElement>();
   private currentNotification: HTMLElement | null = null;
-  
+
   constructor() {
     this.createNotificationContainer();
     this.injectStyles();
@@ -12,21 +12,21 @@ export class UIController {
   showTranslationIndicator(img: HTMLImageElement): void {
     // Remove existing indicator
     this.hideTranslationIndicator(img);
-    
+
     const indicator = document.createElement('div');
     indicator.className = 'paneltranslate-indicator';
     indicator.innerHTML = `
       <div class="paneltranslate-spinner"></div>
       <span>Translating...</span>
     `;
-    
+
     // Position indicator over the image
     this.positionIndicator(indicator, img);
-    
+
     // Add to page
     document.body.appendChild(indicator);
     this.indicators.set(img, indicator);
-    
+
     // Update position on scroll/resize
     const updatePosition = () => this.positionIndicator(indicator, img);
     window.addEventListener('scroll', updatePosition);
@@ -80,16 +80,15 @@ export class UIController {
     document.body.appendChild(completeIndicator);
 
     // Auto-hide, with enough time to reach the Save button
-    setTimeout(() => {
-      completeIndicator.remove();
-    }, onSave ? 6000 : 3000);
+    setTimeout(
+      () => {
+        completeIndicator.remove();
+      },
+      onSave ? 6000 : 3000
+    );
   }
 
-  showError(
-    error: string,
-    code?: string,
-    action?: { label: string; onClick: () => void }
-  ): void {
+  showError(error: string, code?: string, action?: { label: string; onClick: () => void }): void {
     // Built with textContent, never innerHTML: error strings can contain
     // page-derived text (URLs, provider messages) and must render inert.
     const errorDiv = document.createElement('div');
@@ -145,15 +144,15 @@ export class UIController {
   showMessage(message: string, type: 'info' | 'success' | 'warning' = 'info'): void {
     const messageDiv = document.createElement('div');
     messageDiv.className = `paneltranslate-message paneltranslate-message-${type}`;
-    
+
     const icon = type === 'success' ? '✓' : type === 'warning' ? '⚠' : 'ℹ';
-    
+
     messageDiv.innerHTML = `
       <div class="paneltranslate-message-icon">${icon}</div>
       <div class="paneltranslate-message-text">${message}</div>
       <button class="paneltranslate-message-close" onclick="this.parentElement.remove()">×</button>
     `;
-    
+
     this.showNotification(messageDiv, type);
   }
 
@@ -161,7 +160,7 @@ export class UIController {
     if (!this.progressContainer) {
       this.createProgressContainer();
     }
-    
+
     if (this.progressContainer) {
       this.progressContainer.innerHTML = `
         <div class="paneltranslate-progress-content">
@@ -173,26 +172,32 @@ export class UIController {
         </div>
         <button class="paneltranslate-progress-close" onclick="this.parentElement.style.display='none'">×</button>
       `;
-      
+
       this.progressContainer.style.display = 'block';
     }
   }
 
   updateProgress(progress: number, message?: string): void {
     if (!this.progressContainer) return;
-    
-    const progressFill = this.progressContainer.querySelector('.paneltranslate-progress-fill') as HTMLElement;
-    const progressText = this.progressContainer.querySelector('.paneltranslate-progress-text') as HTMLElement;
-    const messageElement = this.progressContainer.querySelector('.paneltranslate-progress-message') as HTMLElement;
-    
+
+    const progressFill = this.progressContainer.querySelector(
+      '.paneltranslate-progress-fill'
+    ) as HTMLElement;
+    const progressText = this.progressContainer.querySelector(
+      '.paneltranslate-progress-text'
+    ) as HTMLElement;
+    const messageElement = this.progressContainer.querySelector(
+      '.paneltranslate-progress-message'
+    ) as HTMLElement;
+
     if (progressFill) {
       progressFill.style.width = `${progress}%`;
     }
-    
+
     if (progressText) {
       progressText.textContent = `${Math.round(progress)}%`;
     }
-    
+
     if (message && messageElement) {
       messageElement.textContent = message;
     }
@@ -220,20 +225,20 @@ export class UIController {
         </div>
       </div>
     `;
-    
+
     // Add event listeners
     const enableBtn = notification.querySelector('.paneltranslate-auto-enable') as HTMLElement;
     const dismissBtn = notification.querySelector('.paneltranslate-auto-dismiss') as HTMLElement;
-    
+
     enableBtn.onclick = () => {
       onEnable();
       notification.remove();
     };
-    
+
     dismissBtn.onclick = () => {
       notification.remove();
     };
-    
+
     // Show at top of page
     this.showNotification(notification, 'auto-translate', false);
   }
@@ -241,7 +246,7 @@ export class UIController {
   showLanguageSelector(onSelect: (language: string) => void): void {
     const selector = document.createElement('div');
     selector.className = 'paneltranslate-language-selector';
-    
+
     const languages = [
       { code: 'en', name: 'English' },
       { code: 'es', name: 'Spanish' },
@@ -250,13 +255,13 @@ export class UIController {
       { code: 'ja', name: 'Japanese' },
       { code: 'ko', name: 'Korean' },
       { code: 'zh', name: 'Chinese' },
-      { code: 'ru', name: 'Russian' }
+      { code: 'ru', name: 'Russian' },
     ];
-    
-    const languageOptions = languages.map(lang => 
-      `<option value="${lang.code}">${lang.name}</option>`
-    ).join('');
-    
+
+    const languageOptions = languages
+      .map((lang) => `<option value="${lang.code}">${lang.name}</option>`)
+      .join('');
+
     selector.innerHTML = `
       <div class="paneltranslate-selector-content">
         <div class="paneltranslate-selector-title">Select target language:</div>
@@ -269,21 +274,21 @@ export class UIController {
         </div>
       </div>
     `;
-    
+
     // Add event listeners
     const select = selector.querySelector('.paneltranslate-language-select') as HTMLSelectElement;
     const okBtn = selector.querySelector('.paneltranslate-selector-ok') as HTMLElement;
     const cancelBtn = selector.querySelector('.paneltranslate-selector-cancel') as HTMLElement;
-    
+
     okBtn.onclick = () => {
       onSelect(select.value);
       selector.remove();
     };
-    
+
     cancelBtn.onclick = () => {
       selector.remove();
     };
-    
+
     this.showNotification(selector, 'language-selector', false);
   }
 
@@ -297,7 +302,7 @@ export class UIController {
       z-index: 10000;
       pointer-events: none;
     `;
-    
+
     document.body.appendChild(this.notificationContainer);
   }
 
@@ -317,26 +322,26 @@ export class UIController {
       min-width: 300px;
       display: none;
     `;
-    
+
     document.body.appendChild(this.progressContainer);
   }
 
   private showNotification(element: HTMLElement, type: string, autoHide: boolean = true): void {
     if (!this.notificationContainer) return;
-    
+
     element.style.pointerEvents = 'auto';
     element.style.marginBottom = '10px';
-    
+
     // Add to container
     this.notificationContainer.appendChild(element);
-    
+
     // Auto-hide for certain types
     if (autoHide && (type === 'info' || type === 'success')) {
       setTimeout(() => {
         element.remove();
       }, 5000);
     }
-    
+
     // Store current notification reference
     if (type === 'auto-translate' || type === 'language-selector') {
       this.currentNotification = element;
@@ -347,7 +352,7 @@ export class UIController {
     const rect = img.getBoundingClientRect();
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
-    
+
     indicator.style.cssText = `
       position: absolute;
       top: ${rect.top + scrollTop + rect.height / 2}px;
@@ -368,7 +373,7 @@ export class UIController {
 
   private injectStyles(): void {
     if (document.querySelector('#paneltranslate-ui-styles')) return;
-    
+
     const styles = document.createElement('style');
     styles.id = 'paneltranslate-ui-styles';
     styles.textContent = `
@@ -576,23 +581,23 @@ export class UIController {
         cursor: pointer;
       }
     `;
-    
+
     document.head.appendChild(styles);
   }
 
   // Cleanup method
   destroy(): void {
-    this.indicators.forEach(indicator => indicator.remove());
+    this.indicators.forEach((indicator) => indicator.remove());
     this.indicators.clear();
-    
+
     if (this.notificationContainer) {
       this.notificationContainer.remove();
     }
-    
+
     if (this.progressContainer) {
       this.progressContainer.remove();
     }
-    
+
     const styles = document.querySelector('#paneltranslate-ui-styles');
     if (styles) {
       styles.remove();

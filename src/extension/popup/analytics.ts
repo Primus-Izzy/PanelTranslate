@@ -37,7 +37,7 @@ export class PopupAnalytics {
           </div>
           
           <div class="stat-item">
-            <span class="stat-value">${Math.round(stats.averageTranslationTime / 1000 * 10) / 10}s</span>
+            <span class="stat-value">${Math.round((stats.averageTranslationTime / 1000) * 10) / 10}s</span>
             <span class="stat-label">Avg Time</span>
           </div>
           
@@ -63,7 +63,7 @@ export class PopupAnalytics {
 
   private renderPopularLanguages(languagePairs: Record<string, number>): string {
     const sortedPairs = Object.entries(languagePairs)
-      .sort(([,a], [,b]) => b - a)
+      .sort(([, a], [, b]) => b - a)
       .slice(0, 3);
 
     if (sortedPairs.length === 0) {
@@ -71,28 +71,30 @@ export class PopupAnalytics {
     }
 
     const languageNames: Record<string, string> = {
-      'en': 'English',
-      'ja': 'Japanese',
-      'ko': 'Korean',
-      'zh': 'Chinese',
-      'es': 'Spanish',
-      'fr': 'French',
-      'de': 'German',
-      'auto': 'Auto-detect'
+      en: 'English',
+      ja: 'Japanese',
+      ko: 'Korean',
+      zh: 'Chinese',
+      es: 'Spanish',
+      fr: 'French',
+      de: 'German',
+      auto: 'Auto-detect',
     };
 
-    const items = sortedPairs.map(([pair, count]) => {
-      const [from, to] = pair.split('-');
-      const fromName = languageNames[from] || from;
-      const toName = languageNames[to] || to;
-      
-      return `
+    const items = sortedPairs
+      .map(([pair, count]) => {
+        const [from, to] = pair.split('-');
+        const fromName = languageNames[from] || from;
+        const toName = languageNames[to] || to;
+
+        return `
         <div class="language-pair-item">
           <span class="language-pair">${fromName} → ${toName}</span>
           <span class="usage-count">${count}</span>
         </div>
       `;
-    }).join('');
+      })
+      .join('');
 
     return `
       <div class="popular-languages">
@@ -121,10 +123,10 @@ export class PopupAnalytics {
     if (!this.analytics) return;
 
     const data = this.analytics.exportAnalytics();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { 
-      type: 'application/json' 
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: 'application/json',
     });
-    
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -152,9 +154,9 @@ export class PopupAnalytics {
     const notification = document.createElement('div');
     notification.className = `notification notification-${type}`;
     notification.textContent = message;
-    
+
     document.body.appendChild(notification);
-    
+
     setTimeout(() => {
       notification.remove();
     }, 3000);
@@ -182,11 +184,11 @@ export class PopupPerformanceMonitor {
     // Monitor popup loading performance
     if (performance.mark && performance.measure) {
       performance.mark('popup-start');
-      
+
       window.addEventListener('load', () => {
         performance.mark('popup-end');
         performance.measure('popup-load-time', 'popup-start', 'popup-end');
-        
+
         const measure = performance.getEntriesByName('popup-load-time')[0];
         if (measure) {
           this.analytics?.recordMetric('popup_load_time', measure.duration, 'ms');
@@ -205,7 +207,7 @@ export class PopupPerformanceMonitor {
       if (target.tagName === 'BUTTON' || target.closest('button')) {
         const buttonText = target.textContent?.trim() || 'unknown';
         this.analytics?.trackEvent('popup_interaction', 'ui', 'button_click', {
-          label: buttonText
+          label: buttonText,
         });
       }
     });

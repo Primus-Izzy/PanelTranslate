@@ -159,7 +159,10 @@ function showResult(regions: TextRegion[], translations: Translation[]): void {
   renderPairs(regions, translations);
   downloadBtn.hidden = false;
   translateBtn.disabled = false;
-  setStatus(`Translated ${translations.length} text region${translations.length === 1 ? '' : 's'}.`, 'success');
+  setStatus(
+    `Translated ${translations.length} text region${translations.length === 1 ? '' : 's'}.`,
+    'success'
+  );
 }
 
 async function classicTranslate(target: string): Promise<void> {

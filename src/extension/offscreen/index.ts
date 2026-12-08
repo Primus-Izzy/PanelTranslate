@@ -1,4 +1,10 @@
-import { ExtensionMessage, ImageSource, OcrRegionResult, TextRegion, Translation } from '@core/types';
+import {
+  ExtensionMessage,
+  ImageSource,
+  OcrRegionResult,
+  TextRegion,
+  Translation,
+} from '@core/types';
 import { TesseractOCREngine, DEFAULT_TESSDATA_URL } from '@core/ocr';
 import { drawTranslationsOnCanvas } from '@core/render-utils';
 import { payloadRecord, isImageSource } from '@core/message-payload';
@@ -53,7 +59,9 @@ function scheduleIdleShutdown(): void {
   }, IDLE_SHUTDOWN_MS);
 }
 
-async function fetchImageData(source: ImageSource): Promise<{ data: ImageData; width: number; height: number }> {
+async function fetchImageData(
+  source: ImageSource
+): Promise<{ data: ImageData; width: number; height: number }> {
   const url = source.kind === 'url' ? source.url : source.dataUrl;
   const response = await fetch(url, { credentials: 'omit' });
   if (!response.ok) {
@@ -86,10 +94,19 @@ type ComposeRequest = Parameters<typeof composeImage>[0];
 /** The OFFSCREEN_OCR payload, checked: any extension context can send this document messages. */
 function asOcrRequest(message: ExtensionMessage): OcrRequest {
   const { source, languages, minConfidence, langPath } = payloadRecord(message);
-  if (!isImageSource(source) || typeof languages !== 'string' || typeof minConfidence !== 'number') {
+  if (
+    !isImageSource(source) ||
+    typeof languages !== 'string' ||
+    typeof minConfidence !== 'number'
+  ) {
     throw new Error('Invalid OCR request');
   }
-  return { source, languages, minConfidence, langPath: typeof langPath === 'string' ? langPath : undefined };
+  return {
+    source,
+    languages,
+    minConfidence,
+    langPath: typeof langPath === 'string' ? langPath : undefined,
+  };
 }
 
 /** The OFFSCREEN_COMPOSE payload, checked the same way. */

@@ -1,5 +1,10 @@
 import { ExtensionMessage, UserSettings } from '@core/types';
-import { maskApiKey, isLikelyValidApiKey, sanitizeApiKey, type ProviderKey } from '@extension/shared/api-keys';
+import {
+  maskApiKey,
+  isLikelyValidApiKey,
+  sanitizeApiKey,
+  type ProviderKey,
+} from '@extension/shared/api-keys';
 import { DEFAULT_GEMINI_MODEL } from '@core/translation/gemini';
 import { DEFAULT_OPENAI_MODEL } from '@core/translation/openai';
 import { DEFAULT_ANTHROPIC_MODEL } from '@core/translation/anthropic';
@@ -212,7 +217,10 @@ class OptionsApp {
     // Overlay settings
     if (this.settings.overlaySettings) {
       this.setInputValue('overlayMode', this.settings.overlaySettings.mode);
-      this.setInputValue('preserveOriginal', this.settings.overlaySettings.preserveOriginal ?? false);
+      this.setInputValue(
+        'preserveOriginal',
+        this.settings.overlaySettings.preserveOriginal ?? false
+      );
       this.setInputValue('fontMatching', this.settings.overlaySettings.fontMatching ?? true);
       this.setInputValue('bubbleDetection', this.settings.overlaySettings.bubbleDetection ?? true);
       this.setInputValue('overlayOpacity', this.settings.overlaySettings.opacity ?? 0.9);
@@ -220,7 +228,10 @@ class OptionsApp {
         'overlayFontScale',
         Math.round((this.settings.overlaySettings.fontScale ?? 1) * 100)
       );
-      this.setInputValue('backgroundColor', this.settings.overlaySettings.backgroundColor ?? '#ffffff');
+      this.setInputValue(
+        'backgroundColor',
+        this.settings.overlaySettings.backgroundColor ?? '#ffffff'
+      );
       this.setInputValue('textColor', this.settings.overlaySettings.textColor ?? '#000000');
     }
 
@@ -308,7 +319,8 @@ class OptionsApp {
     try {
       const formData = new FormData(form);
       const updatedSettings = this.parseFormData(formData);
-      const { changes: apiKeyChanges, nextState: apiKeyNextState } = this.prepareApiKeyChanges(formData);
+      const { changes: apiKeyChanges, nextState: apiKeyNextState } =
+        this.prepareApiKeyChanges(formData);
 
       await this.sendMessage({
         type: 'SETTINGS_UPDATE',
@@ -547,7 +559,9 @@ class OptionsApp {
     settings.preferredProvider = getString(
       'preferredProvider'
     ) as UserSettings['preferredProvider'];
-    settings.engineMode = (getString('engineMode') === 'ai' ? 'ai' : 'classic') as UserSettings['engineMode'];
+    settings.engineMode = (
+      getString('engineMode') === 'ai' ? 'ai' : 'classic'
+    ) as UserSettings['engineMode'];
     const geminiModel = getString('geminiModel').trim();
     settings.geminiModel = geminiModel || DEFAULT_GEMINI_MODEL;
 
@@ -677,7 +691,9 @@ class OptionsApp {
 
   private async testApiKey(provider: ProviderKey): Promise<void> {
     const buttonId =
-      provider === 'deepl' ? 'testDeepLApi' : `test${provider.charAt(0).toUpperCase() + provider.slice(1)}Api`;
+      provider === 'deepl'
+        ? 'testDeepLApi'
+        : `test${provider.charAt(0).toUpperCase() + provider.slice(1)}Api`;
     const button = document.getElementById(buttonId) as HTMLButtonElement | null;
     const originalText = button?.textContent ?? 'Test';
 
@@ -795,7 +811,8 @@ class OptionsApp {
       const entries = response?.entries ?? [];
 
       if (entries.length === 0) {
-        container.innerHTML = '<p class="history-empty">No translations yet. Translate an image and it will show up here.</p>';
+        container.innerHTML =
+          '<p class="history-empty">No translations yet. Translate an image and it will show up here.</p>';
         return;
       }
 

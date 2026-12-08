@@ -7,7 +7,7 @@ import {
   UserSettings,
   RenderOptions,
   TextRegion,
-  Translation
+  Translation,
 } from '@core/types';
 import { payloadRecord } from '@core/message-payload';
 import { createOverlayRenderer } from '@core/overlay';
@@ -22,7 +22,7 @@ class ContentScript {
   private pageScanner = new PageScanner();
   private autoTranslateManager = new AutoTranslateManager();
   private uiController = new UIController();
-  
+
   private sessionId: string = '';
   private isAutoTranslateEnabled = false;
   private currentlyTranslating = new Set<string>();
@@ -30,7 +30,10 @@ class ContentScript {
   private completionWaiters = new Map<string, (outcome: 'done' | 'failed') => void>();
   /** Console-printed secret for the devtools debug bridge (pages can't read it). */
   private debugToken = Math.random().toString(36).slice(2, 12);
-  private translatedImages = new Map<HTMLImageElement, { translations: Translation[]; regions: TextRegion[] }>();
+  private translatedImages = new Map<
+    HTMLImageElement,
+    { translations: Translation[]; regions: TextRegion[] }
+  >();
   private originalViewShown = false;
   private renderOptions: RenderOptions | undefined = undefined;
   private autoInitiated = new Set<string>();
@@ -43,7 +46,7 @@ class ContentScript {
 
   private async initialize(): Promise<void> {
     console.log('PanelTranslate content script initializing...');
-    
+
     try {
       // Pull overlay preferences (text size, colors) for first renders
       const settings = await this.sendMessage<Partial<UserSettings>>({ type: 'GET_SETTINGS' });
@@ -54,18 +57,18 @@ class ContentScript {
 
       // Check if auto-translate is enabled for this site
       await this.checkAutoTranslateStatus();
-      
+
       // Start page scanning if auto-translate is enabled
       if (this.isAutoTranslateEnabled) {
         await this.startAutoTranslate();
       }
-      
+
       // Notify background script that content script is ready
       this.sendMessage({
         type: 'CONTENT_SCRIPT_READY',
-        payload: { url: window.location.href }
+        payload: { url: window.location.href },
       });
-      
+
       console.log('PanelTranslate content script initialized');
     } catch (error) {
       console.error('Failed to initialize content script:', error);
@@ -88,7 +91,7 @@ class ContentScript {
     this.imageDetector.onImageLoaded((img) => {
       this.handleNewImage(img);
     });
-    
+
     // Right-click context menu support
     document.addEventListener('contextmenu', (event) => {
       const target = event.target as HTMLElement;
@@ -96,13 +99,13 @@ class ContentScript {
         this.lastRightClickedImage = target as HTMLImageElement;
       }
     });
-    
+
     // Keyboard shortcuts are NOT handled here. manifest.json binds
     // Ctrl+Shift+A/T/O through chrome.commands, and the background routes each
     // one back to this script as a message. A local keydown listener for the
     // same chords ran in addition to that, so every shortcut toggled twice and
     // a boolean toggle landed back where it started.
-    
+
     // Page visibility change
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -134,8 +137,8 @@ class ContentScript {
   }
 
   private async handleMessage(
-    message: ExtensionMessage, 
-    sender: chrome.runtime.MessageSender, 
+    message: ExtensionMessage,
+    sender: chrome.runtime.MessageSender,
     sendResponse: (response?: unknown) => void
   ): Promise<void> {
     try {
@@ -143,40 +146,40 @@ class ContentScript {
         case 'TRANSLATION_COMPLETE':
           await this.handleTranslationComplete(message as TranslationCompleteMessage);
           break;
-          
+
         case 'ERROR':
           this.handleTranslationError(message as ErrorMessage);
           break;
-          
+
         case 'TRANSLATE_CONTEXT_IMAGE':
           await this.handleContextImageTranslate(message);
           break;
-          
+
         case 'TRANSLATE_ALL_IMAGES':
           await this.handleTranslateAllImages();
           break;
-          
+
         case 'TOGGLE_AUTO_TRANSLATE':
           await this.toggleAutoTranslate();
           break;
-          
+
         case 'TRANSLATE_CURRENT_IMAGE':
           await this.translateCurrentImage();
           break;
-          
+
         case 'TOGGLE_ORIGINAL_VIEW':
           this.toggleOriginalView();
           break;
-          
+
         case 'AUTO_TRANSLATE_ENABLED':
           this.isAutoTranslateEnabled = true;
           await this.startAutoTranslate();
           break;
-          
+
         case 'AUTO_TRANSLATE_SITE_DETECTED':
           await this.handleAutoTranslateSiteDetected(message);
           break;
-          
+
         case 'SETTINGS_CHANGED':
           await this.handleSettingsChanged(message);
           break;
@@ -195,11 +198,14 @@ class ContentScript {
         default:
           console.warn('Unknown message type:', message.type);
       }
-      
+
       sendResponse({ success: true });
     } catch (error) {
       console.error('Message handling failed:', error);
-      sendResponse({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+      sendResponse({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
     }
   }
 
@@ -215,7 +221,12 @@ class ContentScript {
 
     try {
       // Render the overlay (respecting the current show/hide-original state)
-      await this.overlayRenderer.renderOverlay(imageElement, translations, regions, this.renderOptions);
+      await this.overlayRenderer.renderOverlay(
+        imageElement,
+        translations,
+        regions,
+        this.renderOptions
+      );
       if (this.originalViewShown) {
         this.overlayRenderer.setOverlayVisible(imageElement, false);
       }
@@ -232,7 +243,7 @@ class ContentScript {
       this.uiController.showTranslationComplete(imageElement, translations.length, () => {
         void this.saveTranslatedImage(imageElement);
       });
-      
+
       console.log(`Translation completed for image ${imageId}`);
     } catch (error) {
       console.error('Failed to render translation overlay:', error);
@@ -240,8 +251,8 @@ class ContentScript {
         type: 'ERROR',
         payload: {
           error: 'Failed to render translation',
-          code: 'RENDER_FAILED'
-        }
+          code: 'RENDER_FAILED',
+        },
       });
     }
   }
@@ -313,7 +324,10 @@ class ContentScript {
     if (response?.success) {
       this.uiController.showMessage('Saved to Downloads/PanelTranslate', 'success');
     } else {
-      this.uiController.showError(response?.error || 'Could not save the translated image', 'SAVE_FAILED');
+      this.uiController.showError(
+        response?.error || 'Could not save the translated image',
+        'SAVE_FAILED'
+      );
     }
   }
 
@@ -339,7 +353,10 @@ class ContentScript {
       this.translatedImages.delete(targetImage);
     }
 
-    await this.translateImage(targetImage, typeof targetLanguage === 'string' ? targetLanguage : undefined);
+    await this.translateImage(
+      targetImage,
+      typeof targetLanguage === 'string' ? targetLanguage : undefined
+    );
   }
 
   /**
@@ -363,10 +380,12 @@ class ContentScript {
     const images = this.getPrimaryContentImages();
 
     if (images.length === 0) {
-      this.uiController.showMessage('No translatable images found on this page. You can also right-click any image and pick Translate with PanelTranslate.');
+      this.uiController.showMessage(
+        'No translatable images found on this page. You can also right-click any image and pick Translate with PanelTranslate.'
+      );
       return;
     }
-    
+
     // Show progress notification
     this.uiController.showProgress(`Translating ${images.length} images...`, 0);
 
@@ -424,7 +443,7 @@ class ContentScript {
 
   private async toggleAutoTranslate(): Promise<void> {
     this.isAutoTranslateEnabled = !this.isAutoTranslateEnabled;
-    
+
     if (this.isAutoTranslateEnabled) {
       await this.startAutoTranslate();
       this.uiController.showMessage('Auto-translate enabled for this page');
@@ -437,7 +456,7 @@ class ContentScript {
   private async translateCurrentImage(): Promise<void> {
     // Try to find currently focused or hovered image
     const focusedImage = this.findFocusedImage();
-    
+
     if (focusedImage) {
       await this.translateImage(focusedImage);
     } else {
@@ -485,26 +504,26 @@ class ContentScript {
 
   private async startAutoTranslate(): Promise<void> {
     console.log('Starting auto-translate mode');
-    
+
     // Start monitoring for new images
     this.imageDetector.startMonitoring();
 
     // Scan existing images (primary content only: no OCR burn on thumbnails)
     const existingImages = this.getPrimaryContentImages();
-    
+
     // Translate existing images that contain text
     for (const img of existingImages) {
       if (await this.imageDetector.hasText(img)) {
         await this.translateImage(img, undefined, { auto: true });
       }
     }
-    
+
     this.autoTranslateManager.setEnabled(true);
   }
 
   private stopAutoTranslate(): void {
     console.log('Stopping auto-translate mode');
-    
+
     this.imageDetector.stopMonitoring();
     this.autoTranslateManager.setEnabled(false);
   }
@@ -553,7 +572,7 @@ class ContentScript {
       // Show translation indicator
       this.uiController.showTranslationIndicator(imageElement);
 
-      const target = targetLanguage || await this.getDefaultTargetLanguage();
+      const target = targetLanguage || (await this.getDefaultTargetLanguage());
 
       // Prefer the pixels the page already downloaded (as a data URL), falling
       // back to the raw URL for the background to fetch. Hotlink-protected
@@ -571,9 +590,9 @@ class ContentScript {
             sourceLanguage: 'auto',
             targetLanguage: target,
             contextAware: true,
-            preserveFormatting: true
-          }
-        }
+            preserveFormatting: true,
+          },
+        },
       };
 
       const ack = await this.sendMessage<{ error?: string }>(message);
@@ -669,15 +688,14 @@ class ContentScript {
     // Try to find currently focused, hovered, or last clicked image
     const focused = document.querySelector('img:focus') as HTMLImageElement;
     if (focused) return focused;
-    
+
     const hovered = document.querySelector('img:hover') as HTMLImageElement;
     if (hovered) return hovered;
-    
+
     return this.lastRightClickedImage;
   }
 
   private lastRightClickedImage: HTMLImageElement | null = null;
-
 
   private pauseTranslations(): void {
     // Pause ongoing translations when page becomes hidden
@@ -693,22 +711,24 @@ class ContentScript {
     // Check if auto-translate is enabled for current site
     const response = await this.sendMessage<{ enabled?: boolean }>({
       type: 'GET_SITE_AUTO_TRANSLATE_STATUS',
-      payload: { hostname: window.location.hostname }
+      payload: { hostname: window.location.hostname },
     });
-    
+
     this.isAutoTranslateEnabled = response?.enabled || false;
   }
 
   private async getDefaultTargetLanguage(): Promise<string> {
     const response = await this.sendMessage<Partial<UserSettings>>({
-      type: 'GET_SETTINGS'
+      type: 'GET_SETTINGS',
     });
-    
+
     return response?.defaultLanguage || 'en';
   }
 
   /** Sends a message to the background; resolves undefined when the extension context is gone. */
-  private sendMessage<T = Record<string, unknown>>(message: ExtensionMessage): Promise<T | undefined> {
+  private sendMessage<T = Record<string, unknown>>(
+    message: ExtensionMessage
+  ): Promise<T | undefined> {
     return new Promise((resolve) => {
       if (!extensionContextAlive()) {
         resolve(undefined);

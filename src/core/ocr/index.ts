@@ -270,7 +270,12 @@ export class TesseractOCREngine implements OCREngine {
     );
 
     const regions: TextRegion[] = [];
-    interface OcrBox { x0: number; y0: number; x1: number; y1: number }
+    interface OcrBox {
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+    }
     const lines = (result.data.lines ?? []) as Array<{
       text: string;
       confidence: number;
@@ -279,7 +284,9 @@ export class TesseractOCREngine implements OCREngine {
     }>;
 
     lines.forEach((line, i) => {
-      const text = line.text.replace(/\s+/g, () => (/[\u3000-\u9fff]/.test(line.text) ? '' : ' ')).trim();
+      const text = line.text
+        .replace(/\s+/g, () => (/[\u3000-\u9fff]/.test(line.text) ? '' : ' '))
+        .trim();
       if (!text) {
         return;
       }
@@ -350,10 +357,10 @@ export class TesseractOCREngine implements OCREngine {
 
     // Analyze reading direction based on text orientation and position
     const readingDirection = this.determineReadingDirection(regions);
-    
+
     // Determine bubble type based on text characteristics
     const bubbleType = this.determineBubbleType(regions);
-    
+
     // Assess layout complexity
     const layoutComplexity = this.assessLayoutComplexity(regions);
 
@@ -382,19 +389,19 @@ export class TesseractOCREngine implements OCREngine {
     const bbox = word.bbox;
     const width = bbox.x1 - bbox.x0;
     const height = bbox.y1 - bbox.y0;
-    
+
     // Simple heuristic: if height > width * 1.5, likely vertical
     if (height > width * 1.5) {
       return 'vertical';
     }
-    
+
     return 'horizontal';
   }
 
   private estimateFontSize(word: OcrWord): number {
     const bbox = word.bbox;
     const height = bbox.y1 - bbox.y0;
-    
+
     // Rough estimation of font size based on bounding box height
     return Math.round(height * 0.75);
   }
@@ -423,56 +430,59 @@ export class TesseractOCREngine implements OCREngine {
 
     const grouped: TextRegion[] = [];
     const processed = new Set<number>();
-    
+
     for (let i = 0; i < regions.length; i++) {
       if (processed.has(i)) continue;
-      
+
       const group = [regions[i]];
       processed.add(i);
-      
+
       // Find nearby regions
       for (let j = i + 1; j < regions.length; j++) {
         if (processed.has(j)) continue;
-        
+
         if (this.areRegionsNearby(regions[i], regions[j])) {
           group.push(regions[j]);
           processed.add(j);
         }
       }
-      
+
       // Merge group into single region
       const mergedRegion = this.mergeRegions(group);
       grouped.push(mergedRegion);
     }
-    
+
     return grouped;
   }
 
   private areRegionsNearby(region1: TextRegion, region2: TextRegion): boolean {
     const box1 = region1.boundingBox;
     const box2 = region2.boundingBox;
-    
+
     // Calculate distance between regions
     const centerX1 = box1.x + box1.width / 2;
     const centerY1 = box1.y + box1.height / 2;
     const centerX2 = box2.x + box2.width / 2;
     const centerY2 = box2.y + box2.height / 2;
-    
+
     const distance = Math.sqrt((centerX2 - centerX1) ** 2 + (centerY2 - centerY1) ** 2);
     const avgHeight = (box1.height + box2.height) / 2;
-    
+
     // If distance is less than 2x average height, consider nearby
     return distance < avgHeight * 2;
   }
 
   private mergeRegions(regions: TextRegion[]): TextRegion {
     if (regions.length === 1) return regions[0];
-    
+
     // Calculate combined bounding box
-    let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = 0,
+      maxY = 0;
     let combinedText = '';
     let totalConfidence = 0;
-    
+
     regions.forEach((region) => {
       const box = region.boundingBox;
       minX = Math.min(minX, box.x);
@@ -482,7 +492,7 @@ export class TesseractOCREngine implements OCREngine {
       combinedText += (combinedText ? ' ' : '') + region.text;
       totalConfidence += region.confidence;
     });
-    
+
     return {
       // Derived from the first member, which is already unique per line.
       // `merged_${Date.now()}` collided: groupTextRegions is a synchronous
@@ -501,31 +511,33 @@ export class TesseractOCREngine implements OCREngine {
       },
       confidence: totalConfidence / regions.length,
       orientation: regions[0].orientation,
-      fontSize: Math.max(...regions.map(r => r.fontSize)),
+      fontSize: Math.max(...regions.map((r) => r.fontSize)),
       language: regions[0].language,
     };
   }
 
   private determineReadingDirection(regions: TextRegion[]): 'ltr' | 'rtl' | 'ttb' {
     // Simple heuristic based on text orientation
-    const verticalCount = regions.filter(r => r.orientation === 'vertical').length;
-    const horizontalCount = regions.filter(r => r.orientation === 'horizontal').length;
-    
+    const verticalCount = regions.filter((r) => r.orientation === 'vertical').length;
+    const horizontalCount = regions.filter((r) => r.orientation === 'horizontal').length;
+
     if (verticalCount > horizontalCount) {
       return 'ttb'; // top-to-bottom (common in Japanese manga)
     }
-    
+
     return 'ltr'; // default to left-to-right
   }
 
-  private determineBubbleType(regions: TextRegion[]): 'speech' | 'thought' | 'narrative' | 'sound_effect' {
+  private determineBubbleType(
+    regions: TextRegion[]
+  ): 'speech' | 'thought' | 'narrative' | 'sound_effect' {
     // Basic heuristic - can be enhanced with ML models
     const avgFontSize = regions.reduce((sum, r) => sum + r.fontSize, 0) / regions.length;
-    
+
     if (avgFontSize > 24) {
       return 'sound_effect';
     }
-    
+
     return 'speech'; // default
   }
 
@@ -590,7 +602,7 @@ export class ImagePreprocessor {
     }
 
     const half = 15; // 31px window
-    const C = 12;    // "clearly darker" margin
+    const C = 12; // "clearly darker" margin
     const out = new Uint8ClampedArray(data.length);
     for (let y = 0; y < height; y++) {
       const y0 = Math.max(0, y - half);
@@ -615,7 +627,11 @@ export class ImagePreprocessor {
     return new ImageData(out, width, height);
   }
 
-  private adjustContrast(ctx: OffscreenCanvasRenderingContext2D, width: number, height: number): void {
+  private adjustContrast(
+    ctx: OffscreenCanvasRenderingContext2D,
+    width: number,
+    height: number
+  ): void {
     const imageData = ctx.getImageData(0, 0, width, height);
     const data = imageData.data;
 
@@ -623,32 +639,33 @@ export class ImagePreprocessor {
     // fed it 1.2 * 255, making the factor negative and inverting every image.
     const C = 51;
     const factor = (259 * (C + 255)) / (255 * (259 - C));
-    
+
     for (let i = 0; i < data.length; i += 4) {
-      data[i] = factor * (data[i] - 128) + 128;     // Red
+      data[i] = factor * (data[i] - 128) + 128; // Red
       data[i + 1] = factor * (data[i + 1] - 128) + 128; // Green
       data[i + 2] = factor * (data[i + 2] - 128) + 128; // Blue
       // Alpha channel (data[i + 3]) remains unchanged
     }
-    
+
     ctx.putImageData(imageData, 0, 0);
   }
 
-  private sharpenImage(ctx: OffscreenCanvasRenderingContext2D, width: number, height: number): void {
+  private sharpenImage(
+    ctx: OffscreenCanvasRenderingContext2D,
+    width: number,
+    height: number
+  ): void {
     // Simple sharpening filter
     const imageData = ctx.getImageData(0, 0, width, height);
     const data = imageData.data;
     const newData = new Uint8ClampedArray(data);
-    
-    const kernel = [
-      0, -1, 0,
-      -1, 5, -1,
-      0, -1, 0
-    ];
-    
+
+    const kernel = [0, -1, 0, -1, 5, -1, 0, -1, 0];
+
     for (let y = 1; y < height - 1; y++) {
       for (let x = 1; x < width - 1; x++) {
-        for (let c = 0; c < 3; c++) { // RGB channels only
+        for (let c = 0; c < 3; c++) {
+          // RGB channels only
           let sum = 0;
           for (let ky = -1; ky <= 1; ky++) {
             for (let kx = -1; kx <= 1; kx++) {
@@ -660,7 +677,7 @@ export class ImagePreprocessor {
         }
       }
     }
-    
+
     ctx.putImageData(new ImageData(newData, width, height), 0, 0);
   }
 }
@@ -694,7 +711,10 @@ export function findBubbleCandidates(image: ImageData): BoundingBox[] {
     stack[top++] = start;
     labels[start] = label;
     let area = 0;
-    let minX = width, minY = height, maxX = 0, maxY = 0;
+    let minX = width,
+      minY = height,
+      maxX = 0,
+      maxY = 0;
 
     while (top > 0) {
       const p = stack[--top];
@@ -708,16 +728,28 @@ export function findBubbleCandidates(image: ImageData): BoundingBox[] {
 
       // 4-neighbours
       if (x > 0 && labels[p - 1] === 0) {
-        if (isWhite(p - 1)) { labels[p - 1] = label; stack[top++] = p - 1; } else labels[p - 1] = -1;
+        if (isWhite(p - 1)) {
+          labels[p - 1] = label;
+          stack[top++] = p - 1;
+        } else labels[p - 1] = -1;
       }
       if (x < width - 1 && labels[p + 1] === 0) {
-        if (isWhite(p + 1)) { labels[p + 1] = label; stack[top++] = p + 1; } else labels[p + 1] = -1;
+        if (isWhite(p + 1)) {
+          labels[p + 1] = label;
+          stack[top++] = p + 1;
+        } else labels[p + 1] = -1;
       }
       if (y > 0 && labels[p - width] === 0) {
-        if (isWhite(p - width)) { labels[p - width] = label; stack[top++] = p - width; } else labels[p - width] = -1;
+        if (isWhite(p - width)) {
+          labels[p - width] = label;
+          stack[top++] = p - width;
+        } else labels[p - width] = -1;
       }
       if (y < height - 1 && labels[p + width] === 0) {
-        if (isWhite(p + width)) { labels[p + width] = label; stack[top++] = p + width; } else labels[p + width] = -1;
+        if (isWhite(p + width)) {
+          labels[p + width] = label;
+          stack[top++] = p + width;
+        } else labels[p + width] = -1;
       }
     }
 

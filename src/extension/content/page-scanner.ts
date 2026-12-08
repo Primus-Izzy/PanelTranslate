@@ -8,27 +8,27 @@ export class PageScanner {
 
   getAllImages(): HTMLImageElement[] {
     const images = Array.from(document.querySelectorAll('img')) as HTMLImageElement[];
-    return images.filter(img => this.shouldProcessImage(img));
+    return images.filter((img) => this.shouldProcessImage(img));
   }
 
   getNewImages(): HTMLImageElement[] {
     const allImages = this.getAllImages();
-    return allImages.filter(img => !this.scannedImages.has(img));
+    return allImages.filter((img) => !this.scannedImages.has(img));
   }
 
   getImagesInViewport(): HTMLImageElement[] {
     const allImages = this.getAllImages();
-    return allImages.filter(img => this.isInViewport(img));
+    return allImages.filter((img) => this.isInViewport(img));
   }
 
   getImagesBySelector(selector: string): HTMLImageElement[] {
     const images = Array.from(document.querySelectorAll(selector)) as HTMLImageElement[];
-    return images.filter(img => img.tagName === 'IMG' && this.shouldProcessImage(img));
+    return images.filter((img) => img.tagName === 'IMG' && this.shouldProcessImage(img));
   }
 
   getImagesByArea(minWidth: number = 100, minHeight: number = 50): HTMLImageElement[] {
     const allImages = this.getAllImages();
-    return allImages.filter(img => {
+    return allImages.filter((img) => {
       const width = img.naturalWidth || img.width;
       const height = img.naturalHeight || img.height;
       return width >= minWidth && height >= minHeight;
@@ -46,12 +46,12 @@ export class PageScanner {
       'img[src*="comic"]',
       'img[src*="chapter"]',
       'img[alt*="manga"]',
-      'img[alt*="comic"]'
+      'img[alt*="comic"]',
     ];
 
     const mangaImages: HTMLImageElement[] = [];
-    
-    mangaSelectors.forEach(selector => {
+
+    mangaSelectors.forEach((selector) => {
       try {
         const images = this.getImagesBySelector(selector);
         mangaImages.push(...images);
@@ -72,12 +72,12 @@ export class PageScanner {
       '.content img',
       '.post-content img',
       '.entry-content img',
-      '.text-content img'
+      '.text-content img',
     ];
 
     const contentImages: HTMLImageElement[] = [];
-    
-    contentSelectors.forEach(selector => {
+
+    contentSelectors.forEach((selector) => {
       try {
         const images = this.getImagesBySelector(selector);
         contentImages.push(...images);
@@ -98,7 +98,7 @@ export class PageScanner {
   }
 
   markImagesAsScanned(images: HTMLImageElement[]): void {
-    images.forEach(img => this.scannedImages.add(img));
+    images.forEach((img) => this.scannedImages.add(img));
   }
 
   clearScannedImages(): void {
@@ -120,14 +120,14 @@ export class PageScanner {
     const allImages = document.querySelectorAll('img');
     const processableImages = this.getAllImages();
     const imagesInViewport = this.getImagesInViewport();
-    
+
     return {
       totalImages: allImages.length,
       processableImages: processableImages.length,
       imagesInViewport: imagesInViewport.length,
       pageType: this.detectPageType(),
       domain: window.location.hostname,
-      url: window.location.href
+      url: window.location.href,
     };
   }
 
@@ -176,11 +176,18 @@ export class PageScanner {
       let element: HTMLElement | null = img;
       while (element && element !== document.body) {
         const tagName = element.tagName.toLowerCase();
-        if (tagName === 'nav' || tagName === 'header' || tagName === 'footer' || tagName === 'aside') {
+        if (
+          tagName === 'nav' ||
+          tagName === 'header' ||
+          tagName === 'footer' ||
+          tagName === 'aside'
+        ) {
           return false;
         }
 
-        const className = (typeof element.className === 'string' ? element.className : '').toLowerCase();
+        const className = (
+          typeof element.className === 'string' ? element.className : ''
+        ).toLowerCase();
         const id = (element.id || '').toLowerCase();
         if (chromeToken.test(className) || chromeToken.test(id)) {
           return false;
@@ -214,12 +221,9 @@ export class PageScanner {
     const rect = img.getBoundingClientRect();
     const windowHeight = window.innerHeight || document.documentElement.clientHeight;
     const windowWidth = window.innerWidth || document.documentElement.clientWidth;
-    
+
     return (
-      rect.top >= 0 &&
-      rect.left >= 0 &&
-      rect.bottom <= windowHeight &&
-      rect.right <= windowWidth
+      rect.top >= 0 && rect.left >= 0 && rect.bottom <= windowHeight && rect.right <= windowWidth
     );
   }
 
@@ -234,7 +238,7 @@ export class PageScanner {
       '.article',
       '.entry',
       '#content',
-      '#main'
+      '#main',
     ];
 
     for (const selector of contentSelectors) {
@@ -242,7 +246,7 @@ export class PageScanner {
         const contentArea = document.querySelector(selector);
         if (contentArea) {
           const images = Array.from(contentArea.querySelectorAll('img')) as HTMLImageElement[];
-          return images.filter(img => this.shouldProcessImage(img));
+          return images.filter((img) => this.shouldProcessImage(img));
         }
       } catch (error) {
         console.warn(`Failed to query selector ${selector}:`, error);
@@ -252,16 +256,21 @@ export class PageScanner {
     // Fallback: get all images in body excluding known non-content areas
     const nonContent = /(?:^|[^a-z0-9])(header|footer|nav|aside|sidebar)(?:[^a-z0-9]|$)/;
     const allImages = Array.from(document.querySelectorAll('body img')) as HTMLImageElement[];
-    return allImages.filter(img => {
+    return allImages.filter((img) => {
       // Skip images in sidebars, headers, footers, navigation
       let element: HTMLElement | null = img;
       while (element && element !== document.body) {
         const tagName = element.tagName.toLowerCase();
-        const className = (typeof element.className === 'string' ? element.className : '').toLowerCase();
+        const className = (
+          typeof element.className === 'string' ? element.className : ''
+        ).toLowerCase();
         const id = (element.id || '').toLowerCase();
 
-        if (['header', 'footer', 'nav', 'aside'].includes(tagName) ||
-            nonContent.test(className) || nonContent.test(id)) {
+        if (
+          ['header', 'footer', 'nav', 'aside'].includes(tagName) ||
+          nonContent.test(className) ||
+          nonContent.test(id)
+        ) {
           return false;
         }
 
@@ -275,52 +284,53 @@ export class PageScanner {
     const url = window.location.href.toLowerCase();
     const title = document.title.toLowerCase();
     const domain = window.location.hostname.toLowerCase();
-    
+
     // Check for manga/comic sites
     const mangaKeywords = ['manga', 'comic', 'manhua', 'manhwa', 'webtoon'];
-    if (mangaKeywords.some(keyword => 
-        url.includes(keyword) || title.includes(keyword) || domain.includes(keyword))) {
+    if (
+      mangaKeywords.some(
+        (keyword) => url.includes(keyword) || title.includes(keyword) || domain.includes(keyword)
+      )
+    ) {
       return 'manga';
     }
-    
+
     // Check for social media
     const socialDomains = ['twitter.com', 'facebook.com', 'instagram.com', 'reddit.com'];
-    if (socialDomains.some(socialDomain => domain.includes(socialDomain))) {
+    if (socialDomains.some((socialDomain) => domain.includes(socialDomain))) {
       return 'social';
     }
-    
+
     // Check for news sites
     const newsKeywords = ['news', 'article', 'blog', 'post'];
-    if (newsKeywords.some(keyword => 
-        url.includes(keyword) || title.includes(keyword))) {
+    if (newsKeywords.some((keyword) => url.includes(keyword) || title.includes(keyword))) {
       return 'news';
     }
-    
+
     // Check for e-commerce
     const ecommerceKeywords = ['shop', 'store', 'product', 'buy', 'cart'];
-    if (ecommerceKeywords.some(keyword => 
-        url.includes(keyword) || title.includes(keyword))) {
+    if (ecommerceKeywords.some((keyword) => url.includes(keyword) || title.includes(keyword))) {
       return 'ecommerce';
     }
-    
+
     return 'general';
   }
 
   getImageStats(): ImageStats {
     const allImages = this.getAllImages();
-    const processableImages = allImages.filter(img => this.shouldProcessImage(img));
-    const largeImages = processableImages.filter(img => {
+    const processableImages = allImages.filter((img) => this.shouldProcessImage(img));
+    const largeImages = processableImages.filter((img) => {
       const width = img.naturalWidth || img.width;
       const height = img.naturalHeight || img.height;
       return width > 300 && height > 200;
     });
-    
+
     return {
       total: allImages.length,
       processable: processableImages.length,
       large: largeImages.length,
       inViewport: this.getImagesInViewport().length,
-      scanned: 0 // WeakSet doesn't have size property, would need separate counter
+      scanned: 0, // WeakSet doesn't have size property, would need separate counter
     };
   }
 }

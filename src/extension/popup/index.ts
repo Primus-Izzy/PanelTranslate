@@ -1,9 +1,22 @@
-import { ExtensionMessage, SessionStats, TranslationProvider, UsageSummary, UserSettings } from '@core/types';
+import {
+  ExtensionMessage,
+  SessionStats,
+  TranslationProvider,
+  UsageSummary,
+  UserSettings,
+} from '@core/types';
 import { initializeAnalytics, trackEvent } from '@core/analytics';
 import { PopupAnalytics, PopupPerformanceMonitor } from './analytics';
 
 const TRANSLATION_PROVIDERS: readonly string[] = [
-  'google', 'deepl', 'gemini', 'openai', 'anthropic', 'test', 'custom_llm', 'offline',
+  'google',
+  'deepl',
+  'gemini',
+  'openai',
+  'anthropic',
+  'test',
+  'custom_llm',
+  'offline',
 ] satisfies readonly TranslationProvider[];
 
 function isTranslationProvider(value: string): value is TranslationProvider {
@@ -34,7 +47,7 @@ class PopupApp {
         this.loadSettings(),
         this.loadSessionStats(),
         this.loadUsageStats(),
-        this.loadPageImageCount()
+        this.loadPageImageCount(),
       ]);
 
       // Analytics only after the user's preference is known. The popup is its
@@ -56,7 +69,7 @@ class PopupApp {
       if (analyticsContainer) {
         this.popupAnalytics = new PopupAnalytics(analyticsContainer);
       }
-      
+
       this.performanceMonitor = new PopupPerformanceMonitor();
 
       // Setup UI
@@ -84,7 +97,7 @@ class PopupApp {
     try {
       const response = await this.sendMessage<SessionStats | null>({
         type: 'GET_SESSION_STATS',
-        payload: { tabId: this.currentTab?.id }
+        payload: { tabId: this.currentTab?.id },
       });
       this.sessionStats = response;
     } catch (error) {
@@ -120,7 +133,9 @@ class PopupApp {
 
   private async loadUsageStats(): Promise<void> {
     try {
-      const response = await this.sendMessage<UsageSummary | undefined>({ type: 'GET_USAGE_STATS' });
+      const response = await this.sendMessage<UsageSummary | undefined>({
+        type: 'GET_USAGE_STATS',
+      });
       this.updateUsageDisplay(response);
     } catch (error) {
       console.error('Failed to load usage stats:', error);
@@ -319,12 +334,12 @@ class PopupApp {
 
     try {
       await this.updateSetting('autoTranslateEnabled', isEnabled);
-      
+
       if (this.currentTab?.id) {
         // Notify content script
         await chrome.tabs.sendMessage(this.currentTab.id, {
           type: 'TOGGLE_AUTO_TRANSLATE',
-          payload: { enabled: isEnabled }
+          payload: { enabled: isEnabled },
         });
       }
 
@@ -375,11 +390,11 @@ class PopupApp {
       translateBtn.textContent = 'Translating...';
 
       await chrome.tabs.sendMessage(this.currentTab.id, {
-        type: 'TRANSLATE_ALL_IMAGES'
+        type: 'TRANSLATE_ALL_IMAGES',
       });
 
       this.showSuccess('Page translation started');
-      
+
       // Refresh stats after a delay
       setTimeout(() => {
         void this.loadSessionStats();
@@ -419,13 +434,10 @@ class PopupApp {
   private async handleRefreshStats(): Promise<void> {
     const refreshBtn = document.getElementById('refreshStats') as HTMLButtonElement;
     refreshBtn.disabled = true;
-    
+
     try {
-      await Promise.all([
-        this.loadSessionStats(),
-        this.loadUsageStats()
-      ]);
-      
+      await Promise.all([this.loadSessionStats(), this.loadUsageStats()]);
+
       this.updateSessionDisplay();
       this.showSuccess('Stats refreshed');
     } catch (error) {
@@ -439,7 +451,7 @@ class PopupApp {
   private handleToggleAdvanced(): void {
     const advancedSection = document.getElementById('advancedSection');
     const toggleBtn = document.getElementById('advancedToggle');
-    
+
     if (advancedSection && toggleBtn) {
       const isHidden = advancedSection.classList.contains('hidden');
       advancedSection.classList.toggle('hidden', !isHidden);
@@ -447,14 +459,17 @@ class PopupApp {
     }
   }
 
-  private async updateSetting<K extends keyof UserSettings>(key: K, value: UserSettings[K]): Promise<void> {
+  private async updateSetting<K extends keyof UserSettings>(
+    key: K,
+    value: UserSettings[K]
+  ): Promise<void> {
     if (!this.settings) return;
 
     this.settings[key] = value;
-    
+
     await this.sendMessage({
       type: 'SETTINGS_UPDATE',
-      payload: { settings: { [key]: value } }
+      payload: { settings: { [key]: value } },
     });
   }
 
@@ -464,25 +479,25 @@ class PopupApp {
 
   private getLanguageName(code: string): string {
     const languages: Record<string, string> = {
-      'en': 'English',
-      'es': 'Spanish',
-      'fr': 'French',
-      'de': 'German',
-      'ja': 'Japanese',
-      'ko': 'Korean',
-      'zh': 'Chinese',
-      'ru': 'Russian',
-      'pt': 'Portuguese',
-      'it': 'Italian'
+      en: 'English',
+      es: 'Spanish',
+      fr: 'French',
+      de: 'German',
+      ja: 'Japanese',
+      ko: 'Korean',
+      zh: 'Chinese',
+      ru: 'Russian',
+      pt: 'Portuguese',
+      it: 'Italian',
     };
-    
+
     return languages[code] || code;
   }
 
   private formatDuration(seconds: number): string {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
-    
+
     if (minutes > 0) {
       return `${minutes}m ${remainingSeconds}s`;
     } else {
@@ -506,11 +521,11 @@ class PopupApp {
     const notification = document.createElement('div');
     notification.className = `notification notification-${type}`;
     notification.textContent = message;
-    
+
     const container = document.getElementById('notifications');
     if (container) {
       container.appendChild(notification);
-      
+
       // Auto-remove after 3 seconds
       setTimeout(() => {
         notification.remove();
@@ -542,27 +557,27 @@ class PopupApp {
         bubbleDetection: true,
         opacity: 0.9,
         backgroundColor: '#ffffff',
-        textColor: '#000000'
+        textColor: '#000000',
       },
       rateLimits: {
         dailyLimit: 100,
         monthlyLimit: 3000,
         requestsPerMinute: 10,
-        charactersPerDay: 50000
+        charactersPerDay: 50000,
       },
       privacySettings: {
         saveTranslationHistory: true,
         shareUsageData: false,
         enableTelemetry: false,
         cacheTranslations: true,
-        cacheDuration: 7
+        cacheDuration: 7,
       },
       keyboardShortcuts: {
         toggleAutoTranslate: 'Ctrl+Shift+A',
         translateCurrentImage: 'Ctrl+Shift+T',
         showHideOriginal: 'Ctrl+Shift+O',
-        openSettings: 'Ctrl+Shift+S'
-      }
+        openSettings: 'Ctrl+Shift+S',
+      },
     } as UserSettings;
   }
 }

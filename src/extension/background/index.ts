@@ -485,7 +485,8 @@ class BackgroundService {
       if (!available) {
         return {
           success: false,
-          error: 'Provider rejected the key or is unreachable. Check the key and any restrictions set on it.',
+          error:
+            'Provider rejected the key or is unreachable. Check the key and any restrictions set on it.',
           usedOverride,
         };
       }
@@ -585,7 +586,9 @@ class BackgroundService {
       const existing = await chrome.declarativeNetRequest.getSessionRules();
       const stale = existing
         .map((rule) => rule.id)
-        .filter((id) => id >= REFERER_RULE_ID_BASE && id < REFERER_RULE_ID_BASE + REFERER_RULE_ID_SPAN);
+        .filter(
+          (id) => id >= REFERER_RULE_ID_BASE && id < REFERER_RULE_ID_BASE + REFERER_RULE_ID_SPAN
+        );
 
       if (stale.length > 0) {
         await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: stale });
@@ -739,7 +742,13 @@ class BackgroundService {
           source.kind === 'url' ? source.url : undefined,
           pageUrl,
           () =>
-            this.translateWithAi(source, sourceLanguage, targetLanguage, naturalWidth, naturalHeight)
+            this.translateWithAi(
+              source,
+              sourceLanguage,
+              targetLanguage,
+              naturalWidth,
+              naturalHeight
+            )
         );
         regions = result.regions;
         translations = result.translations;
@@ -820,12 +829,7 @@ class BackgroundService {
 
       // Optional: auto-save the composed result to Downloads/PanelTranslate.
       if (settings.saveTranslatedImages) {
-        void this.composeAndDownload(
-          source,
-          regions,
-          translations,
-          sender.tab?.url ?? sender.url
-        );
+        void this.composeAndDownload(source, regions, translations, sender.tab?.url ?? sender.url);
       }
     } catch (error) {
       console.error('Translation failed:', error);
@@ -1242,9 +1246,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return;
   const providerKeys = [...PROVIDER_KEYS.map((p) => `${p}_api_key`), 'pt_test_mode'];
   if (providerKeys.some((key) => key in changes)) {
-    void backgroundService.ensureInitialized().then(() =>
-      backgroundService['setupTranslationProviders']()
-    );
+    void backgroundService
+      .ensureInitialized()
+      .then(() => backgroundService['setupTranslationProviders']());
   }
 });
 
@@ -1261,10 +1265,12 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     }
 
     if (hostname && settings.autoTranslateSites?.includes(hostname)) {
-      chrome.tabs.sendMessage(tabId, {
-        type: 'AUTO_TRANSLATE_SITE_DETECTED',
-        payload: { hostname },
-      }).catch(() => undefined);
+      chrome.tabs
+        .sendMessage(tabId, {
+          type: 'AUTO_TRANSLATE_SITE_DETECTED',
+          payload: { hostname },
+        })
+        .catch(() => undefined);
     }
   }
 });

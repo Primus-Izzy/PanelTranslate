@@ -14,7 +14,7 @@ export class AutoTranslateManager {
     delayBetweenBatches: 1000,
     prioritizeViewport: true,
     respectRateLimit: true,
-    pauseOnHidden: true
+    pauseOnHidden: true,
   };
 
   constructor() {
@@ -23,7 +23,7 @@ export class AutoTranslateManager {
 
   setEnabled(enabled: boolean): void {
     this.isEnabled = enabled;
-    
+
     if (enabled) {
       this.startProcessing();
     } else {
@@ -37,17 +37,17 @@ export class AutoTranslateManager {
 
   addImageToQueue(img: HTMLImageElement, priority: 'high' | 'normal' | 'low' = 'normal'): void {
     if (!this.isEnabled) return;
-    
+
     // Check if image is already in queue
     if (this.processingQueue.includes(img)) return;
-    
+
     // Add to queue based on priority
     if (priority === 'high') {
       this.processingQueue.unshift(img);
     } else {
       this.processingQueue.push(img);
     }
-    
+
     // Start processing if not already running
     if (!this.isProcessing) {
       this.startProcessing();
@@ -73,7 +73,7 @@ export class AutoTranslateManager {
       isProcessing: this.isProcessing,
       queueLength: this.processingQueue.length,
       currentBatchSize: this.maxConcurrent,
-      settings: { ...this.settings }
+      settings: { ...this.settings },
     };
   }
 
@@ -94,11 +94,11 @@ export class AutoTranslateManager {
 
   private async startProcessing(): Promise<void> {
     if (this.isProcessing || !this.isEnabled) return;
-    
+
     this.isProcessing = true;
-    
+
     console.log('Auto-translate manager started processing queue');
-    
+
     while (this.processingQueue.length > 0 && this.isEnabled) {
       // Check if page is hidden and should pause
       if (this.settings.pauseOnHidden && document.hidden) {
@@ -106,16 +106,16 @@ export class AutoTranslateManager {
         await this.waitForVisibility();
         continue;
       }
-      
+
       // Process next batch
       await this.processNextBatch();
-      
+
       // Delay between batches to avoid overwhelming the system
       if (this.processingQueue.length > 0) {
         await this.delay(this.processingDelay);
       }
     }
-    
+
     this.isProcessing = false;
     console.log('Auto-translate manager finished processing queue');
   }
@@ -128,25 +128,25 @@ export class AutoTranslateManager {
   private async processNextBatch(): Promise<void> {
     const batchSize = Math.min(this.maxConcurrent, this.processingQueue.length);
     const batch = this.processingQueue.splice(0, batchSize);
-    
+
     // Sort batch by priority (viewport images first if enabled)
     if (this.settings.prioritizeViewport) {
       batch.sort((a, b) => {
         const aInViewport = this.isImageInViewport(a);
         const bInViewport = this.isImageInViewport(b);
-        
+
         if (aInViewport && !bInViewport) return -1;
         if (!aInViewport && bInViewport) return 1;
         return 0;
       });
     }
-    
+
     console.log(`Processing batch of ${batch.length} images`);
-    
+
     // Process batch in parallel
-    const promises = batch.map(img => this.processImage(img));
+    const promises = batch.map((img) => this.processImage(img));
     const results = await Promise.allSettled(promises);
-    
+
     // Handle failed translations
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
@@ -165,21 +165,20 @@ export class AutoTranslateManager {
           throw new Error('Rate limit exceeded');
         }
       }
-      
+
       // Dispatch custom event for image processing
       const processingEvent = new CustomEvent('paneltranslate:image-processing', {
-        detail: { image: img }
+        detail: { image: img },
       });
       document.dispatchEvent(processingEvent);
-      
+
       // The actual translation will be handled by the content script's main logic
       // This manager just coordinates the queue and timing
-      
+
       console.log('Auto-translate processing image:', img.src);
-      
+
       // Reset retry count on successful processing
       this.retryAttempts.delete(img);
-      
     } catch (error) {
       console.error('Auto-translate processing failed:', error);
       throw error;
@@ -188,21 +187,24 @@ export class AutoTranslateManager {
 
   private handleProcessingError(img: HTMLImageElement, error: unknown): void {
     const retries = this.retryAttempts.get(img) || 0;
-    
+
     if (retries < this.maxRetries) {
       // Retry with lower priority
       this.retryAttempts.set(img, retries + 1);
       this.addImageToQueue(img, 'low');
-      
-      console.log(`Retrying image processing (attempt ${retries + 1}/${this.maxRetries}):`, img.src);
+
+      console.log(
+        `Retrying image processing (attempt ${retries + 1}/${this.maxRetries}):`,
+        img.src
+      );
     } else {
       // Max retries reached, give up
       this.retryAttempts.delete(img);
       console.error(`Failed to process image after ${this.maxRetries} retries:`, img.src, error);
-      
+
       // Dispatch error event
       const errorEvent = new CustomEvent('paneltranslate:processing-error', {
-        detail: { image: img, error }
+        detail: { image: img, error },
       });
       document.dispatchEvent(errorEvent);
     }
@@ -229,14 +231,14 @@ export class AutoTranslateManager {
         resolve();
         return;
       }
-      
+
       const handleVisibilityChange = () => {
         if (!document.hidden) {
           document.removeEventListener('visibilitychange', handleVisibilityChange);
           resolve();
         }
       };
-      
+
       document.addEventListener('visibilitychange', handleVisibilityChange);
     });
   }
@@ -245,12 +247,9 @@ export class AutoTranslateManager {
     const rect = img.getBoundingClientRect();
     const windowHeight = window.innerHeight || document.documentElement.clientHeight;
     const windowWidth = window.innerWidth || document.documentElement.clientWidth;
-    
+
     return (
-      rect.top >= 0 &&
-      rect.left >= 0 &&
-      rect.bottom <= windowHeight &&
-      rect.right <= windowWidth
+      rect.top >= 0 && rect.left >= 0 && rect.bottom <= windowHeight && rect.right <= windowWidth
     );
   }
 
@@ -258,9 +257,9 @@ export class AutoTranslateManager {
     try {
       // Query background script for current rate limit status
       const response = await this.sendMessage({
-        type: 'CHECK_RATE_LIMIT'
+        type: 'CHECK_RATE_LIMIT',
       });
-      
+
       return response?.canProcess || false;
     } catch (error) {
       console.warn('Failed to check rate limit:', error);
@@ -277,13 +276,13 @@ export class AutoTranslateManager {
   }
 
   private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   // Advanced queue management
   prioritizeImages(images: HTMLImageElement[]): void {
     // Move specified images to front of queue
-    images.forEach(img => {
+    images.forEach((img) => {
       this.removeImageFromQueue(img);
       this.addImageToQueue(img, 'high');
     });
@@ -291,7 +290,7 @@ export class AutoTranslateManager {
 
   deprioritizeImages(images: HTMLImageElement[]): void {
     // Move specified images to back of queue
-    images.forEach(img => {
+    images.forEach((img) => {
       this.removeImageFromQueue(img);
       this.addImageToQueue(img, 'low');
     });
@@ -307,8 +306,8 @@ export class AutoTranslateManager {
     const remainingImages = this.processingQueue.length;
     const batchesNeeded = Math.ceil(remainingImages / this.maxConcurrent);
     const totalDelay = (batchesNeeded - 1) * this.processingDelay;
-    
-    return (remainingImages * avgProcessingTime / this.maxConcurrent) + totalDelay;
+
+    return (remainingImages * avgProcessingTime) / this.maxConcurrent + totalDelay;
   }
 
   getProcessingStats(): ProcessingStats {
@@ -318,7 +317,7 @@ export class AutoTranslateManager {
       estimatedTimeRemaining: this.estimateProcessingTime(),
       retryCount: this.retryAttempts.size,
       batchSize: this.maxConcurrent,
-      settings: { ...this.settings }
+      settings: { ...this.settings },
     };
   }
 }

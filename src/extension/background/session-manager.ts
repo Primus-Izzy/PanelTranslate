@@ -14,15 +14,19 @@ export class SessionManager {
     }
   }
 
-  createSession(tabId: number, url: string, settings?: Partial<SessionSettings>): TranslationSession {
+  createSession(
+    tabId: number,
+    url: string,
+    settings?: Partial<SessionSettings>
+  ): TranslationSession {
     const sessionId = `session_${++this.sessionCounter}_${Date.now()}`;
-    
+
     const defaultSettings: SessionSettings = {
       autoTranslate: false,
       targetLanguage: 'en',
       provider: 'google',
       renderMode: 'overlay',
-      preserveOriginal: false
+      preserveOriginal: false,
     };
 
     const session: TranslationSession = {
@@ -33,12 +37,12 @@ export class SessionManager {
       translations: new Map(),
       status: 'active',
       startTime: new Date(),
-      settings: { ...defaultSettings, ...settings }
+      settings: { ...defaultSettings, ...settings },
     };
 
     this.activeSessions.set(tabId, session);
     console.log(`Created session ${sessionId} for tab ${tabId}`);
-    
+
     return session;
   }
 
@@ -100,7 +104,7 @@ export class SessionManager {
 
   getAllActiveSessions(): TranslationSession[] {
     return Array.from(this.activeSessions.values()).filter(
-      session => session.status === 'active'
+      (session) => session.status === 'active'
     );
   }
 
@@ -114,14 +118,14 @@ export class SessionManager {
 
   clearInactiveSessions(): void {
     const inactiveSessions: number[] = [];
-    
+
     this.activeSessions.forEach((session, tabId) => {
       if (session.status !== 'active') {
         inactiveSessions.push(tabId);
       }
     });
 
-    inactiveSessions.forEach(tabId => {
+    inactiveSessions.forEach((tabId) => {
       this.activeSessions.delete(tabId);
     });
 
@@ -141,7 +145,7 @@ export class SessionManager {
       imagesProcessed: session.imageElements.size,
       translationsCompleted: session.translations.size,
       status: session.status,
-      url: session.url
+      url: session.url,
     };
   }
 }

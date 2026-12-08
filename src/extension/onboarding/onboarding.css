@@ -289,7 +289,7 @@
 
 .onboarding-welcome .features-list li::before {
   content: '✓' !important;
-  color: #4CAF50 !important;
+  color: #4caf50 !important;
   font-weight: bold !important;
   margin-right: 12px !important;
   font-size: 16px !important;
