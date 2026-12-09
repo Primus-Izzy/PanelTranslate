@@ -119,10 +119,10 @@
         ],
         "coverageThreshold": {
             "global": {
-                "branches": 20,
-                "functions": 26,
-                "lines": 26,
-                "statements": 25
+                "branches": 68,
+                "functions": 80,
+                "lines": 75,
+                "statements": 75
             }
         },
         "moduleNameMapper": {
