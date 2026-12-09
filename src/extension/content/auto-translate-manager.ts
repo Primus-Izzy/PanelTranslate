@@ -21,6 +21,14 @@ export class AutoTranslateManager {
   private isEnabled = false;
   private processingQueue: HTMLImageElement[] = [];
   private isProcessing = false;
+  /** Set by pauseProcessing(): no new batch starts until resumeProcessing(). */
+  private isPaused = false;
+  /**
+   * Counts processing loops. Each new loop takes the next number, so a loop
+   * still waiting on its last batch when a newer one starts (auto-translate
+   * switched off and on again) exits instead of running beside it.
+   */
+  private processingRun = 0;
   private maxConcurrent = 3;
   private processingDelay = 1000; // ms between batches
   private retryAttempts = new Map<HTMLImageElement, number>();
@@ -105,23 +113,34 @@ export class AutoTranslateManager {
   }
 
   pauseProcessing(): void {
-    this.isProcessing = false;
+    // The running loop sees the flag before its next batch and stops; the
+    // batch already in flight finishes. isProcessing stays true until then, so
+    // a quick resume carries on with the same loop instead of starting a
+    // second one beside it.
+    this.isPaused = true;
   }
 
   resumeProcessing(): void {
+    this.isPaused = false;
     if (this.isEnabled && this.processingQueue.length > 0) {
       this.startProcessing();
     }
   }
 
   private async startProcessing(): Promise<void> {
-    if (this.isProcessing || !this.isEnabled) return;
+    if (this.isProcessing || this.isPaused || !this.isEnabled) return;
 
     this.isProcessing = true;
+    const run = ++this.processingRun;
 
     console.log('Auto-translate manager started processing queue');
 
-    while (this.processingQueue.length > 0 && this.isEnabled) {
+    while (
+      this.processingQueue.length > 0 &&
+      this.isEnabled &&
+      !this.isPaused &&
+      run === this.processingRun
+    ) {
       // Check if page is hidden and should pause
       if (this.settings.pauseOnHidden && document.hidden) {
         console.log('Pausing auto-translate processing - page hidden');
@@ -138,7 +157,10 @@ export class AutoTranslateManager {
       }
     }
 
-    this.isProcessing = false;
+    // Once a newer loop has started, the flag is its to clear.
+    if (run === this.processingRun) {
+      this.isProcessing = false;
+    }
     console.log('Auto-translate manager finished processing queue');
   }
 
@@ -342,6 +364,9 @@ export class AutoTranslateManager {
   estimateProcessingTime(): number {
     const avgProcessingTime = 3000; // 3 seconds per image
     const remainingImages = this.processingQueue.length;
+    if (remainingImages === 0) {
+      return 0;
+    }
     const batchesNeeded = Math.ceil(remainingImages / this.maxConcurrent);
     const totalDelay = (batchesNeeded - 1) * this.processingDelay;
 

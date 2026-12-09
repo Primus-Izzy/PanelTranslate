@@ -3,6 +3,8 @@ import {
   maskApiKey,
   isLikelyValidApiKey,
   sanitizeApiKey,
+  providerLabel,
+  apiKeyFormatHint,
   type ProviderKey,
 } from '@extension/shared/api-keys';
 import { DEFAULT_GEMINI_MODEL } from '@core/translation/gemini';
@@ -563,19 +565,11 @@ class OptionsApp {
   }
 
   private getProviderLabel(provider: ProviderKey): string {
-    if (provider === 'google') return 'Google Translate';
-    if (provider === 'gemini') return 'Gemini';
-    return 'DeepL';
+    return providerLabel(provider);
   }
 
   private getValidationMessage(provider: ProviderKey): string {
-    if (provider === 'google') {
-      return 'Google Translate API keys should start with "AIza" and contain at least 24 characters.';
-    }
-    if (provider === 'gemini') {
-      return 'Gemini API keys are long tokens without spaces. Get one at aistudio.google.com under "Get API key", then use Test to verify it.';
-    }
-    return 'DeepL API keys use letters, numbers, and dashes and may end with ":fx" for free accounts.';
+    return apiKeyFormatHint(provider);
   }
 
   private parseFormData(formData: FormData): Partial<UserSettings> {

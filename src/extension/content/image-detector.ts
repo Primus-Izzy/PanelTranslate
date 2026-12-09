@@ -372,7 +372,7 @@ export class ImageDetector {
         className.includes('footer') ||
         className.includes('nav') ||
         className.includes('sidebar') ||
-        className.includes('ad') ||
+        this.hasAdClass(element) ||
         className.includes('banner')
       ) {
         return false;
@@ -383,6 +383,30 @@ export class ImageDetector {
 
     // Default to true if we can't determine
     return true;
+  }
+
+  /** Words that mark an advertising container when they appear in a class name. */
+  private static readonly AD_CLASS_WORDS = new Set([
+    'ad',
+    'ads',
+    'advert',
+    'adverts',
+    'advertisement',
+    'advertising',
+    'adsbygoogle',
+  ]);
+
+  private hasAdClass(element: HTMLElement): boolean {
+    // Split each class into words at '-', '_' and camelCase humps, so
+    // "ad-slot", "ad_unit", "adContainer" and "google-ads" match, while
+    // "reader", "loaded" and "download" (which merely contain "ad") do not.
+    return Array.from(element.classList).some((cls) =>
+      cls
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .some((word) => ImageDetector.AD_CLASS_WORDS.has(word))
+    );
   }
 
   getProcessedImageCount(): number {

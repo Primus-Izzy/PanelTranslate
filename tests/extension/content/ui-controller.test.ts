@@ -90,11 +90,7 @@ describe('UIController', () => {
       expect(q('.paneltranslate-indicator')!.style.top).toBe('440px');
     });
 
-    // BUG: src/extension/content/ui-controller.ts showTranslationIndicator() (~line 27)
-    // adds scroll and resize listeners to window for every indicator but nothing
-    // ever removes them (hideTranslationIndicator and destroy do not), so each
-    // translated image leaves two live listeners holding the image and indicator.
-    test.skip('hiding the indicator detaches its scroll and resize listeners', () => {
+    test('hiding the indicator detaches its scroll and resize listeners', () => {
       const add = jest.spyOn(window, 'addEventListener');
       const remove = jest.spyOn(window, 'removeEventListener');
       const img = makeImg();
@@ -102,6 +98,15 @@ describe('UIController', () => {
       const scrollHandler = add.mock.calls.find((c) => c[0] === 'scroll')![1];
       ui.hideTranslationIndicator(img);
       expect(remove).toHaveBeenCalledWith('scroll', scrollHandler);
+    });
+
+    test('destroy() detaches the listeners of indicators still showing', () => {
+      const add = jest.spyOn(window, 'addEventListener');
+      const remove = jest.spyOn(window, 'removeEventListener');
+      ui.showTranslationIndicator(makeImg());
+      const resizeHandler = add.mock.calls.find((c) => c[0] === 'resize')![1];
+      ui.destroy();
+      expect(remove).toHaveBeenCalledWith('resize', resizeHandler);
     });
   });
 
@@ -242,13 +247,21 @@ describe('UIController', () => {
       expect(container().style.pointerEvents).toBe('none');
     });
 
-    // BUG: src/extension/content/ui-controller.ts showMessage() (~line 150) writes the
-    // message into innerHTML, unlike showError() which deliberately uses textContent.
-    // showProgress() and showAutoTranslateNotification() (hostname) do the same. Any
-    // page-derived string passed in is parsed as HTML.
-    test.skip('renders message text as inert text, not HTML', () => {
+    test('renders message text as inert text, not HTML', () => {
       ui.showMessage('<b id="injected">bold</b>');
       expect(document.querySelector('#injected')).toBeNull();
+    });
+
+    test('renders progress text as inert text, not HTML', () => {
+      ui.showProgress('<b id="injected">bold</b>', 10);
+      expect(document.querySelector('#injected')).toBeNull();
+      expect(q('.paneltranslate-progress-message')!.textContent).toBe('<b id="injected">bold</b>');
+    });
+
+    test('renders the hostname in the auto-translate prompt as inert text', () => {
+      ui.showAutoTranslateNotification('<b id="injected">x</b>', jest.fn());
+      expect(document.querySelector('#injected')).toBeNull();
+      expect(q('.paneltranslate-auto-message')!.textContent).toContain('<b id="injected">x</b>');
     });
   });
 

@@ -191,7 +191,17 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
 
     const existingOverlay = this.overlayElements.get(image);
     if (existingOverlay) {
-      existingOverlay.remove();
+      // 'replace' and 'side-by-side' swap the original <img> out of the DOM, so
+      // removing the overlay alone would leave the page with neither the
+      // translation nor the original image. Swap the image back in first.
+      if (
+        existingOverlay.classList.contains('paneltranslate-replaced') ||
+        existingOverlay.classList.contains('paneltranslate-sidebyside')
+      ) {
+        existingOverlay.parentNode?.replaceChild(image, existingOverlay);
+      } else {
+        existingOverlay.remove();
+      }
       this.overlayElements.delete(image);
     }
 

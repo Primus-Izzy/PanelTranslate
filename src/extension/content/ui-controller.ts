@@ -2,6 +2,7 @@ export class UIController {
   private notificationContainer: HTMLElement | null = null;
   private progressContainer: HTMLElement | null = null;
   private indicators = new Map<HTMLImageElement, HTMLElement>();
+  private indicatorCleanups = new Map<HTMLImageElement, () => void>();
   private currentNotification: HTMLElement | null = null;
 
   constructor() {
@@ -27,13 +28,21 @@ export class UIController {
     document.body.appendChild(indicator);
     this.indicators.set(img, indicator);
 
-    // Update position on scroll/resize
+    // Update position on scroll/resize, keeping a way to detach the listeners
+    // again when the indicator is hidden or removed.
     const updatePosition = () => this.positionIndicator(indicator, img);
     window.addEventListener('scroll', updatePosition);
     window.addEventListener('resize', updatePosition);
+    this.indicatorCleanups.set(img, () => {
+      window.removeEventListener('scroll', updatePosition);
+      window.removeEventListener('resize', updatePosition);
+    });
   }
 
   hideTranslationIndicator(img: HTMLImageElement): void {
+    this.indicatorCleanups.get(img)?.();
+    this.indicatorCleanups.delete(img);
+
     const indicator = this.indicators.get(img);
     if (indicator) {
       indicator.remove();
@@ -147,11 +156,22 @@ export class UIController {
 
     const icon = type === 'success' ? '✓' : type === 'warning' ? '⚠' : 'ℹ';
 
-    messageDiv.innerHTML = `
-      <div class="paneltranslate-message-icon">${icon}</div>
-      <div class="paneltranslate-message-text">${message}</div>
-      <button class="paneltranslate-message-close" onclick="this.parentElement.remove()">×</button>
-    `;
+    const iconEl = document.createElement('div');
+    iconEl.className = 'paneltranslate-message-icon';
+    iconEl.textContent = icon;
+
+    const textEl = document.createElement('div');
+    textEl.className = 'paneltranslate-message-text';
+    textEl.textContent = message;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'paneltranslate-message-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => messageDiv.remove());
+
+    messageDiv.appendChild(iconEl);
+    messageDiv.appendChild(textEl);
+    messageDiv.appendChild(closeBtn);
 
     this.showNotification(messageDiv, type);
   }
@@ -162,16 +182,42 @@ export class UIController {
     }
 
     if (this.progressContainer) {
-      this.progressContainer.innerHTML = `
-        <div class="paneltranslate-progress-content">
-          <div class="paneltranslate-progress-message">${message}</div>
-          <div class="paneltranslate-progress-bar">
-            <div class="paneltranslate-progress-fill" style="width: ${progress}%"></div>
-          </div>
-          <div class="paneltranslate-progress-text">${Math.round(progress)}%</div>
-        </div>
-        <button class="paneltranslate-progress-close" onclick="this.parentElement.style.display='none'">×</button>
-      `;
+      this.progressContainer.replaceChildren();
+
+      const content = document.createElement('div');
+      content.className = 'paneltranslate-progress-content';
+
+      const messageEl = document.createElement('div');
+      messageEl.className = 'paneltranslate-progress-message';
+      messageEl.textContent = message;
+
+      const bar = document.createElement('div');
+      bar.className = 'paneltranslate-progress-bar';
+
+      const fill = document.createElement('div');
+      fill.className = 'paneltranslate-progress-fill';
+      fill.style.width = `${progress}%`;
+      bar.appendChild(fill);
+
+      const text = document.createElement('div');
+      text.className = 'paneltranslate-progress-text';
+      text.textContent = `${Math.round(progress)}%`;
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'paneltranslate-progress-close';
+      closeBtn.textContent = '×';
+      closeBtn.addEventListener('click', () => {
+        if (this.progressContainer) {
+          this.progressContainer.style.display = 'none';
+        }
+      });
+
+      content.appendChild(messageEl);
+      content.appendChild(bar);
+      content.appendChild(text);
+
+      this.progressContainer.appendChild(content);
+      this.progressContainer.appendChild(closeBtn);
 
       this.progressContainer.style.display = 'block';
     }
@@ -212,32 +258,54 @@ export class UIController {
   showAutoTranslateNotification(hostname: string, onEnable: () => void): void {
     const notification = document.createElement('div');
     notification.className = 'paneltranslate-auto-notification';
-    notification.innerHTML = `
-      <div class="paneltranslate-auto-content">
-        <div class="paneltranslate-auto-icon">🌐</div>
-        <div class="paneltranslate-auto-text">
-          <div class="paneltranslate-auto-title">Auto-translate available</div>
-          <div class="paneltranslate-auto-message">Would you like to automatically translate images on ${hostname}?</div>
-        </div>
-        <div class="paneltranslate-auto-actions">
-          <button class="paneltranslate-auto-enable">Enable</button>
-          <button class="paneltranslate-auto-dismiss">Not now</button>
-        </div>
-      </div>
-    `;
 
-    // Add event listeners
-    const enableBtn = notification.querySelector('.paneltranslate-auto-enable') as HTMLElement;
-    const dismissBtn = notification.querySelector('.paneltranslate-auto-dismiss') as HTMLElement;
+    const content = document.createElement('div');
+    content.className = 'paneltranslate-auto-content';
 
-    enableBtn.onclick = () => {
+    const icon = document.createElement('div');
+    icon.className = 'paneltranslate-auto-icon';
+    icon.textContent = '🌐';
+
+    const text = document.createElement('div');
+    text.className = 'paneltranslate-auto-text';
+
+    const title = document.createElement('div');
+    title.className = 'paneltranslate-auto-title';
+    title.textContent = 'Auto-translate available';
+
+    const message = document.createElement('div');
+    message.className = 'paneltranslate-auto-message';
+    message.textContent = `Would you like to automatically translate images on ${hostname}?`;
+
+    text.appendChild(title);
+    text.appendChild(message);
+
+    const actions = document.createElement('div');
+    actions.className = 'paneltranslate-auto-actions';
+
+    const enableBtn = document.createElement('button');
+    enableBtn.className = 'paneltranslate-auto-enable';
+    enableBtn.textContent = 'Enable';
+    enableBtn.addEventListener('click', () => {
       onEnable();
       notification.remove();
-    };
+    });
 
-    dismissBtn.onclick = () => {
+    const dismissBtn = document.createElement('button');
+    dismissBtn.className = 'paneltranslate-auto-dismiss';
+    dismissBtn.textContent = 'Not now';
+    dismissBtn.addEventListener('click', () => {
       notification.remove();
-    };
+    });
+
+    actions.appendChild(enableBtn);
+    actions.appendChild(dismissBtn);
+
+    content.appendChild(icon);
+    content.appendChild(text);
+    content.appendChild(actions);
+
+    notification.appendChild(content);
 
     // Show at top of page
     this.showNotification(notification, 'auto-translate', false);
@@ -587,6 +655,9 @@ export class UIController {
 
   // Cleanup method
   destroy(): void {
+    this.indicatorCleanups.forEach((cleanup) => cleanup());
+    this.indicatorCleanups.clear();
+
     this.indicators.forEach((indicator) => indicator.remove());
     this.indicators.clear();
 

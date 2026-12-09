@@ -365,11 +365,7 @@ describe('CanvasOverlayRenderer', () => {
       expect(ctx.fillRect).toHaveBeenCalled();
     });
 
-    // BUG: src/core/overlay/index.ts clearOverlay() (~line 175) only removes the
-    // overlay element. In 'replace' and 'side-by-side' mode the original <img>
-    // was swapped out of the DOM, so clearing the overlay leaves the page with
-    // neither the translation nor the original image.
-    test.skip('clearing a replace-mode overlay puts the original image back', async () => {
+    test('clearing a replace-mode overlay puts the original image back', async () => {
       const { parent, image } = makeImage();
       await renderer.renderOverlay(image, [translation('Hi')], [region()], {
         mode: 'replace',

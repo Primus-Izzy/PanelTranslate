@@ -165,13 +165,8 @@ export class AnalyticsManager {
       },
     });
 
-    // Record metrics
-    this.recordMetric('translation_duration', options.duration, 'ms', {
-      provider: options.provider,
-      success: options.success,
-    });
-
-    // Update usage stats
+    // Update usage stats before recording metrics so the running average is
+    // divided by the post-increment count, not the previous one.
     if (options.success) {
       this.usageStats.totalTranslations++;
       this.usageStats.popularLanguagePairs[languagePair] =
@@ -181,6 +176,12 @@ export class AnalyticsManager {
       const today = new Date().toISOString().split('T')[0];
       this.usageStats.dailyUsage[today] = (this.usageStats.dailyUsage[today] || 0) + 1;
     }
+
+    // Record metrics
+    this.recordMetric('translation_duration', options.duration, 'ms', {
+      provider: options.provider,
+      success: options.success,
+    });
 
     this.usageStats.lastUsed = Date.now();
   }
@@ -204,12 +205,12 @@ export class AnalyticsManager {
       },
     });
 
-    this.recordMetric('ocr_duration', options.duration, 'ms');
-    this.recordMetric('ocr_confidence', options.confidence, 'percent');
-
     if (options.success) {
       this.usageStats.totalOCRProcessed++;
     }
+
+    this.recordMetric('ocr_duration', options.duration, 'ms', { success: options.success });
+    this.recordMetric('ocr_confidence', options.confidence, 'percent');
   }
 
   // Error tracking
@@ -324,6 +325,11 @@ export class AnalyticsManager {
   }
 
   private updateUsageStats(metric: PerformanceMetric): void {
+    // The averages divide by the success counters, so a failed run must not
+    // feed them: it would pull the mean towards its duration with no count
+    // to balance it.
+    if (metric.metadata?.success === false) return;
+
     if (metric.name === 'translation_duration') {
       const currentAvg = this.usageStats.averageTranslationTime;
       const count = this.usageStats.totalTranslations || 1;

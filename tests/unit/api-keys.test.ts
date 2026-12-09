@@ -1,4 +1,11 @@
-import { sanitizeApiKey, isLikelyValidApiKey, maskApiKey } from '@extension/shared/api-keys';
+import {
+  sanitizeApiKey,
+  isLikelyValidApiKey,
+  maskApiKey,
+  providerLabel,
+  apiKeyFormatHint,
+  type ProviderKey,
+} from '@extension/shared/api-keys';
 
 describe('api key helpers', () => {
   it('sanitizes whitespace and pasting artifacts', () => {
@@ -30,5 +37,25 @@ describe('api key helpers', () => {
   it('masks all but the tail', () => {
     expect(maskApiKey('AIzaSecretKey1234')).toBe('****1234');
     expect(maskApiKey('')).toBe('');
+  });
+
+  it.each([
+    ['google', 'Google Translate'],
+    ['deepl', 'DeepL'],
+    ['gemini', 'Gemini'],
+    ['openai', 'OpenAI'],
+    ['anthropic', 'Claude'],
+  ] as Array<[ProviderKey, string]>)('labels the %s key as %s', (provider, label) => {
+    expect(providerLabel(provider)).toBe(label);
+  });
+
+  it.each([
+    ['openai', 'sk-'],
+    ['anthropic', 'sk-ant-'],
+    ['google', 'AIza'],
+    ['deepl', ':fx'],
+    ['gemini', 'aistudio.google.com'],
+  ] as Array<[ProviderKey, string]>)('gives a %s-specific format hint', (provider, marker) => {
+    expect(apiKeyFormatHint(provider)).toContain(marker);
   });
 });

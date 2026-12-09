@@ -554,11 +554,7 @@ describe('background service', () => {
       expect(bad).toEqual({ error: 'Message processing failed' });
     });
 
-    // BUG: src/extension/background/index.ts handleSettingsUpdate() (~line 1005) only
-    // rebuilds providers when preferredProvider or geminiModel change, so choosing a
-    // different openaiModel or anthropicModel leaves the live provider on the old model
-    // until the worker restarts or a key changes.
-    test.skip('changing the OpenAI model takes effect for the live provider', async () => {
+    test('changing the OpenAI model takes effect for the live provider', async () => {
       setKey('openai', 'sk-test');
       const loaded = await load();
       await send(loaded, {
@@ -567,6 +563,17 @@ describe('background service', () => {
       } as never);
       const provider = loaded.service.translationEngine.providers.get('openai');
       expect(provider.model).toBe('gpt-4o');
+    });
+
+    test('changing the Claude model takes effect for the live provider', async () => {
+      setKey('anthropic', 'sk-ant-test');
+      const loaded = await load();
+      await send(loaded, {
+        type: 'SETTINGS_UPDATE',
+        payload: { settings: { anthropicModel: 'claude-haiku-4-5' } },
+      } as never);
+      const provider = loaded.service.translationEngine.providers.get('anthropic');
+      expect(provider.model).toBe('claude-haiku-4-5');
     });
 
     it('GET_SITE_AUTO_TRANSLATE_STATUS reports whether a hostname is enabled', async () => {
@@ -1238,10 +1245,7 @@ describe('background service', () => {
       expect(fetchCalls).toHaveLength(0);
     });
 
-    // BUG: src/extension/background/index.ts processTranslateImage() (~line 735) sets
-    // providerUsed = 'gemini' for every AI-mode result, so history records Gemini even
-    // when OpenAI or Claude actually translated the image.
-    test.skip('history records the vision provider that actually translated', async () => {
+    test('history records the vision provider that actually translated', async () => {
       setKey('openai', 'sk-test');
       fetchHandlers.push({
         match: (u) => u.includes('api.openai.com/v1/chat/completions'),

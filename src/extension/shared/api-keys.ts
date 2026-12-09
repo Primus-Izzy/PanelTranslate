@@ -62,3 +62,36 @@ export function maskApiKey(value: string, visibleCharacters = 4): string {
   const tail = value.slice(-visibleCharacters);
   return `****${tail}`;
 }
+
+// Records keyed by ProviderKey make TypeScript demand an entry for every
+// provider. The options page used to fall through to "DeepL" for anything it
+// did not list, so testing an OpenAI key reported "DeepL key verified".
+const PROVIDER_LABELS: Record<ProviderKey, string> = {
+  google: 'Google Translate',
+  deepl: 'DeepL',
+  gemini: 'Gemini',
+  openai: 'OpenAI',
+  anthropic: 'Claude',
+};
+
+const API_KEY_FORMAT_HINTS: Record<ProviderKey, string> = {
+  google: 'Google Translate API keys should start with "AIza" and contain at least 24 characters.',
+  deepl:
+    'DeepL API keys use letters, numbers, and dashes and may end with ":fx" for free accounts.',
+  gemini:
+    'Gemini API keys are long tokens without spaces. Get one at aistudio.google.com under "Get API key", then use Test to verify it.',
+  openai:
+    'OpenAI API keys start with "sk-" (project keys with "sk-proj-"). Create one at platform.openai.com under API keys, then use Test to verify it.',
+  anthropic:
+    'Claude API keys start with "sk-ant-". Create one in the Claude Console under API keys, then use Test to verify it.',
+};
+
+/** The name to show for a provider in key statuses and messages. */
+export function providerLabel(provider: ProviderKey): string {
+  return PROVIDER_LABELS[provider];
+}
+
+/** What a key for this provider should look like, for the validation hint. */
+export function apiKeyFormatHint(provider: ProviderKey): string {
+  return API_KEY_FORMAT_HINTS[provider];
+}

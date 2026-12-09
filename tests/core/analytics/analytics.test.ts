@@ -172,14 +172,18 @@ describe('AnalyticsManager', () => {
       });
     });
 
-    // BUG: src/core/analytics/index.ts updateUsageStats() (~line 318) is called from
-    // recordMetric() before trackTranslation() increments totalTranslations, so the
-    // "running average" divides by the previous count (min 1) and just returns the
-    // latest sample: 100ms then 200ms reports 200, not 150.
-    test.skip('averageTranslationTime is the mean of recorded durations', () => {
+    test('averageTranslationTime is the mean of recorded durations', () => {
       const analytics = new AnalyticsManager();
       analytics.trackTranslation({ ...base, duration: 100, success: true });
       analytics.trackTranslation({ ...base, duration: 200, success: true });
+      expect(analytics.getUsageStats().averageTranslationTime).toBe(150);
+    });
+
+    test('a failed translation leaves averageTranslationTime alone', () => {
+      const analytics = new AnalyticsManager();
+      analytics.trackTranslation({ ...base, duration: 100, success: true });
+      analytics.trackTranslation({ ...base, duration: 200, success: true });
+      analytics.trackTranslation({ ...base, duration: 9000, success: false, error: 'quota' });
       expect(analytics.getUsageStats().averageTranslationTime).toBe(150);
     });
   });
@@ -216,9 +220,7 @@ describe('AnalyticsManager', () => {
       expect(usageStats.totalOCRProcessed).toBe(1);
     });
 
-    // BUG: same ordering problem as averageTranslationTime, in trackOCR(): the
-    // ocr_duration metric is recorded before totalOCRProcessed is incremented.
-    test.skip('averageOCRTime is the mean of recorded durations', () => {
+    test('averageOCRTime is the mean of recorded durations', () => {
       const analytics = new AnalyticsManager();
       const ocr = (duration: number) =>
         analytics.trackOCR({
@@ -230,6 +232,22 @@ describe('AnalyticsManager', () => {
         });
       ocr(100);
       ocr(200);
+      expect(analytics.getUsageStats().averageOCRTime).toBe(150);
+    });
+
+    test('a failed OCR run leaves averageOCRTime alone', () => {
+      const analytics = new AnalyticsManager();
+      const ocr = (duration: number, success: boolean) =>
+        analytics.trackOCR({
+          duration,
+          textRegionsFound: success ? 1 : 0,
+          confidence: 90,
+          imageSize: { width: 1, height: 1 },
+          success,
+        });
+      ocr(100, true);
+      ocr(200, true);
+      ocr(9000, false);
       expect(analytics.getUsageStats().averageOCRTime).toBe(150);
     });
   });

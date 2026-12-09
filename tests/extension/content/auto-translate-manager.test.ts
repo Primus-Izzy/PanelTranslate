@@ -373,25 +373,75 @@ describe('AutoTranslateManager', () => {
       expect(manager.estimateProcessingTime()).toBe(9500);
     });
 
-    // BUG: src/extension/content/auto-translate-manager.ts estimateProcessingTime()
-    // (~line 330) computes (batchesNeeded - 1) * delay even when the queue is empty,
-    // so an empty queue estimates a NEGATIVE time (-delayBetweenBatches).
-    test.skip('estimates zero remaining time for an empty queue', () => {
+    test('estimates zero remaining time for an empty queue', () => {
       manager.clearQueue();
       expect(manager.estimateProcessingTime()).toBe(0);
     });
   });
   describe('pausing', () => {
-    // BUG: src/extension/content/auto-translate-manager.ts pauseProcessing() (~line 100)
-    // only flips isProcessing to false; the loop in startProcessing() never reads that
-    // flag, so queued images keep being processed after a "pause".
-    test.skip('pauseProcessing stops further batches from running', async () => {
+    test('pauseProcessing stops further batches from running', async () => {
       manager.updateSettings({ batchSize: 1, delayBetweenBatches: 100 });
       manager.setEnabled(true);
       for (const n of ['a', 'b', 'c', 'd']) manager.addImageToQueue(makeImg(n));
       manager.pauseProcessing();
       await jest.advanceTimersByTimeAsync(1000);
       expect(manager.getQueueStatus().queueLength).toBeGreaterThan(0);
+    });
+
+    test('stays paused when new images arrive, and resumeProcessing picks them up', async () => {
+      manager.updateSettings({ batchSize: 1, delayBetweenBatches: 100 });
+      manager.setEnabled(true);
+      manager.addImageToQueue(makeImg('a'));
+      manager.pauseProcessing();
+      await drain(1000);
+
+      manager.addImageToQueue(makeImg('b'));
+      await drain(1000);
+      expect(processed.flat()).toEqual(['https://x.test/a.png']);
+      expect(manager.getQueueStatus().queueLength).toBe(1);
+
+      manager.resumeProcessing();
+      await drain(1000);
+      expect(processed.flat()).toEqual(['https://x.test/a.png', 'https://x.test/b.png']);
+      expect(manager.getQueueStatus().queueLength).toBe(0);
+    });
+
+    test('a quick pause and resume carries on with one loop, not two', async () => {
+      manager.updateSettings({ batchSize: 1, delayBetweenBatches: 100 });
+      manager.setEnabled(true);
+      for (const n of ['a', 'b', 'c', 'd']) manager.addImageToQueue(makeImg(n));
+      manager.pauseProcessing();
+      manager.resumeProcessing();
+
+      // One loop handles a batch every 100 ms: a at 0, b at 100. A second loop
+      // would also have taken c and d by now.
+      await jest.advanceTimersByTimeAsync(150);
+      expect(processed.flat()).toHaveLength(2);
+      expect(manager.getQueueStatus().queueLength).toBe(2);
+    });
+  });
+
+  describe('switching off and on mid-batch', () => {
+    test('the old loop exits instead of running beside the new one', async () => {
+      manager.updateSettings({ batchSize: 1, delayBetweenBatches: 100 });
+      manager.setEnabled(true);
+      manager.addImageToQueue(makeImg('a'));
+      manager.setEnabled(false);
+      manager.setEnabled(true);
+      for (const n of ['c', 'd', 'e', 'f']) manager.addImageToQueue(makeImg(n));
+
+      // a was already in flight. The new loop takes c at 0 and d at 100; the
+      // old loop, had it survived, would have taken e at 100 as well.
+      await jest.advanceTimersByTimeAsync(150);
+      expect(processed.flat()).toEqual([
+        'https://x.test/a.png',
+        'https://x.test/c.png',
+        'https://x.test/d.png',
+      ]);
+      expect(manager.getQueueStatus().queueLength).toBe(2);
+      // The old loop must not clear the flag on its way out: the new loop is
+      // still running, and a cleared flag would let the next image start a third.
+      expect(manager.getQueueStatus().isProcessing).toBe(true);
     });
   });
 });

@@ -107,7 +107,8 @@ export class ErrorReporter {
     component: string,
     action: string,
     additionalInfo?: Record<string, unknown>,
-    privacy?: PrivacyOverrides
+    privacy?: PrivacyOverrides,
+    categoryOverride?: ErrorReport['category']
   ): Promise<string> {
     if (!this.config.enabled) {
       return '';
@@ -133,7 +134,7 @@ export class ErrorReporter {
 
     const reportId = this.generateReportId();
     const severity = this.determineSeverity(error, component);
-    const category = this.categorizeError(error, component);
+    const category = categoryOverride ?? this.categorizeError(error, component);
 
     const report: ErrorReport = {
       id: reportId,
@@ -400,12 +401,16 @@ export class ErrorReporter {
     const error = new Error(`User reported issue: ${description}`);
     error.name = 'UserReportedIssue';
 
+    // Pass the user's category in rather than patching the report afterwards:
+    // captureError hands the category to analytics and, with autoReport on,
+    // starts storing the report before it returns.
     return await this.captureError(
       error,
       'user_report',
       'manual_report',
       { description, reproductionSteps, category },
-      privacy
+      privacy,
+      category
     );
   }
 }

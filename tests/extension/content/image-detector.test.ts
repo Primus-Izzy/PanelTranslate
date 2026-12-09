@@ -217,12 +217,7 @@ describe('ImageDetector', () => {
       expect(await createDetector().hasText(plain)).toBe(false);
     });
 
-    // BUG: src/extension/content/image-detector.ts isInContentArea() (~line 340)
-    // uses className.includes('ad') to spot advertising containers, but that
-    // substring is inside very common reader class names such as "reader",
-    // "loaded" or "download", so a large image inside <div class="reader"> in
-    // <main> is classified as a non-content area.
-    test.skip('does not mistake a "reader" container for an ad container', async () => {
+    test('does not mistake a "reader" container for an ad container', async () => {
       const main = document.createElement('main');
       const reader = document.createElement('div');
       reader.className = 'reader';
@@ -232,6 +227,34 @@ describe('ImageDetector', () => {
       document.body.appendChild(main);
       expect(await createDetector().hasText(img)).toBe(true);
     });
+
+    it.each(['ad', 'ads-top', 'ad_unit', 'adContainer', 'google-ads-slot', 'adsbygoogle'])(
+      'treats a large image in a .%s container as an ad, not content',
+      async (cls) => {
+        const main = document.createElement('main');
+        const container = document.createElement('div');
+        container.className = cls;
+        const img = makeImg({ width: 600, height: 600, src: 'https://x.test/p.jpg' });
+        container.appendChild(img);
+        main.appendChild(container);
+        document.body.appendChild(main);
+        expect(await createDetector().hasText(img)).toBe(false);
+      }
+    );
+
+    it.each(['loaded', 'download-link', 'thread', 'badge', 'shadow-box'])(
+      'does not treat a .%s container as an ad',
+      async (cls) => {
+        const main = document.createElement('main');
+        const container = document.createElement('div');
+        container.className = cls;
+        const img = makeImg({ width: 600, height: 600, src: 'https://x.test/p.jpg' });
+        container.appendChild(img);
+        main.appendChild(container);
+        document.body.appendChild(main);
+        expect(await createDetector().hasText(img)).toBe(true);
+      }
+    );
   });
 
   describe('monitoring lifecycle', () => {

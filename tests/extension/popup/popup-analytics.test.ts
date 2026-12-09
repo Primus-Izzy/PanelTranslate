@@ -1,5 +1,9 @@
 import { initializeAnalytics, getAnalytics } from '@core/analytics';
-import { PopupAnalytics, PopupPerformanceMonitor } from '@extension/popup/analytics';
+import {
+  PopupAnalytics,
+  PopupPerformanceMonitor,
+  splitLanguagePair,
+} from '@extension/popup/analytics';
 
 const chromeStorage = (chrome as unknown as { storage: { local: { get: jest.Mock } } }).storage;
 
@@ -87,14 +91,32 @@ describe('PopupAnalytics', () => {
     expect(container.querySelector('.language-pair')!.textContent).toBe('pl → tr');
   });
 
-  // BUG: src/extension/popup/analytics.ts renderPopularLanguages() (~line 70) splits
-  // the "<source>-<target>" key on every hyphen, so pairs involving hyphenated codes
-  // such as zh-cn / zh-tw (both supported languages) are mangled: "zh-cn-en" is
-  // rendered as "Chinese → cn".
-  test.skip('renders language pairs whose codes contain a hyphen', () => {
+  test('renders language pairs whose codes contain a hyphen', () => {
     translationDone(['zh-cn', 'en']);
     new PopupAnalytics(container);
-    expect(container.querySelector('.language-pair')!.textContent).toContain('English');
+    expect(container.querySelector('.language-pair')!.textContent).toBe(
+      'Chinese (Simplified) → English'
+    );
+  });
+
+  test('renders a hyphenated target language too', () => {
+    translationDone(['ja', 'zh-tw']);
+    new PopupAnalytics(container);
+    expect(container.querySelector('.language-pair')!.textContent).toBe(
+      'Japanese → Chinese (Traditional)'
+    );
+  });
+
+  test.each([
+    ['zh-tw-zh-cn', ['zh-tw', 'zh-cn']],
+    ['pt-br-en', ['pt-br', 'en']],
+    ['en-pt-br', ['en', 'pt-br']],
+    ['pl-tr', ['pl', 'tr']],
+    ['auto-es', ['auto', 'es']],
+    // Nothing known on either side: cut at the first hyphen, as before.
+    ['xx-yy-zz', ['xx', 'yy-zz']],
+  ])('splitLanguagePair(%s)', (pair, expected) => {
+    expect(splitLanguagePair(pair)).toEqual(expected);
   });
 
   it('update() re-renders with fresh numbers', () => {
@@ -304,15 +326,24 @@ describe('PopupPerformanceMonitor', () => {
     expect(() => new PopupPerformanceMonitor().cleanup()).not.toThrow();
   });
 
-  // BUG: src/extension/popup/analytics.ts PopupPerformanceMonitor.cleanup() (~line 205)
-  // only disconnects a PerformanceObserver that is never created. The 30s memory
-  // interval, the load listener and the document click listener are never removed,
-  // so a "cleaned up" monitor keeps recording.
-  test.skip('cleanup stops the periodic memory sampling', () => {
+  test('cleanup stops the periodic memory sampling', () => {
     const spy = jest.spyOn(getAnalytics()!, 'recordMemoryUsage');
     const monitor = new PopupPerformanceMonitor();
     monitor.cleanup();
     jest.advanceTimersByTime(90_000);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  test('cleanup removes the click and load listeners it added', () => {
+    const addDoc = jest.spyOn(document, 'addEventListener');
+    const addWin = jest.spyOn(window, 'addEventListener');
+    const removeDoc = jest.spyOn(document, 'removeEventListener');
+    const removeWin = jest.spyOn(window, 'removeEventListener');
+    const monitor = new PopupPerformanceMonitor();
+    const click = addDoc.mock.calls.find((c) => c[0] === 'click')![1];
+    const load = addWin.mock.calls.find((c) => c[0] === 'load')![1];
+    monitor.cleanup();
+    expect(removeDoc).toHaveBeenCalledWith('click', click);
+    expect(removeWin).toHaveBeenCalledWith('load', load);
   });
 });

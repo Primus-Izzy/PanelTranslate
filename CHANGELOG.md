@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+These came out of the new unit tests (each one is now a test that fails without its fix):
+
+- **Clearing a translation in Replace or Side-by-side mode left a hole in the page.** Those modes swap the original image out of the page, and clearing only removed the translation, so neither the translation nor the original was left. Clearing now puts the original image back.
+- **History said Gemini for every AI-mode translation,** even when OpenAI or Claude did the work. It now records the provider that answered.
+- **Changing the OpenAI or Claude model in Settings had no effect** until the extension restarted or a key changed. The providers are now rebuilt when either model changes, as they already were for Gemini.
+- **The settings page called OpenAI and Claude keys "DeepL".** Testing an OpenAI key said "DeepL API key is valid" and "DeepL key verified", and the OpenAI and Claude fields said "DeepL key not set" and showed DeepL's key format hint. Every provider now has its own label and hint, and the code no longer falls back to DeepL's for a provider it does not list.
+- **Auto-translate skipped images in page sections whose class names merely contain "ad",** such as `reader`, `loaded`, `download` or `thread`, treating them as adverts. It now matches whole words in class names (`ad`, `ads`, `advert`, `advertisement`, `adsbygoogle` and forms like `ad-slot`, `ad_unit`, `adContainer`).
+- **On-page messages, the progress panel and the auto-translate prompt read their text as HTML,** including the site's hostname, and their close buttons used inline `onclick` handlers, which pages with a strict Content Security Policy block. They are now built from plain text and real event listeners.
+- **Each "Translating..." indicator left two window listeners behind** (scroll and resize). They are now removed when the indicator goes away or the page controller is torn down.
+- **Average translation and OCR times were wrong.** The running average divided by the count from before the current run, so it reported the latest sample, and failed runs dragged it towards their duration with nothing counted. It now averages successful runs only.
+- **A problem reported with a category was filed under a guessed one.** The category chosen in the report dialog is now the report's category, in analytics too.
+- **The popup's Most Used list split language pairs at the wrong hyphen,** so Japanese to Traditional Chinese (`ja-zh-tw`) came out as "ja-zh → tw". It now recognises codes such as `zh-tw` and `zh-cn` on either side and names more languages.
+- **The popup's performance monitor kept running after cleanup:** its 30-second memory sampling and its click and load listeners are now removed.
+- **Auto-translate queue fixes.** Switching auto-translate off and on while a batch was still running could leave two queue loops running at once. The time estimate for an empty queue was negative. `pauseProcessing()` did not pause, and new images restarted a paused queue.
+
 ## [1.1.7] - 2026-12-08
 
 ### Fixed

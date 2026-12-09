@@ -366,13 +366,20 @@ describe('ErrorReporter', () => {
       });
     });
 
-    // BUG: src/core/error-reporting/error-reporter.ts reportIssue() accepts a
-    // `category` argument but only tucks it into additionalInfo; the report's own
-    // `category` field is recomputed by categorizeError() and ends up 'unknown'.
-    test.skip('reportIssue applies the category the user chose to the report', async () => {
+    test('reportIssue applies the category the user chose to the report', async () => {
       const { reporter } = createReporter();
       const id = await reporter.reportIssue('slow ocr', [], 'ocr');
       expect(reporter.getReport(id)!.category).toBe('ocr');
+    });
+
+    test('reportIssue passes the chosen category to analytics too', async () => {
+      const { reporter } = createReporter();
+      const id = await reporter.reportIssue('slow ocr', [], 'ocr');
+      expect(trackError).toHaveBeenCalledWith(
+        expect.any(Error),
+        'user_report:manual_report',
+        expect.objectContaining({ reportId: id, category: 'ocr' })
+      );
     });
   });
 });

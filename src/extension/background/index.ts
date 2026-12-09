@@ -761,7 +761,7 @@ class BackgroundService {
         );
         regions = result.regions;
         translations = result.translations;
-        providerUsed = 'gemini';
+        providerUsed = translations[0]?.provider ?? 'gemini';
       } else {
         const ocr = await this.runOffscreenOcr(source, sourceLanguage, pageUrl);
         if (ocr.regions.length === 0) {
@@ -1060,7 +1060,12 @@ class BackgroundService {
     await this.settingsManager.updateSettings(settingsMessage.payload.settings);
 
     const changed = settingsMessage.payload.settings;
-    if (changed.preferredProvider || changed.geminiModel !== undefined) {
+    if (
+      changed.preferredProvider ||
+      changed.geminiModel !== undefined ||
+      changed.openaiModel !== undefined ||
+      changed.anthropicModel !== undefined
+    ) {
       await this.setupTranslationProviders();
     }
 
