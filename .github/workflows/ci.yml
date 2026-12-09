@@ -37,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run verify
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: paneltranslate-dist-${{ github.sha }}
           path: dist/
