@@ -325,9 +325,7 @@ class OptionsApp {
 
   private setInputValue(id: string, value: string | number | boolean): void {
     const element = document.getElementById(id) as
-      | HTMLInputElement
-      | HTMLSelectElement
-      | HTMLTextAreaElement;
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (!element) return;
 
     if (element.type === 'checkbox') {

@@ -556,8 +556,7 @@ class BackgroundService {
     for (let attempt = 0; attempt < 40; attempt++) {
       try {
         const reply = (await chrome.runtime.sendMessage({ type: 'OFFSCREEN_PING' })) as
-          | { pong?: boolean }
-          | undefined;
+          { pong?: boolean } | undefined;
         if (reply?.pong) return;
       } catch {
         // listener not up yet

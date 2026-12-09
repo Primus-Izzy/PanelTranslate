@@ -1,4 +1,7 @@
 // Analytics and Performance Monitoring for PanelTranslate
+// Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type StorageItems = Record<string, any>;
 
 export interface AnalyticsEvent {
   name: string;
@@ -358,7 +361,7 @@ export class AnalyticsManager {
 
     try {
       if (typeof chrome !== 'undefined' && chrome.storage) {
-        const result = await chrome.storage.local.get('paneltranslate_analytics');
+        const result = await chrome.storage.local.get<StorageItems>('paneltranslate_analytics');
         const data = result.paneltranslate_analytics;
 
         if (data) {

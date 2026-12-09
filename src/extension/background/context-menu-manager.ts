@@ -1,7 +1,9 @@
+export type MenuContext = `${chrome.contextMenus.ContextType}`;
+
 export interface ContextMenuItem {
   id: string;
   title: string;
-  contexts: chrome.contextMenus.ContextType[];
+  contexts: [MenuContext, ...MenuContext[]];
   onclick: (info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) => void;
   parentId?: string;
   enabled?: boolean;
@@ -94,7 +96,7 @@ export class ContextMenuManager {
     }
 
     try {
-      const updateProps: chrome.contextMenus.UpdateProperties = {};
+      const updateProps: Omit<chrome.contextMenus.CreateProperties, 'id'> = {};
 
       if ('title' in updates && updates.title !== undefined) {
         updateProps.title = updates.title;

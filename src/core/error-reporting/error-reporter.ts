@@ -1,6 +1,9 @@
 // Error reporting system for PanelTranslate
 import { trackError, getAnalytics } from '../analytics';
 import { UserSettings } from '../types';
+// Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type StorageItems = Record<string, any>;
 
 /** Per-report privacy choices, overriding the configured defaults. */
 export interface PrivacyOverrides {
@@ -254,7 +257,7 @@ export class ErrorReporter {
 
   private async getSanitizedSettings(): Promise<Partial<UserSettings>> {
     try {
-      const result = await chrome.storage.sync.get('userSettings');
+      const result = await chrome.storage.sync.get<StorageItems>('userSettings');
       const settings = result.userSettings || {};
 
       // Remove sensitive data
@@ -340,7 +343,7 @@ export class ErrorReporter {
 
   private async storeReportLocally(report: ErrorReport): Promise<void> {
     try {
-      const result = await chrome.storage.local.get('error_reports');
+      const result = await chrome.storage.local.get<StorageItems>('error_reports');
       const reports = result.error_reports || [];
 
       // Keep only last 50 reports

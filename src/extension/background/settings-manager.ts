@@ -1,4 +1,7 @@
 import { UserSettings, RateLimitSettings, PrivacySettings, SessionSettings } from '@core/types';
+// Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type StorageItems = Record<string, any>;
 
 /** One day's usage counters, stored under usage_<yyyy-mm-dd>. */
 export interface DailyUsage {
@@ -383,7 +386,7 @@ export class SettingsManager {
     const usageKey = `usage_${today}`;
 
     try {
-      const result = await chrome.storage.local.get(usageKey);
+      const result = await chrome.storage.local.get<StorageItems>(usageKey);
       return result[usageKey] || { translations: 0, ocr: 0, api_calls: 0 };
     } catch (error) {
       console.error('Failed to get usage stats:', error);

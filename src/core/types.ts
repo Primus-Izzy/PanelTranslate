@@ -30,14 +30,7 @@ export interface LayoutInfo {
 export type Language = string; // ISO 639-1 codes (e.g., 'en', 'ja', 'ko')
 
 export type TranslationProvider =
-  | 'google'
-  | 'deepl'
-  | 'gemini'
-  | 'openai'
-  | 'anthropic'
-  | 'test'
-  | 'custom_llm'
-  | 'offline';
+  'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic' | 'test' | 'custom_llm' | 'offline';
 
 export type EngineMode = 'classic' | 'ai';
 

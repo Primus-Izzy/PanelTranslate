@@ -20,9 +20,7 @@ export function drawTranslationsOnCanvas(
   options: DrawOptions = {}
 ): void {
   const ctx = canvas.getContext('2d') as
-    | CanvasRenderingContext2D
-    | OffscreenCanvasRenderingContext2D
-    | null;
+    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!ctx) return;
 
   const fontScale = clampFontScale(options.fontScale);
