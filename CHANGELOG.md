@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **Claude's default model was retired on 30 November 2026.** Anthropic now answers `claude-sonnet-4-5` with a 404, so Claude requests failed once before falling back to Claude Haiku 4.5, and in AI mode that happened on every image. The default is now `claude-sonnet-5-5`, falling back to `claude-haiku-5-5` and `claude-haiku-4-5`. A saved retired model (the old default was saved for everyone) is replaced with the default when settings load, and retired models are skipped rather than requested. Requests no longer send `temperature`, which Claude 5 models reject, ask Claude 5 models for low effort so their thinking stays short, leave room in `max_tokens` for that thinking, and report a refusal as "Claude declined to translate this content" instead of an empty-response error.
+
 These came out of the new unit tests (each one is now a test that fails without its fix):
 
 - **Clearing a translation in Replace or Side-by-side mode left a hole in the page.** Those modes swap the original image out of the page, and clearing only removed the translation, so neither the translation nor the original was left. Clearing now puts the original image back.

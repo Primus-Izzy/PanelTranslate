@@ -4,6 +4,7 @@ import {
   callAnthropicWithFallback,
   checkAnthropicKey,
   translateImageWithAnthropic,
+  isRetiredAnthropicModel,
 } from '@core/translation/anthropic';
 
 const fetchMock = global.fetch as jest.Mock;
@@ -103,10 +104,74 @@ describe('callAnthropicWithFallback', () => {
     fetchMock.mockResolvedValue(errorReply(404, 'not_found_error'));
 
     await expect(callAnthropicWithFallback('test-key', 'claude-x', [])).rejects.toThrow(
-      /No Claude model in \[claude-x, .*claude-3-5-sonnet-latest\] is available.*Last error/
+      /No Claude model in \[claude-x, claude-sonnet-5-5, claude-haiku-5-5, claude-haiku-4-5\] is available.*Last error/
     );
-    // preferred + 4 fallbacks, one of which is the default already listed
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    // preferred + 3 fallbacks
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('sends no temperature, room for thinking, and low effort to a Claude 5 model', async () => {
+    fetchMock.mockResolvedValueOnce(textReply('ok'));
+    await callAnthropicWithFallback('test-key', 'claude-sonnet-5-5', []);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).not.toHaveProperty('temperature');
+    expect(body.max_tokens).toBe(8192);
+    expect(body.output_config).toEqual({ effort: 'low' });
+  });
+
+  it('leaves effort out for a model that does not take it', async () => {
+    fetchMock.mockResolvedValueOnce(textReply('ok'));
+    await callAnthropicWithFallback('test-key', 'claude-haiku-4-5', []);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).not.toHaveProperty('output_config');
+    expect(body).not.toHaveProperty('temperature');
+  });
+
+  it('reports a refusal plainly and does not try other models', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ content: [], stop_reason: 'refusal', stop_details: { category: 'cyber' } })
+    );
+    await expect(callAnthropicWithFallback('test-key', undefined, [])).rejects.toThrow(
+      'Claude declined to translate this content (cyber).'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a retired preferred model instead of spending a 404 on it', async () => {
+    fetchMock.mockResolvedValueOnce(textReply('ok'));
+    const result = await callAnthropicWithFallback('test-key', 'claude-sonnet-4-5', []);
+    expect(result.model).toBe(DEFAULT_ANTHROPIC_MODEL);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('isRetiredAnthropicModel', () => {
+  it.each([
+    'claude-sonnet-4-5',
+    'claude-sonnet-4-5-20250929',
+    'claude-sonnet-4-0',
+    'claude-sonnet-4-20250514',
+    'claude-opus-4-1',
+    'claude-opus-4-1-20250805',
+    'claude-opus-4-20250514',
+    'claude-3-5-sonnet-latest',
+    'claude-3-haiku-20240307',
+    'claude-2.1',
+    'claude-instant-1.2',
+    ' Claude-Sonnet-4-5 ',
+  ])('%s is retired', (model) => {
+    expect(isRetiredAnthropicModel(model)).toBe(true);
+  });
+
+  it.each([
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
+    'claude-haiku-4-5',
+    'claude-sonnet-4-6',
+    'claude-opus-4-5',
+    'claude-fable-5-2',
+  ])('%s is not retired', (model) => {
+    expect(isRetiredAnthropicModel(model)).toBe(false);
   });
 });
 

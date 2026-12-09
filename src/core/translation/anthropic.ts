@@ -8,9 +8,15 @@ import {
   type VisionResult,
 } from './vision';
 
-export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-5';
+export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5-5';
 const ANTHROPIC_BASE = 'https://api.anthropic.com/v1';
 const ANTHROPIC_VERSION = '2023-06-01';
+
+/**
+ * Room for the reply plus any thinking: Claude 5 models think adaptively, and
+ * thinking counts toward max_tokens even though its text is not returned.
+ */
+const ANTHROPIC_MAX_TOKENS = 8192;
 
 /**
  * Tried in order when the configured model is not available to a key. Model
@@ -18,15 +24,51 @@ const ANTHROPIC_VERSION = '2023-06-01';
  * eventually strand a working key.
  */
 export const ANTHROPIC_MODEL_FALLBACKS = [
-  'claude-sonnet-4-5',
+  'claude-sonnet-5-5',
+  'claude-haiku-5-5',
   'claude-haiku-4-5',
-  'claude-sonnet-4-0',
-  'claude-3-5-sonnet-latest',
 ];
 
-/** Preferred model first, then the fallback chain, deduplicated. */
+/**
+ * Models the Claude API has retired: requests for them return 404. Matched as
+ * prefixes so dated snapshots count too. Saved settings can still hold one,
+ * including this extension's own earlier default, claude-sonnet-4-5 (retired
+ * on 30 November 2026).
+ */
+const RETIRED_ANTHROPIC_MODELS = [
+  'claude-instant',
+  'claude-2',
+  'claude-3',
+  'claude-sonnet-4-0',
+  'claude-sonnet-4-20250514',
+  'claude-sonnet-4-5',
+  'claude-opus-4-0',
+  'claude-opus-4-20250514',
+  'claude-opus-4-1',
+];
+
+export function isRetiredAnthropicModel(model: string): boolean {
+  const id = model.trim().toLowerCase();
+  return RETIRED_ANTHROPIC_MODELS.some(
+    (retired) => id === retired || id.startsWith(`${retired}-`) || id.startsWith(`${retired}.`)
+  );
+}
+
+/**
+ * Claude 5 generation models take output_config.effort; earlier ones such as
+ * claude-haiku-4-5 reject it.
+ */
+function supportsEffort(model: string): boolean {
+  return /^claude-(?:sonnet|haiku|opus|fable|mythos)-5(?:[.-]|$)/.test(model);
+}
+
+/**
+ * Preferred model first, then the fallback chain, deduplicated. A retired
+ * preferred model is skipped rather than spending a 404 on every request.
+ */
 export function anthropicModelCandidates(preferred?: string): string[] {
-  const head = preferred && preferred.trim() ? [preferred.trim()] : [];
+  const id = preferred?.trim() ?? '';
+  const head = id && !isRetiredAnthropicModel(id) ? [id] : [];
   return [...new Set([...head, ...ANTHROPIC_MODEL_FALLBACKS])];
 }
 
@@ -59,11 +101,14 @@ async function callAnthropic(apiKey: string, model: string, content: unknown[]):
       // concerned, and the key is the user's own.
       'anthropic-dangerous-direct-browser-access': 'true',
     },
+    // No temperature: Claude 5 models reject non-default sampling settings.
+    // Translation is a simple job, so low effort keeps their adaptive
+    // thinking short, or skips it on most requests.
     body: JSON.stringify({
       model,
-      max_tokens: 4096,
-      temperature: 0.1,
+      max_tokens: ANTHROPIC_MAX_TOKENS,
       messages: [{ role: 'user', content }],
+      ...(supportsEffort(model) ? { output_config: { effort: 'low' } } : {}),
     }),
   });
 
@@ -79,6 +124,14 @@ async function callAnthropic(apiKey: string, model: string, content: unknown[]):
   }
 
   const data = await response.json();
+  // A decline is an HTTP 200 with stop_reason "refusal". Say so plainly
+  // rather than failing later with "empty response" or "no JSON array".
+  if (data?.stop_reason === 'refusal') {
+    const category = data?.stop_details?.category;
+    throw new Error(
+      `Claude declined to translate this content${category ? ` (${category})` : ''}.`
+    );
+  }
   const text = Array.isArray(data?.content)
     ? data.content
         .map((part: { type?: string; text?: string }) =>

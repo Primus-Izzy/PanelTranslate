@@ -425,7 +425,7 @@ describe('background service', () => {
         const reply = await test(loaded, { provider: 'anthropic' });
         expect(reply.success).toBe(true);
         expect(reply.detail).toBe(
-          'model claude-sonnet-4-5 is not on this key, will use claude-haiku-4-5'
+          'model claude-sonnet-5-5 is not on this key, will use claude-haiku-4-5'
         );
         expect(reply.usedOverride).toBe(false);
       });
@@ -475,6 +475,23 @@ describe('background service', () => {
   });
 
   describe('settings messages', () => {
+    it('moves a saved retired Claude model to the current default on load', async () => {
+      sync.paneltranslate_settings = { anthropicModel: 'claude-sonnet-4-5' };
+      const loaded = await load();
+      const settings = await send(loaded, { type: 'GET_SETTINGS' });
+      expect(settings.anthropicModel).toBe('claude-sonnet-5-5');
+      expect((sync.paneltranslate_settings as { anthropicModel: string }).anthropicModel).toBe(
+        'claude-sonnet-5-5'
+      );
+    });
+
+    it('keeps a saved Claude model that is still served', async () => {
+      sync.paneltranslate_settings = { anthropicModel: 'claude-haiku-4-5' };
+      const loaded = await load();
+      const settings = await send(loaded, { type: 'GET_SETTINGS' });
+      expect(settings.anthropicModel).toBe('claude-haiku-4-5');
+    });
+
     it('GET_SETTINGS returns defaults on a fresh install', async () => {
       const loaded = await load();
       const settings = await send(loaded, { type: 'GET_SETTINGS' });

@@ -1,4 +1,5 @@
 import { UserSettings, RateLimitSettings, PrivacySettings, SessionSettings } from '@core/types';
+import { DEFAULT_ANTHROPIC_MODEL, isRetiredAnthropicModel } from '@core/translation/anthropic';
 // Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StorageItems = Record<string, any>;
@@ -33,6 +34,7 @@ export class SettingsManager {
       delete (this.settings as unknown as Record<string, unknown>).keyboardShortcuts;
 
       await this.applyOneTimeMigrations();
+      await this.replaceRetiredModels();
 
       console.log('Loaded user settings:', this.settings);
       return this.settings;
@@ -178,6 +180,24 @@ export class SettingsManager {
     }
   }
 
+  /**
+   * The Claude API retires model IDs on a schedule, and a saved retired one
+   * (the old default, claude-sonnet-4-5, was saved for everyone) would 404 on
+   * every request. Unlike the one-time migrations this runs on every load, so
+   * it also catches IDs that retire later.
+   */
+  private async replaceRetiredModels(): Promise<void> {
+    if (!this.settings?.anthropicModel || !isRetiredAnthropicModel(this.settings.anthropicModel)) {
+      return;
+    }
+    this.settings.anthropicModel = DEFAULT_ANTHROPIC_MODEL;
+    try {
+      await chrome.storage.sync.set({ [this.STORAGE_KEY]: this.settings });
+    } catch (error) {
+      console.warn('Could not save the updated Claude model:', error);
+    }
+  }
+
   private getDefaultSettings(): UserSettings {
     const defaultRateLimits: RateLimitSettings = {
       dailyLimit: 100,
@@ -202,7 +222,7 @@ export class SettingsManager {
       engineMode: 'classic',
       geminiModel: 'gemini-2.5-flash',
       openaiModel: 'gpt-4o-mini',
-      anthropicModel: 'claude-sonnet-4-5',
+      anthropicModel: DEFAULT_ANTHROPIC_MODEL,
       saveTranslatedImages: false,
       overlaySettings: {
         mode: 'overlay',

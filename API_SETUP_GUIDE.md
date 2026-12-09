@@ -47,7 +47,7 @@ these alone unless you want a specific model.
 |---|---|---|
 | Gemini | `gemini-2.5-flash` | 2.0-flash, flash-latest, 1.5-flash |
 | OpenAI | `gpt-4o-mini` | gpt-4o, gpt-4.1-mini, gpt-4-turbo |
-| Claude | `claude-sonnet-4-5` | haiku-4-5, sonnet-4-0, 3-5-sonnet |
+| Claude | `claude-sonnet-5-5` | haiku-5-5, haiku-4-5 (retired models such as sonnet-4-5 are skipped) |
 
 For AI mode the model must be vision-capable. A text-only model will fail on
 images while still working for Classic mode.
