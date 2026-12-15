@@ -91,7 +91,7 @@
         "typescript": "^5.2.2",
         "web-ext": "^7.8.0",
         "webpack": "^5.89.0",
-        "webpack-cli": "^5.1.4"
+        "webpack-cli": "^7.3.3"
     },
     "engines": {
         "node": ">=22",
