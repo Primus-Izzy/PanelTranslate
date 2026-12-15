@@ -60,7 +60,7 @@
         "tesseract.js": "^4.1.4"
     },
     "devDependencies": {
-        "@playwright/test": "^1.40.0",
+        "@playwright/test": "^1.66.0",
         "@tesseract.js-data/chi_sim": "^1.0.0",
         "@tesseract.js-data/eng": "^1.0.0",
         "@tesseract.js-data/jpn": "^1.0.0",
