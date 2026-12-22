@@ -18,6 +18,7 @@ A clean-up of the source. What you see and how translating works stay the same.
 - 38 of the 80 rules in `content.css`, written for elements that no code creates, and `src/extension/onboarding/`, a stylesheet that no page loaded.
 - The numbers of text recognitions and requests that were stored beside the day's count of translated images. Nothing read them, and the count itself carries on from what 1.1.8 stored.
 - The `@` alias. `@core` and `@extension` stay.
+- Nine npm packages that nothing used, and 88 more that only they needed: `css-minimizer-webpack-plugin`, `html-webpack-plugin`, `mini-css-extract-plugin`, `css-loader`, `style-loader` and four with Tesseract's language data, which the tests have their own copy of. The rules for stylesheets and pictures in `webpack.config.js` are gone too. No source file imports either: the build copies them.
 
 ## [1.1.8] - 2026-12-22
 

@@ -23,7 +23,8 @@ const seededKeys =
 // Personal builds also carry OCR traineddata inside the extension, so classic
 // mode never depends on the community tessdata CDN (which has real outages).
 // The .gz files under tests/e2e/fixtures/tessdata are the pristine 4.0.0
-// models (same content the CDN serves); they double as the bundle source.
+// models (same content the CDN serves, and the npm packages
+// @tesseract.js-data/<language>); they double as the bundle source.
 const bundledTessdataLangs =
   process.env.PT_PERSONAL === '1' ? ['eng', 'jpn', 'kor', 'chi_sim'] : null;
 
@@ -70,17 +71,6 @@ module.exports = {
           },
         },
         exclude: /node_modules/,
-      },
-      {
-        test: /\.css$/,
-        use: ['style-loader', 'css-loader'],
-      },
-      {
-        test: /\.(png|svg|jpg|jpeg|gif)$/i,
-        type: 'asset/resource',
-        generator: {
-          filename: 'assets/[name][ext]',
-        },
       },
     ],
   },
