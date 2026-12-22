@@ -262,6 +262,8 @@ export interface ApiKeyTestMessage extends ExtensionMessage {
      * validate what is typed in the field before it is saved. Never persisted.
      */
     keyOverride?: string;
+    /** Look for this model on the key instead of the saved one. Never persisted. */
+    modelOverride?: string;
   };
 }
 

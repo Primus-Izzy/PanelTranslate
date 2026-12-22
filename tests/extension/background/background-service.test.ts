@@ -411,6 +411,25 @@ describe('background service', () => {
         );
       });
 
+      it('checks the model typed in the field rather than the saved one', async () => {
+        const loaded = await load();
+        setKey('openai', 'stored-key');
+        fetchHandlers.push({
+          match: (u) => u.includes('api.openai.com/v1/models'),
+          reply: () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({ data: [{ id: 'gpt-4o-mini' }, { id: 'gpt-4.1' }] }),
+          }),
+        });
+
+        const typed = await test(loaded, { provider: 'openai', modelOverride: ' gpt-4.1 ' });
+        expect(typed.detail).toBe('model gpt-4.1 is available');
+
+        const blank = await test(loaded, { provider: 'openai', modelOverride: ' ' });
+        expect(blank.detail).toBe('model gpt-4o-mini is available');
+      });
+
       it('names the substitute model when the preferred one is not on the key', async () => {
         const loaded = await load();
         setKey('anthropic', 'sk-ant-test');

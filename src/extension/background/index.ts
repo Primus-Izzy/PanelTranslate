@@ -456,12 +456,16 @@ class BackgroundService {
       // test can report the provider's own words and name the model that will
       // actually be used rather than the one that was asked for.
       if (VISION_PROVIDERS.includes(provider as ProviderKey)) {
-        const preferredModel =
+        const savedModel =
           provider === 'gemini'
             ? settings.geminiModel || DEFAULT_GEMINI_MODEL
             : provider === 'openai'
               ? settings.openaiModel || DEFAULT_OPENAI_MODEL
               : settings.anthropicModel || DEFAULT_ANTHROPIC_MODEL;
+        // Same rule as the key: check the model in the field, saved or not.
+        const typedModel =
+          typeof payload.modelOverride === 'string' ? payload.modelOverride.trim() : '';
+        const preferredModel = typedModel || savedModel;
 
         const check =
           provider === 'gemini'

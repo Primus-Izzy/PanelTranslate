@@ -375,6 +375,29 @@ test('the Save button actually saves', async () => {
   await evaluateInWorker(async () => chrome.storage.local.remove('gemini_api_key'), undefined);
 });
 
+test('the Test button checks the key and model in the fields, saved or not', async () => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  await page.locator('#openaiApiKey').fill('sk-not-a-key');
+  await page.locator('#openaiModel').fill('gpt-4.1');
+
+  try {
+    await fakeOpenAI({ models: ['gpt-4o-mini', 'gpt-4.1'] });
+    const button = page.locator('#testOpenAIApi');
+    await button.click();
+    await expect(button).toHaveText('Testing...');
+    await expect(button).toBeDisabled();
+    await expect(page.locator('#notifications')).toHaveText(
+      'OpenAI API key is valid. model gpt-4.1 is available. Click Save Changes to store it'
+    );
+    await expect(button).toHaveText('Test OpenAI Key');
+    await expect(button).toBeEnabled();
+    await expect(page.locator('#saveSettings')).toHaveText('Save Changes'); // the button it names
+  } finally {
+    await stopFakingOpenAI();
+  }
+});
+
 test('local file translator page opens and accepts input controls', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/local.html`);

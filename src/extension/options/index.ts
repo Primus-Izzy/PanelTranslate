@@ -11,6 +11,15 @@ import { DEFAULT_GEMINI_MODEL } from '@core/translation/gemini';
 import { DEFAULT_OPENAI_MODEL } from '@core/translation/openai';
 import { DEFAULT_ANTHROPIC_MODEL } from '@core/translation/anthropic';
 
+/** The vision providers' model fields. Each id is also the name of its setting. */
+const MODEL_FIELDS: Partial<
+  Record<ProviderKey, { id: 'geminiModel' | 'openaiModel' | 'anthropicModel'; fallback: string }>
+> = {
+  gemini: { id: 'geminiModel', fallback: DEFAULT_GEMINI_MODEL },
+  openai: { id: 'openaiModel', fallback: DEFAULT_OPENAI_MODEL },
+  anthropic: { id: 'anthropicModel', fallback: DEFAULT_ANTHROPIC_MODEL },
+};
+
 class OptionsApp {
   private settings: UserSettings | null = null;
   private apiKeyState: Record<ProviderKey, { present: boolean; lastFour?: string }> = {
@@ -141,10 +150,8 @@ class OptionsApp {
       ['testAnthropicApi', 'anthropic'],
     ];
     testButtons.forEach(([id, provider]) => {
-      const btn = document.getElementById(id);
-      if (btn) {
-        btn.addEventListener('click', () => this.testApiKey(provider));
-      }
+      const button = document.getElementById(id) as HTMLButtonElement | null;
+      button?.addEventListener('click', () => this.testApiKey(provider, button));
     });
 
     // History refresh
@@ -713,24 +720,26 @@ class OptionsApp {
     }
   }
 
-  private async testApiKey(provider: ProviderKey): Promise<void> {
-    const buttonId =
-      provider === 'deepl'
-        ? 'testDeepLApi'
-        : `test${provider.charAt(0).toUpperCase() + provider.slice(1)}Api`;
-    const button = document.getElementById(buttonId) as HTMLButtonElement | null;
-    const originalText = button?.textContent ?? 'Test';
+  /** The model a vision provider would use if the settings were saved as they stand. */
+  private getModelInField(provider: ProviderKey): { name: string; unsaved: boolean } | null {
+    const field = MODEL_FIELDS[provider];
+    if (!field) return null;
+    const input = document.getElementById(field.id) as HTMLInputElement | null;
+    const name = input?.value.trim() || field.fallback;
+    return { name, unsaved: name !== (this.settings?.[field.id] ?? field.fallback) };
+  }
 
-    if (button) {
-      button.disabled = true;
-      button.textContent = 'Testing...';
-    }
+  private async testApiKey(provider: ProviderKey, button: HTMLButtonElement): Promise<void> {
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Testing...';
 
     // Test the value sitting in the field when the user has typed one, so an
     // unsaved key can be validated before saving. Falls back to the stored key.
     const input = this.getApiKeyInput(provider);
     const pendingValue =
       input && this.apiKeyTouched[provider] ? sanitizeApiKey(provider, input.value) : '';
+    const model = this.getModelInField(provider);
 
     try {
       const response = await this.sendMessage<{
@@ -740,7 +749,11 @@ class OptionsApp {
         usedOverride?: boolean;
       }>({
         type: 'TEST_API_KEY',
-        payload: pendingValue ? { provider, keyOverride: pendingValue } : { provider },
+        payload: {
+          provider,
+          ...(pendingValue && { keyOverride: pendingValue }),
+          ...(model && { modelOverride: model.name }),
+        },
       });
 
       if (response?.success) {
@@ -748,8 +761,8 @@ class OptionsApp {
         if (response.detail) {
           parts.push(response.detail);
         }
-        if (response.usedOverride) {
-          parts.push('Click Save Settings to store it');
+        if (response.usedOverride || model?.unsaved) {
+          parts.push('Click Save Changes to store it');
         }
         this.showSuccess(parts.join('. '));
 
@@ -758,7 +771,7 @@ class OptionsApp {
         if (response.usedOverride) {
           const status = this.getApiKeyStatus(provider);
           if (status) {
-            status.textContent = `${this.getProviderLabel(provider)} key verified. Click Save Settings to store it.`;
+            status.textContent = `${this.getProviderLabel(provider)} key verified. Click Save Changes to store it.`;
             status.className = 'setting-status setting-status--stored';
           }
           if (input) {
@@ -775,10 +788,8 @@ class OptionsApp {
       console.error(`Failed to test ${provider} API key:`, error);
       this.showError(`Failed to test ${this.getProviderLabel(provider)} API key`);
     } finally {
-      if (button) {
-        button.disabled = false;
-        button.textContent = originalText;
-      }
+      button.disabled = false;
+      button.textContent = originalText;
     }
   }
 
