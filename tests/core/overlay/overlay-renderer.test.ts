@@ -1,4 +1,4 @@
-import { CanvasOverlayRenderer, createOverlayRenderer } from '@core/overlay';
+import { CanvasOverlayRenderer, createOverlayRenderer, readsInColumns } from '@core/overlay';
 import type { TextRegion, Translation } from '@core/types';
 
 function makeCtx() {
@@ -167,16 +167,98 @@ describe('CanvasOverlayRenderer', () => {
       lines.forEach((line) => expect(line.length * 5).toBeLessThanOrEqual(60));
     });
 
-    it('renders vertical regions rotated, one column per fillText', async () => {
-      const { image } = makeImage(400, 200, 400, 200);
-      await renderer.renderOverlay(
-        image,
-        [translation('あいうえお')],
-        [region({ orientation: 'vertical', boundingBox: { x: 0, y: 0, width: 80, height: 40 } })]
-      );
-      expect(ctx.rotate).toHaveBeenCalledWith(-Math.PI / 2);
-      expect(ctx.fillText.mock.calls.map((c) => c[0]).join('')).toBe('あいうえお');
-      expect(ctx.translate).toHaveBeenCalled();
+    describe('in a bubble of vertical text', () => {
+      const letters = () =>
+        ctx.fillText.mock.calls.map(([letter, x, y]) => ({ letter, x, y }) as const);
+
+      /** 80px tall, 20px letters in 24px cells: three letters to a column. */
+      const column = region({
+        orientation: 'vertical',
+        fontSize: 20,
+        boundingBox: { x: 100, y: 0, width: 80, height: 80 },
+      });
+
+      it('sets Japanese letters upright, down each column, columns right to left', async () => {
+        const { image } = makeImage(400, 200, 400, 200);
+        await renderer.renderOverlay(image, [translation('あいうえお')], [column]);
+
+        const drawn = letters();
+        expect(drawn.map((d) => d.letter).join('')).toBe('あいうえお');
+        expect(ctx.rotate).not.toHaveBeenCalled();
+        const [first, second] = [drawn.slice(0, 3), drawn.slice(3)];
+        expect(new Set(first.map((d) => d.x)).size).toBe(1);
+        expect(new Set(second.map((d) => d.x)).size).toBe(1);
+        expect(second[0].x).toBeLessThan(first[0].x);
+        expect(second[0].y).toBe(first[0].y);
+        expect(first[1].y - first[0].y).toBeCloseTo(24);
+        // The two columns sit in the middle of the box.
+        expect((first[0].x + second[0].x) / 2).toBeCloseTo(140);
+      });
+
+      it('turns long marks and raises full stops, as vertical text does', async () => {
+        const { image } = makeImage(400, 200, 400, 200);
+        await renderer.renderOverlay(image, [translation('スー。')], [column]);
+
+        expect(ctx.rotate.mock.calls).toEqual([[Math.PI / 2]]);
+        const [plain, turned, stop] = letters();
+        expect(turned).toEqual({ letter: 'ー', x: 0, y: 0 }); // drawn around the moved origin
+        expect(ctx.translate).toHaveBeenCalledWith(plain.x, plain.y + 24);
+        expect(stop.x).toBeGreaterThan(plain.x);
+        expect(stop.y).toBeLessThan(plain.y + 48);
+      });
+
+      it('sets English across the bubble with whole words that fit its width', async () => {
+        const { image } = makeImage(400, 400, 400, 400);
+        const widthOf = (text: string) =>
+          text.length * 0.5 * Number(/([\d.]+)px/.exec(ctx.font)?.[1]);
+        ctx.measureText.mockImplementation((text: string) => ({ width: widthOf(text) }));
+        const text = "It's lovely weather today. Let's go for a walk!";
+
+        await renderer.renderOverlay(
+          image,
+          [translation(text)],
+          [
+            region({
+              orientation: 'vertical',
+              fontSize: 40,
+              boundingBox: { x: 0, y: 0, width: 70, height: 300 },
+            }),
+          ]
+        );
+
+        const lines = letters().map((d) => d.letter as string);
+        expect(ctx.rotate).not.toHaveBeenCalled();
+        expect(lines.join(' ')).toBe(text);
+        lines.forEach((line) => expect(widthOf(line)).toBeLessThanOrEqual(70));
+      });
+    });
+
+    it.each([
+      ['こんにちは', true],
+      ['漢字のABC表記', true],
+      ['散歩', true],
+      ['Hello there', false],
+      ['안녕하세요', false],
+      ['Mr. 山田 is here', false],
+      ['?!', false],
+    ])('reads %s in columns: %s', (text, expected) => {
+      expect(readsInColumns(text)).toBe(expected);
+    });
+
+    it('starts from the size of the original lettering, as large as the page shows it', async () => {
+      const size = () => Number(/([\d.]+)px/.exec(ctx.font)?.[1]);
+      const own = region({ fontSize: 20, boundingBox: { x: 0, y: 0, width: 300, height: 100 } });
+
+      await renderer.renderOverlay(makeImage(400, 200, 400, 200).image, [translation('Hi')], [own]);
+      expect(size()).toBe(20);
+
+      // Shown at twice its size.
+      await renderer.renderOverlay(makeImage(800, 400, 400, 200).image, [translation('Hi')], [own]);
+      expect(size()).toBe(40);
+
+      // Shown at half its size: a translation that fits does not have to shrink with it.
+      await renderer.renderOverlay(makeImage(200, 100, 400, 200).image, [translation('Hi')], [own]);
+      expect(size()).toBe(20);
     });
 
     it('applies the user font scale to the drawn size', async () => {

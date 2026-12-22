@@ -69,6 +69,27 @@ describe('render utils', () => {
     expect(cramped.fontSize).toBeGreaterThanOrEqual(10);
   });
 
+  it('shrinks until the longest word fits, so words stay whole', () => {
+    const { lines, fontSize } = layoutWrappedText(measure, 'an extraordinary day', 120, 200, 1);
+    expect(lines).toEqual(['an', 'extraordinary', 'day']);
+    expect(measure('extraordinary', fontSize)).toBeLessThanOrEqual(120 - 8);
+    expect(measure('extraordinary', fontSize + 1)).toBeGreaterThan(120 - 8);
+  });
+
+  it('cuts a word that would need unreadably small text', () => {
+    const { lines, fontSize } = layoutWrappedText(measure, 'extraordinary', 50, 200, 1);
+    expect(fontSize).toBe(10);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join('')).toBe('extraordinary');
+  });
+
+  it('does not take a sentence without spaces for one long word', () => {
+    const text = '今日はとても良い天気ですね';
+    const { lines, fontSize } = layoutWrappedText(measure, text, 100, 200, 1);
+    expect(fontSize).toBe(28);
+    expect(lines.join('')).toBe(text);
+  });
+
   it('applies the user font scale after fitting', () => {
     const base = layoutWrappedText(measure, 'hello world', 300, 100, 1);
     const bigger = layoutWrappedText(measure, 'hello world', 300, 100, 1.4);

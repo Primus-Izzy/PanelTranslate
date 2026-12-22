@@ -6,6 +6,12 @@
 
 - **Claude's default model was retired on 30 November 2026.** Anthropic now answers `claude-sonnet-4-5` with a 404, so Claude requests failed once before falling back to Claude Haiku 4.5, and in AI mode that happened on every image. The default is now `claude-sonnet-5-5`, falling back to `claude-haiku-5-5` and `claude-haiku-4-5`. A saved retired model (the old default was saved for everyone) is replaced with the default when settings load, and retired models are skipped rather than requested. Requests no longer send `temperature`, which Claude 5 models reject, ask Claude 5 models for low effort so their thinking stays short, leave room in `max_tokens` for that thinking, and report a refusal as "Claude declined to translate this content" instead of an empty-response error.
 
+These came out of recording the how-to video:
+
+- **AI-mode translations landed next to the text instead of on it.** OpenAI and Claude models read a page well but place their text boxes loosely, often half a bubble off, so part of the original stayed readable beside its translation. Each box is now moved onto the lettering of the speech bubble it lands on, found in the image itself (on your computer, nothing extra is sent), and grows into the free space of the bubble. Where there is no clear bubble, such as text drawn on the art or an open bubble, the model's own box is kept.
+- **Translations of vertical Japanese came out sideways and cut in the middle of words.** English, and every other language that is not written in columns, now runs across the bubble, and shrinks until its longest word fits. That applies on the page, on the local-image page and in saved images. Japanese and Chinese translations of vertical text are set as such text is: upright letters, columns from right to left.
+- **Translations in wide bubbles were tiny.** AI mode took a fifth of the box's height as the text size. It now starts from the size of the original lettering.
+
 These came out of the new unit tests (each one is now a test that fails without its fix):
 
 - **Clearing a translation in Replace or Side-by-side mode left a hole in the page.** Those modes swap the original image out of the page, and clearing only removed the translation, so neither the translation nor the original was left. Clearing now puts the original image back.

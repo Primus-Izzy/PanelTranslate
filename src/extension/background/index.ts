@@ -40,6 +40,7 @@ import {
   DEFAULT_ANTHROPIC_MODEL,
 } from '@core/translation/anthropic';
 import type { VisionResult } from '@core/translation/vision';
+import { snapRegionsToBubbles } from '@core/translation/bubble-snap';
 import { addHistoryEntry, getHistory, clearHistory } from '@core/history';
 import { initializeAnalytics, trackEvent, trackError } from '@core/analytics';
 import { initializeErrorReporter, reportError } from '@core/error-reporting/error-reporter';
@@ -999,7 +1000,26 @@ class BackgroundService {
     if (result.regions.length === 0) {
       throw new Error('No text detected in image');
     }
-    return result;
+    return { ...result, regions: await this.alignToBubbles(result.regions, visionParams) };
+  }
+
+  /** Line the model's text boxes up with the picture. If that fails, they stay as they came. */
+  private async alignToBubbles(
+    regions: TextRegion[],
+    image: { base64Data: string; mimeType: string; naturalWidth: number; naturalHeight: number }
+  ): Promise<TextRegion[]> {
+    try {
+      const bytes = Uint8Array.from(atob(image.base64Data), (char) => char.charCodeAt(0));
+      return await snapRegionsToBubbles(
+        new Blob([bytes], { type: image.mimeType }),
+        regions,
+        image.naturalWidth,
+        image.naturalHeight
+      );
+    } catch (error) {
+      console.warn("Kept the model's own text boxes:", error);
+      return regions;
+    }
   }
 
   private async fetchImageAsBase64(

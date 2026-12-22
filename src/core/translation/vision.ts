@@ -56,6 +56,29 @@ export function extractJsonArray(text: string, label: string): unknown {
   return JSON.parse(candidate.slice(start, end + 1));
 }
 
+/** Smallest lettering size to report, so a translation never starts out unreadable. */
+export const MIN_LETTERING = 12;
+
+const FULL_WIDTH =
+  /[\u1100-\u11ff\u3000-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/;
+
+/**
+ * Size of the original lettering, read off the area its text covers: a CJK
+ * letter fills about one em by a line, a Latin one a little over half that.
+ */
+export function letteringSize(area: number, text: string): number {
+  const lineHeight = 1.25;
+  let ems = 0;
+  for (const letter of text) {
+    if (letter.trim()) ems += (FULL_WIDTH.test(letter) ? 1 : 0.55) * lineHeight;
+  }
+  return Math.sqrt(area / Math.max(lineHeight, ems));
+}
+
+export function textOrientation(width: number, height: number): TextRegion['orientation'] {
+  return height > width * 1.5 ? 'vertical' : 'horizontal';
+}
+
 /** Map the model's bubble list into pixel-space regions plus translations. */
 export function parseVisionBubbles(
   raw: unknown,
@@ -105,8 +128,11 @@ export function parseVisionBubbles(
       text: original,
       boundingBox: box,
       confidence: 0.9,
-      orientation: box.height > box.width * 1.5 ? 'vertical' : 'horizontal',
-      fontSize: Math.max(12, Math.round(box.height * 0.2)),
+      orientation: textOrientation(box.width, box.height),
+      fontSize: Math.max(
+        MIN_LETTERING,
+        Math.round(letteringSize(box.width * box.height, original))
+      ),
       language: sourceLanguage,
     });
     translations.push({

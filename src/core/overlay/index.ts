@@ -1,5 +1,5 @@
 import { Translation, TextRegion, RenderOptions } from '../types';
-import { clampFontScale } from '../render-utils';
+import { clampFontScale, fitHorizontalText } from '../render-utils';
 
 export interface OverlayRenderer {
   renderOverlay(
@@ -51,66 +51,24 @@ export function wrapVerticalText(text: string, maxHeight: number, fontSize: numb
   return columns;
 }
 
+const COLUMN_SCRIPT = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/g;
+
 /**
- * Wrap to a width, falling back to character breaks.
- *
- * Splitting on spaces cannot wrap a language that does not use them: a Japanese
- * or Chinese translation arrives as one enormous "word" and the old
- * `&& currentLine` guard meant it never broke at all. A long URL does the same
- * in any language. `measure` is injected so this stays testable without a
- * canvas context.
+ * Whether a translation can be set in vertical columns: only if it is written in
+ * a script that is. The original's direction says nothing about the
+ * translation's. English set in the columns of a Japanese bubble came out on its
+ * side, cut mid-word, and wider than the bubble.
  */
-export function wrapHorizontalText(
-  text: string,
-  maxWidth: number,
-  measure: (candidate: string) => number
-): string[] {
-  const lines: string[] = [];
-
-  const breakByCharacter = (chunk: string): void => {
-    let line = '';
-    for (const char of chunk) {
-      const test = line + char;
-      if (line && measure(test) > maxWidth) {
-        lines.push(line);
-        line = char;
-      } else {
-        line = test;
-      }
-    }
-    if (line) {
-      lines.push(line);
-    }
-  };
-
-  let currentLine = '';
-
-  for (const word of text.split(' ')) {
-    const testLine = currentLine + (currentLine ? ' ' : '') + word;
-
-    if (measure(testLine) <= maxWidth) {
-      currentLine = testLine;
-      continue;
-    }
-
-    if (currentLine) {
-      lines.push(currentLine);
-      currentLine = '';
-    }
-
-    if (measure(word) > maxWidth) {
-      breakByCharacter(word);
-    } else {
-      currentLine = word;
-    }
-  }
-
-  if (currentLine) {
-    lines.push(currentLine);
-  }
-
-  return lines;
+export function readsInColumns(text: string): boolean {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const columnLetters = text.match(COLUMN_SCRIPT)?.length ?? 0;
+  return columnLetters > letters / 2;
 }
+
+/** Marks that turn a quarter to the right when text runs down the page. */
+const TURNED_IN_COLUMNS = /[ー―—–\-〜～…‥「」『』（）()【】〈〉《》〔〕[\]{}:：;；=＝|｜]/;
+/** Marks that sit in the top right of their cell in a column, not the bottom left. */
+const RAISED_IN_COLUMNS = /[、。，．]/;
 
 export class CanvasOverlayRenderer implements OverlayRenderer {
   private renderMode: RenderOptions['mode'] = 'overlay';
@@ -342,8 +300,11 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
 
     // Determine font properties
     const fontInfo = options.fontMatching
-      ? await this.fontMatcher.matchFont(region, scaledBox)
+      ? await this.fontMatcher.matchFont(region, scaledBox, Math.max(1, scaleY))
       : this.getDefaultFont(scaledBox);
+
+    const inColumns =
+      region.orientation === 'vertical' && readsInColumns(translation.translatedText);
 
     // Fit text to region
     const fittedText = this.fitTextToRegion(
@@ -351,7 +312,7 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
       translation.translatedText,
       scaledBox,
       fontInfo,
-      region.orientation
+      inColumns
     );
 
     // Render background if needed
@@ -360,7 +321,7 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     }
 
     // Render the translated text
-    this.renderText(ctx, fittedText, scaledBox, fontInfo, options, region.orientation);
+    this.renderText(ctx, fittedText, scaledBox, fontInfo, options, inColumns);
   }
 
   private async clearTextArea(
@@ -410,56 +371,32 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     text: string,
     box: { x: number; y: number; width: number; height: number },
     fontInfo: FontInfo,
-    orientation: 'horizontal' | 'vertical' | 'curved'
+    inColumns: boolean
   ): FittedText {
-    // Set initial font
-    ctx.font = `${fontInfo.weight} ${fontInfo.style} ${fontInfo.size}px ${fontInfo.family}`;
-
-    let fontSize = fontInfo.size;
-    let lines: string[] = [];
-
-    // Text wrapping algorithm
-    if (orientation === 'vertical') {
-      lines = this.wrapTextVertical(ctx, text, box.height, fontSize);
-    } else {
-      lines = this.wrapTextHorizontal(ctx, text, box.width, fontSize);
-    }
-
-    // Adjust font size if text doesn't fit
-    while (lines.length * fontSize * 1.2 > box.height && fontSize > 8) {
-      fontSize -= 1;
-      ctx.font = `${fontInfo.weight} ${fontInfo.style} ${fontSize}px ${fontInfo.family}`;
-
-      if (orientation === 'vertical') {
-        lines = this.wrapTextVertical(ctx, text, box.height, fontSize);
-      } else {
-        lines = this.wrapTextHorizontal(ctx, text, box.width, fontSize);
-      }
-    }
-
-    return {
-      lines,
-      fontSize,
-      fontInfo: { ...fontInfo, size: fontSize },
+    const setFont = (size: number): void => {
+      ctx.font = `${fontInfo.weight} ${fontInfo.style} ${size}px ${fontInfo.family}`;
     };
-  }
 
-  private wrapTextHorizontal(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    maxWidth: number,
-    _fontSize: number
-  ): string[] {
-    return wrapHorizontalText(text, maxWidth, (candidate) => ctx.measureText(candidate).width);
-  }
+    if (inColumns) {
+      let fontSize = fontInfo.size;
+      let lines = wrapVerticalText(text, box.height, fontSize);
+      while (lines.length * fontSize * 1.2 > box.width && fontSize > 8) {
+        fontSize -= 1;
+        lines = wrapVerticalText(text, box.height, fontSize);
+      }
+      return { lines, fontSize };
+    }
 
-  private wrapTextVertical(
-    _ctx: CanvasRenderingContext2D,
-    text: string,
-    maxHeight: number,
-    fontSize: number
-  ): string[] {
-    return wrapVerticalText(text, maxHeight, fontSize);
+    return fitHorizontalText(
+      (candidate, size) => {
+        setFont(size);
+        return ctx.measureText(candidate).width;
+      },
+      text,
+      box.width,
+      box.height,
+      { startSize: fontInfo.size, minSize: 8, lineHeight: 1.2 }
+    );
   }
 
   private renderBackground(
@@ -481,7 +418,7 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     box: { x: number; y: number; width: number; height: number },
     fontInfo: FontInfo,
     options: RenderOptions,
-    orientation: 'horizontal' | 'vertical' | 'curved'
+    inColumns: boolean
   ): void {
     ctx.save();
 
@@ -494,8 +431,8 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
 
     const lineHeight = scaledSize * 1.2;
 
-    if (orientation === 'vertical') {
-      this.renderVerticalText(ctx, fittedText.lines, box, lineHeight);
+    if (inColumns) {
+      this.renderVerticalText(ctx, fittedText.lines, box, scaledSize);
     } else {
       this.renderHorizontalText(ctx, fittedText.lines, box, lineHeight);
     }
@@ -519,25 +456,34 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     });
   }
 
+  /** Letters upright and top to bottom, columns right to left, the block centred in the box. */
   private renderVerticalText(
     ctx: CanvasRenderingContext2D,
-    lines: string[],
+    columns: string[],
     box: { x: number; y: number; width: number; height: number },
-    lineHeight: number
+    fontSize: number
   ): void {
-    // For vertical text, render from right to left
-    const startX = box.x + box.width - lineHeight / 2;
+    const cell = fontSize * 1.2;
+    const longest = Math.max(...columns.map((column) => [...column].length));
+    const firstX = box.x + (box.width + columns.length * cell) / 2 - cell / 2;
+    const firstY = box.y + (box.height - longest * cell) / 2 + cell / 2;
 
-    lines.forEach((line, index) => {
-      const x = startX - index * lineHeight;
-      const y = box.y + box.height / 2;
-
-      // Rotate context for vertical text
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillText(line, 0, 0);
-      ctx.restore();
+    columns.forEach((column, columnIndex) => {
+      const x = firstX - columnIndex * cell;
+      [...column].forEach((letter, row) => {
+        const y = firstY + row * cell;
+        if (TURNED_IN_COLUMNS.test(letter)) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI / 2);
+          ctx.fillText(letter, 0, 0);
+          ctx.restore();
+        } else if (RAISED_IN_COLUMNS.test(letter)) {
+          ctx.fillText(letter, x + fontSize * 0.6, y - fontSize * 0.6);
+        } else {
+          ctx.fillText(letter, x, y);
+        }
+      });
     });
   }
 
@@ -614,13 +560,17 @@ interface FontInfo {
 interface FittedText {
   lines: string[];
   fontSize: number;
-  fontInfo: FontInfo;
 }
 
 class FontMatcher {
-  async matchFont(region: TextRegion, box: { width: number; height: number }): Promise<FontInfo> {
+  /** `zoom`: how much larger than its natural size the image is shown. */
+  async matchFont(
+    region: TextRegion,
+    box: { width: number; height: number },
+    zoom: number
+  ): Promise<FontInfo> {
     // Basic font matching - can be enhanced with ML models
-    const estimatedSize = Math.min(box.height * 0.7, region.fontSize || 16);
+    const estimatedSize = Math.min(box.height * 0.7, (region.fontSize || 16) * zoom);
 
     // Choose font based on detected language
     let fontFamily = 'Arial, sans-serif';

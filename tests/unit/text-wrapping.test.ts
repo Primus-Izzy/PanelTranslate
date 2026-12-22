@@ -1,4 +1,5 @@
-import { wrapVerticalText, wrapHorizontalText } from '@core/overlay';
+import { wrapVerticalText } from '@core/overlay';
+import { wrapHorizontalText } from '@core/render-utils';
 
 // A stand-in for canvas text measurement: every character is 10px wide.
 const measure = (s: string) => s.length * 10;

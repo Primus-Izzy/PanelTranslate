@@ -1144,6 +1144,69 @@ describe('background service', () => {
       );
     });
 
+    describe('placing the translations', () => {
+      const snap = jest.fn();
+
+      beforeEach(() => {
+        snap.mockReset();
+        jest.doMock('@core/translation/bubble-snap', () => ({ snapRegionsToBubbles: snap }));
+        setKey('openai', 'sk-test');
+        fetchHandlers.push({
+          match: (u) => u.includes('api.openai.com/v1/chat/completions'),
+          reply: () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              choices: [
+                {
+                  message: {
+                    content: '[{"original":"a","translation":"b","box":[0,0,500,500]}]',
+                  },
+                },
+              ],
+            }),
+          }),
+        });
+      });
+
+      afterEach(() => {
+        jest.dontMock('@core/translation/bubble-snap');
+      });
+
+      const translate = async () => {
+        const loaded = await load();
+        await enableAi(loaded, { preferredProvider: 'openai' });
+        await send(loaded, aiPayload as never);
+        await flush();
+        return toTab('TRANSLATION_COMPLETE')[0].payload;
+      };
+
+      it('lines the boxes up with the picture that was translated', async () => {
+        const moved = { x: 1, y: 2, width: 3, height: 4 };
+        snap.mockImplementation(async (_image: Blob, regions: object[]) =>
+          regions.map((region) => ({ ...region, boundingBox: moved }))
+        );
+
+        const { regions, translations } = await translate();
+
+        expect(regions[0].boundingBox).toEqual(moved);
+        expect(translations[0].id).toBe(regions[0].id);
+        const [image, , naturalWidth, naturalHeight] = snap.mock.calls[0];
+        expect(image).toMatchObject({ type: 'image/png', size: 3 }); // "ABC"
+        expect([naturalWidth, naturalHeight]).toEqual([1000, 2000]);
+      });
+
+      it("delivers the translation with the model's own boxes when that fails", async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        snap.mockRejectedValue(new Error('The source image could not be decoded.'));
+
+        const { regions } = await translate();
+
+        expect(regions[0].boundingBox).toEqual({ x: 0, y: 0, width: 500, height: 1000 });
+        warn.mockRestore();
+      });
+    });
+
     it('falls back to the first provider with a key when the preferred one has none', async () => {
       setKey('anthropic', 'sk-ant-test');
       fetchHandlers.push({

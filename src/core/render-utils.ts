@@ -67,6 +67,107 @@ export function roundRectPath(
   ctx.closePath();
 }
 
+/** Scripts that may break between any two letters, so no single word sets a minimum width. */
+const BREAKS_ANYWHERE =
+  /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+/** Below this size, cutting a long word in two reads better than shrinking everything further. */
+const SMALLEST_WHOLE_WORDS = 10;
+
+/**
+ * Wrap to a width, falling back to character breaks.
+ *
+ * Splitting on spaces cannot wrap a language that does not use them: a Japanese
+ * or Chinese translation arrives as one enormous "word" and the old
+ * `&& currentLine` guard meant it never broke at all. A long URL does the same
+ * in any language. `measure` is injected so this stays testable without a
+ * canvas context.
+ */
+export function wrapHorizontalText(
+  text: string,
+  maxWidth: number,
+  measure: (candidate: string) => number
+): string[] {
+  const lines: string[] = [];
+
+  const breakByCharacter = (chunk: string): void => {
+    let line = '';
+    for (const char of chunk) {
+      const test = line + char;
+      if (line && measure(test) > maxWidth) {
+        lines.push(line);
+        line = char;
+      } else {
+        line = test;
+      }
+    }
+    if (line) {
+      lines.push(line);
+    }
+  };
+
+  let currentLine = '';
+
+  for (const word of text.split(' ')) {
+    const testLine = currentLine + (currentLine ? ' ' : '') + word;
+
+    if (measure(testLine) <= maxWidth) {
+      currentLine = testLine;
+      continue;
+    }
+
+    if (currentLine) {
+      lines.push(currentLine);
+      currentLine = '';
+    }
+
+    if (measure(word) > maxWidth) {
+      breakByCharacter(word);
+    } else {
+      currentLine = word;
+    }
+  }
+
+  if (currentLine) {
+    lines.push(currentLine);
+  }
+
+  return lines;
+}
+
+/**
+ * Lines for `text`, at the largest size from `startSize` down that fits the box.
+ *
+ * Fitting the height is not enough. A bubble of vertical Japanese is tall and
+ * narrow: text that fits its height at a large size still has words wider than
+ * the box, which then came out cut in the middle or drawn past the edge.
+ */
+export function fitHorizontalText(
+  measure: (text: string, fontPx: number) => number,
+  text: string,
+  maxWidth: number,
+  maxHeight: number,
+  { startSize, minSize, lineHeight }: { startSize: number; minSize: number; lineHeight: number }
+): { lines: string[]; fontSize: number } {
+  const words = text.split(/\s+/).filter((word) => word && !BREAKS_ANYWHERE.test(word));
+  let fontSize = startSize;
+  while (
+    fontSize > SMALLEST_WHOLE_WORDS &&
+    words.some((word) => measure(word, fontSize) > maxWidth)
+  ) {
+    fontSize -= 1;
+  }
+
+  const layout = (): string[] =>
+    wrapHorizontalText(text, maxWidth, (candidate) => measure(candidate, fontSize));
+  let lines = layout();
+  while (fontSize > minSize && lines.length * fontSize * lineHeight > maxHeight) {
+    fontSize -= 1;
+    lines = layout();
+  }
+  return { lines, fontSize };
+}
+
 /** Word-wrap and vertically center text in a box, shrinking to fit, then
  *  applying the user's font scale. Exported for unit tests. */
 export function layoutWrappedText(
@@ -77,30 +178,17 @@ export function layoutWrappedText(
   fontScale = 1
 ): { lines: string[]; fontSize: number } {
   const padding = 4;
-  let fontSize = Math.max(11, Math.min(28, Math.floor(maxHeight * 0.3)));
-
-  const layout = (size: number): string[] => {
-    const words = text.split(/\s+/);
-    const lines: string[] = [];
-    let line = '';
-    for (const word of words) {
-      const attempt = line ? `${line} ${word}` : word;
-      if (measure(attempt, size) > maxWidth - padding * 2 && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = attempt;
-      }
+  const { lines, fontSize } = fitHorizontalText(
+    measure,
+    text.trim().replace(/\s+/g, ' '),
+    maxWidth - padding * 2,
+    maxHeight - padding * 2,
+    {
+      startSize: Math.max(11, Math.min(28, Math.floor(maxHeight * 0.3))),
+      minSize: 10,
+      lineHeight: 1.25,
     }
-    if (line) lines.push(line);
-    return lines;
-  };
-
-  let lines = layout(fontSize);
-  while (fontSize > 10 && lines.length * fontSize * 1.25 > maxHeight - padding * 2) {
-    fontSize -= 1;
-    lines = layout(fontSize);
-  }
+  );
 
   return { lines, fontSize: Math.round(fontSize * clampFontScale(fontScale)) };
 }

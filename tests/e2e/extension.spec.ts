@@ -188,14 +188,17 @@ test('full pipeline: OCR, translate, overlay, history', async () => {
     });
   }, undefined);
 
-  await evaluateInWorker(async ({ srcUrl }: { srcUrl: string }) => {
-    const tabs = await chrome.tabs.query({ url: 'http://127.0.0.1:*/*' });
-    if (!tabs[0]?.id) throw new Error('fixture tab not found');
-    await chrome.tabs.sendMessage(tabs[0].id, {
-      type: 'TRANSLATE_CONTEXT_IMAGE',
-      payload: { srcUrl, targetLanguage: 'en' },
-    });
-  }, { srcUrl: `http://127.0.0.1:${PORT}/panel.png` });
+  await evaluateInWorker(
+    async ({ srcUrl }: { srcUrl: string }) => {
+      const tabs = await chrome.tabs.query({ url: 'http://127.0.0.1:*/*' });
+      if (!tabs[0]?.id) throw new Error('fixture tab not found');
+      await chrome.tabs.sendMessage(tabs[0].id, {
+        type: 'TRANSLATE_CONTEXT_IMAGE',
+        payload: { srcUrl, targetLanguage: 'en' },
+      });
+    },
+    { srcUrl: `http://127.0.0.1:${PORT}/panel.png` }
+  );
 
   // First run downloads ~10MB of traineddata from localhost and boots wasm.
   const overlay = page.locator('canvas.paneltranslate-overlay');
@@ -217,6 +220,104 @@ test('full pipeline: OCR, translate, overlay, history', async () => {
   expect(pairs.length).toBeGreaterThan(0);
   expect(pairs[0].translated.startsWith('[en]')).toBe(true);
   expect(pairs.map((p) => p.original).join(' ')).toContain('HELLO');
+});
+
+/**
+ * Answer OpenAI requests from inside the service worker, so AI mode runs for
+ * real, from download to overlay, without a key or a network. Ends with
+ * `stopFakingOpenAI`.
+ */
+async function fakeOpenAI(replies: { bubbles?: unknown[]; models?: string[] }): Promise<void> {
+  await evaluateInWorker(async ({ bubbles, models }) => {
+    const scope = globalThis as unknown as { fetch: typeof fetch; realFetch?: typeof fetch };
+    const realFetch = (scope.realFetch ??= scope.fetch.bind(globalThis));
+    scope.fetch = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.startsWith('https://api.openai.com/')) return realFetch(input, init);
+      await new Promise((resolve) => setTimeout(resolve, 500)); // long enough to see it working
+      const body = url.endsWith('/models')
+        ? { data: (models ?? []).map((id) => ({ id })) }
+        : { choices: [{ message: { content: JSON.stringify(bubbles ?? []) } }] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+  }, replies);
+}
+
+async function stopFakingOpenAI(): Promise<void> {
+  await evaluateInWorker(async () => {
+    const scope = globalThis as unknown as { fetch: typeof fetch; realFetch?: typeof fetch };
+    if (scope.realFetch) scope.fetch = scope.realFetch;
+  }, undefined);
+}
+
+test('AI mode covers the lettering even when the model is loose about where it is', async () => {
+  // Where the lettering is in manga.png (900x700), measured from its pixels.
+  const lettering = [
+    { original: '助けてください！', translation: 'Please help me!', x: 499, y: 109, w: 288, h: 38 },
+    { original: '心配しないで', translation: "Don't worry", x: 543, y: 309, w: 199, h: 32 },
+    {
+      original: '明日は晴れるでしょう',
+      translation: 'It will be sunny tomorrow',
+      x: 487,
+      y: 529,
+      w: 293,
+      h: 29,
+    },
+  ];
+  // What came back from gpt-4.1 on a page like this: up, to the left, too small.
+  const bubbles = lettering.map(({ original, translation, x, y, w, h }) => {
+    const [left, top] = [x - w * 0.18, y - h * 0.6];
+    const box = [top / 700, left / 900, (top + h * 0.9) / 700, (left + w * 0.9) / 900];
+    return { original, translation, box: box.map((n) => Math.round(n * 1000)) };
+  });
+
+  const page = await context.newPage();
+  await page.goto(`http://127.0.0.1:${PORT}/manga-page.html`);
+  await expect(page.locator('#panel')).toBeVisible();
+  await page.waitForTimeout(500);
+
+  try {
+    await fakeOpenAI({ bubbles });
+    await evaluateInWorker(
+      async ({ srcUrl }: { srcUrl: string }) => {
+        const svc = (globalThis as unknown as { __ptService: any }).__ptService;
+        await chrome.storage.local.set({ pt_test_mode: false, openai_api_key: 'sk-not-a-key' });
+        await svc.settingsManager.updateSettings({ engineMode: 'ai', preferredProvider: 'openai' });
+        const tabs = await chrome.tabs.query({ url: 'http://127.0.0.1:*/*' });
+        if (!tabs[0]?.id) throw new Error('fixture tab not found');
+        await chrome.tabs.sendMessage(tabs[0].id, {
+          type: 'TRANSLATE_CONTEXT_IMAGE',
+          payload: { srcUrl, targetLanguage: 'en' },
+        });
+      },
+      { srcUrl: `http://127.0.0.1:${PORT}/manga.png` }
+    );
+
+    await expect(page.locator('canvas.paneltranslate-overlay')).toHaveCount(1);
+
+    // Share of the lettering left showing: the plates are 90% opaque.
+    const showing = await page.evaluate((boxes) => {
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas.paneltranslate-overlay')!;
+      return boxes.map(({ x, y, w, h }) => {
+        const { data } = canvas.getContext('2d')!.getImageData(x, y, w, h);
+        let clear = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] < 200) clear += 1;
+        return clear / (w * h);
+      });
+    }, lettering);
+    expect(showing).toEqual([0, 0, 0]);
+  } finally {
+    await stopFakingOpenAI();
+    await evaluateInWorker(async () => {
+      const svc = (globalThis as unknown as { __ptService: any }).__ptService;
+      await svc.settingsManager.updateSettings({
+        engineMode: 'classic',
+        preferredProvider: 'google',
+      });
+      await chrome.storage.local.remove('openai_api_key');
+      await chrome.storage.local.set({ pt_test_mode: true });
+    }, undefined);
+  }
 });
 
 test('options page shows all three provider keys and history section', async () => {
