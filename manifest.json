@@ -61,22 +61,19 @@
   "commands": {
     "toggle-auto-translate": {
       "suggested_key": {
-        "default": "Ctrl+Shift+A",
-        "mac": "Command+Shift+A"
+        "default": "Alt+Shift+U"
       },
       "description": "Toggle auto-translate mode"
     },
     "translate-current-image": {
       "suggested_key": {
-        "default": "Ctrl+Shift+T",
-        "mac": "Command+Shift+T"
+        "default": "Alt+Shift+Y"
       },
       "description": "Translate currently focused image"
     },
     "show-hide-original": {
       "suggested_key": {
-        "default": "Ctrl+Shift+O",
-        "mac": "Command+Shift+O"
+        "default": "Alt+Shift+O"
       },
       "description": "Toggle between original and translated view"
     }

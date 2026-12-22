@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **None of the keyboard shortcuts worked.** Chrome uses Ctrl+Shift+T, Ctrl+Shift+A and Ctrl+Shift+O itself (reopen a tab, search tabs, bookmarks) and leaves a shortcut unset when an extension asks for one of those, so all three were "Not set" on a new install. They are now Alt+Shift+Y (translate the image under the pointer), Alt+Shift+U (auto-translate on or off for the page) and Alt+Shift+O (switch between the original and the translation). A shortcut you set yourself stays as it is.
 - **Claude's default model was retired on 30 November 2026.** Anthropic now answers `claude-sonnet-4-5` with a 404, so Claude requests failed once before falling back to Claude Haiku 4.5, and in AI mode that happened on every image. The default is now `claude-sonnet-5-5`, falling back to `claude-haiku-5-5` and `claude-haiku-4-5`. A saved retired model (the old default was saved for everyone) is replaced with the default when settings load, and retired models are skipped rather than requested. Requests no longer send `temperature`, which Claude 5 models reject, ask Claude 5 models for low effort so their thinking stays short, leave room in `max_tokens` for that thinking, and report a refusal as "Claude declined to translate this content" instead of an empty-response error.
 
 These came out of recording the how-to video:

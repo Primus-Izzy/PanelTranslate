@@ -104,7 +104,7 @@ class ContentScript {
     });
 
     // Keyboard shortcuts are NOT handled here. manifest.json binds
-    // Ctrl+Shift+A/T/O through chrome.commands, and the background routes each
+    // Alt+Shift+Y/U/O through chrome.commands, and the background routes each
     // one back to this script as a message. A local keydown listener for the
     // same chords ran in addition to that, so every shortcut toggled twice and
     // a boolean toggle landed back where it started.

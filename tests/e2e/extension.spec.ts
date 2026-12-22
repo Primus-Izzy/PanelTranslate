@@ -170,6 +170,14 @@ test('extension loads with a live service worker', async () => {
   expect(extensionId).toMatch(/^[a-z]{32}$/);
 });
 
+test('Chrome gives every keyboard shortcut its key', async () => {
+  // It leaves a suggested key unset, without a word, when it uses that key itself.
+  const commands = await evaluateInWorker(() => chrome.commands.getAll(), undefined);
+  const ours = commands.filter((command) => command.description);
+  expect(ours).toHaveLength(3);
+  expect(ours.filter((command) => !command.shortcut)).toEqual([]);
+});
+
 test('full pipeline: OCR, translate, overlay, history', async () => {
   const page = await context.newPage();
   await page.goto(`http://127.0.0.1:${PORT}/page.html`);

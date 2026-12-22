@@ -6,7 +6,7 @@ Translate text inside manga, comics, and images right on the page. A Manifest V3
 
 ## What it does
 
-Right-click any image and pick "Translate with PanelTranslate". The extension reads the text in the image, translates it, and draws the translation over the original. Around that core: auto-translate per site, one-click retry on failures (plus automatic retry on transient network errors), save-translated-page (per image or automatic, to Downloads/PanelTranslate), an overlay text size slider, show/hide original with Ctrl+Shift+O, a local-file translator page, keyboard shortcuts, and a local-only translation history.
+Right-click any image and pick "Translate with PanelTranslate". The extension reads the text in the image, translates it, and draws the translation over the original. Around that core: auto-translate per site, one-click retry on failures (plus automatic retry on transient network errors), save-translated-page (per image or automatic, to Downloads/PanelTranslate), an overlay text size slider, show/hide original with Alt+Shift+O, a local-file translator page, keyboard shortcuts, and a local-only translation history.
 
 ## Two engines
 
