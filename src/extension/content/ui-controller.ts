@@ -85,7 +85,7 @@ export class UIController {
       completeIndicator.appendChild(saveBtn);
     }
 
-    this.positionIndicator(completeIndicator, img);
+    this.positionIndicator(completeIndicator, img, 'bottom');
     document.body.appendChild(completeIndicator);
 
     // Auto-hide, with enough time to reach the Save button
@@ -416,16 +416,29 @@ export class UIController {
     }
   }
 
-  private positionIndicator(indicator: HTMLElement, img: HTMLImageElement): void {
+  /**
+   * Put a note on the part of the image that is on screen, since a webtoon strip
+   * can be far taller than the window: in the middle while the translation is on
+   * its way, along the bottom edge once there is one to read.
+   */
+  private positionIndicator(
+    indicator: HTMLElement,
+    img: HTMLImageElement,
+    place: 'middle' | 'bottom' = 'middle'
+  ): void {
     const rect = img.getBoundingClientRect();
+    const isOnScreen = rect.top < window.innerHeight && rect.bottom > 0;
+    const top = isOnScreen ? Math.max(rect.top, 0) : rect.top;
+    const bottom = isOnScreen ? Math.min(rect.bottom, window.innerHeight) : rect.bottom;
+    const y = place === 'middle' ? (top + bottom) / 2 : bottom - 12;
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
 
     indicator.style.cssText = `
       position: absolute;
-      top: ${rect.top + scrollTop + rect.height / 2}px;
+      top: ${y + scrollTop}px;
       left: ${rect.left + scrollLeft + rect.width / 2}px;
-      transform: translate(-50%, -50%);
+      transform: translate(-50%, ${place === 'middle' ? '-50%' : '-100%'});
       z-index: 9999;
       background: rgba(0, 0, 0, 0.8);
       color: white;

@@ -110,6 +110,29 @@ describe('UIController', () => {
     });
   });
 
+  describe('on an image that is not all on screen', () => {
+    const [spinner, badge] = ['.paneltranslate-indicator', '.paneltranslate-complete'];
+
+    it('keeps to the visible part of a strip taller than the window', () => {
+      const strip = makeImg({ top: -1000, left: 0, width: 200, height: 5000 });
+      ui.showTranslationIndicator(strip);
+      expect(q(spinner)!.style.top).toBe(`${window.innerHeight / 2}px`);
+      ui.showTranslationComplete(strip, 2);
+      expect(q(badge)!.style.top).toBe(`${window.innerHeight - 12}px`);
+    });
+
+    it.each([
+      ['above', -500],
+      ['below', 5000],
+    ])('stays with an image %s the window', (_where, top) => {
+      const img = makeImg({ top, left: 0, width: 200, height: 100 });
+      ui.showTranslationIndicator(img);
+      expect(q(spinner)!.style.top).toBe(`${top + 50}px`);
+      ui.showTranslationComplete(img, 2);
+      expect(q(badge)!.style.top).toBe(`${top + 88}px`);
+    });
+  });
+
   describe('translation complete', () => {
     it('swaps the spinner for a pluralised success badge that auto-hides after 3s', () => {
       jest.useFakeTimers();
@@ -128,6 +151,14 @@ describe('UIController', () => {
       expect(q('.paneltranslate-complete')).not.toBeNull();
       jest.advanceTimersByTime(1);
       expect(q('.paneltranslate-complete')).toBeNull();
+    });
+
+    it('sits along the bottom edge of the image, clear of the translation', () => {
+      ui.showTranslationComplete(makeImg({ top: 100, left: 50, width: 200, height: 400 }), 2);
+      const badge = q('.paneltranslate-complete')!;
+      expect(badge.style.top).toBe('488px'); // 100 + 400 - 12
+      expect(badge.style.left).toBe('150px');
+      expect(badge.style.transform).toBe('translate(-50%, -100%)');
     });
 
     it('uses the singular for exactly one text', () => {
