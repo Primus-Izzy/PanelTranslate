@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PanelTranslate",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Translate text inside manga, comics, and images right on the page. Classic OCR or AI mode, using your own API keys.",
   "author": "PanelTranslate",
   "homepage_url": "https://github.com/Primus-Izzy/PanelTranslate#readme",

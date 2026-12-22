@@ -1,6 +1,6 @@
 {
     "name": "paneltranslate",
-    "version": "1.1.7",
+    "version": "1.1.8",
     "description": "Auto Image Translation Browser Extension - The Google Translate for images",
     "main": "dist/background.js",
     "scripts": {
