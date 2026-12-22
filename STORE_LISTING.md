@@ -1,6 +1,6 @@
 # Chrome Web Store Submission Kit
 
-Everything needed to publish PanelTranslate. Store account required ($5 one-time developer fee).
+Everything needed to publish PanelTranslate. Store account required ($5 one-time developer fee). Checked against version 1.1.8.
 
 ## Listing copy
 
@@ -17,14 +17,15 @@ Right-click any image and pick "Translate with PanelTranslate". A few seconds la
 
 Two engines, your choice:
 
-CLASSIC MODE runs Tesseract OCR inside the extension on your machine, then translates the detected text with Google Translate, DeepL, Gemini, OpenAI or Claude using your own API key.
+CLASSIC MODE runs Tesseract OCR inside the extension on your machine, then translates the detected text with Google Translate, DeepL, Gemini, OpenAI or Claude using your own API key. The first time, it downloads about 54 MB of language data.
 
-AI MODE sends the image to Gemini, OpenAI or Claude, which reads and translates it in one step. It is noticeably better on stylized manga fonts and vertical Japanese text. If one provider is out of quota, AI mode falls back to whichever other vision key you have saved.
+AI MODE sends the image to Gemini, OpenAI or Claude, which reads and translates it in one step. It is noticeably better on stylized manga fonts and vertical Japanese text.
 
-Your keys, your data: API keys and translation history are stored locally on your device and never synchronised. Settings do sync through your Chrome account so they follow you between machines. No accounts, no tracking servers, no middleman.
+Your keys, your data: images and text go straight from your browser to the provider whose key you saved. API keys and translation history are stored locally on your device and never synchronised. Settings do sync through your Chrome account so they follow you between machines. No accounts, no tracking servers, no middleman.
 
 Features:
-- Right-click translation for any image
+- Right-click translation for one image, or one click for all large images on a page
+- Three ways to show it: over the original, in its place, or side by side
 - Auto-translate mode per site
 - Local file translator with downloadable results
 - Translation history on your device
@@ -51,12 +52,17 @@ All ready in `store/`. They show the real extension on a short comic drawn for t
   - `declarativeNetRequest`: hotlink-protected images (common on manga sites) refuse a fetch without the page's Referer, so while one image is fetched a temporary session rule sends the page's origin (not its path) as the Referer to that image's host only, and is removed straight afterwards.
   - `storage`: store user settings, API keys (locally), and translation history.
   - `contextMenus`: the right-click "Translate with PanelTranslate" entry.
-  - `downloads`: the optional "save translated page" feature writes the composed PNG to Downloads/PanelTranslate, only on user action or with the auto-save setting the user enabled.
+  - `downloads`: saving a translated image writes it as a PNG file to Downloads/PanelTranslate, only when the user clicks Save or has switched on saving automatically.
   - `offscreen`: MV3 service workers cannot host web workers; OCR (Tesseract wasm) runs in an offscreen document.
   - **Host permissions (`http://*/*`, `https://*/*`):** the extension must fetch the image bytes of whatever page the user translates on; manga CDNs are cross-origin and unpredictable. Fetches happen only on explicit user action or on sites the user added to auto-translate.
 - **Remote code:** none. All executable code ships in the package. Tesseract language data files (`.traineddata`, pure data, no code) are downloaded on first use and cached.
-- **Data use:** image data is sent only to the translation provider the user configured (Google, DeepL, Gemini, OpenAI or Anthropic) using the user's own API key. Nothing is sent to the developer. Classic mode additionally downloads Tesseract language data from tessdata.projectnaptha.com, with cdn.jsdelivr.net and raw.githubusercontent.com as fallbacks. Note that settings (including the auto-translate site list) use chrome.storage.sync and therefore traverse the user's Google account; API keys use chrome.storage.local and do not. Declare "user activity: none collected by developer".
-- **Privacy policy:** host `PRIVACY_POLICY.md` (for example as a GitHub Pages page) and paste the URL.
+- **Data usage:** the form asks what the extension handles, also when none of it reaches the developer and when it only goes to a service the user chose ([Google's FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)). So do not tick "I do not collect any user data". Tick:
+  - **Website content:** the image (AI mode) or the text found in it (Classic mode) goes to the translation providers whose keys the user saved.
+  - **Authentication information:** the user's API key is kept on the device and sent only to the provider it belongs to.
+  - **Web history:** the translation history, off until the user turns it on, keeps page addresses on the device. The list of auto-translate sites is a setting, and settings sync through the user's Google account.
+
+  Then certify the statements about not selling the data and not using it for anything else. They are true: nothing is sent to the developer.
+- **Privacy policy URL:** `https://github.com/Primus-Izzy/PanelTranslate/blob/main/PRIVACY_POLICY.md`. Google has [announced](https://developer.chrome.com/blog/cws-updates-dec-2026) that every submission and update will need one.
 
 ## Submission steps
 

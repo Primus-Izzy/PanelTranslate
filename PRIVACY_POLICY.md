@@ -18,13 +18,15 @@ The providers you can configure, and the endpoints they use:
 | OpenAI | api.openai.com | detected text, or the image in AI mode |
 | Anthropic (Claude) | api.anthropic.com | detected text, or the image in AI mode |
 
-Only the providers you have given a key to are ever contacted.
+Only the providers you have given a key to are ever contacted. If you gave a key to more than one, the **Translation Provider** in Settings comes first. In Classic mode, when that provider fails, the text goes to the others in turn. In AI mode the image goes to one provider: the one you chose, if it is Gemini, OpenAI or Claude and has a key, and otherwise the first of those three that has one.
+
+The extension takes the image from the page you are looking at. Where the browser does not allow that, it downloads the image again from the site that hosts it, without your cookies.
 
 ## What is stored, and where
 
 Where something is kept matters, so here is all of it:
 
-**Stays on this device** (`chrome.storage.local`): your API keys, your translation history, and usage counters. None of this is synchronised anywhere.
+**Stays on this device** (`chrome.storage.local`): your API keys, your translation history, and the number of images translated on each day. None of this is synchronised anywhere. The language data for Classic mode, which contains nothing of yours, is kept in the extension's own browser database (IndexedDB) so that it is downloaded only once.
 
 **Kept in memory only:** in Classic mode, the translations of recent texts, so that a repeated line is not sent twice. They are gone as soon as Chrome puts the extension to sleep. **Cache Translations** in Settings turns this off, and **Clear Cache** empties it.
 
@@ -32,13 +34,20 @@ Where something is kept matters, so here is all of it:
 
 If you would rather nothing synchronised, sign out of Chrome Sync or disable extension syncing in Chrome's settings.
 
-History is off until you turn it on in Settings (Privacy & Data section), and the History section clears it. Keys can be removed at any time by blanking the field and saving.
+History is off until you turn it on in Settings (Privacy & Data section), and the History section clears it. It keeps your last 100 translations. Each entry holds the time, the address of the page and of the image, the languages, the provider and mode, and up to 20 pieces of text with their translations.
+
+Keys can be removed at any time by blanking the field and saving.
 
 ## What is collected by the developer
 
-Nothing. The extension has no analytics server, no accounts, and no telemetry endpoint. Error and usage counters shown in the extension are computed and stored locally.
+Nothing. The extension has no analytics server, no accounts, and no telemetry endpoint. The only figure it shows about your use, the number of images translated today, is counted and kept on your device.
 
-Two switches in Settings (Privacy & Data section), **Keep Error Details** and **Keep an Activity Log**, help with troubleshooting. Both are off by default, both store what they keep on this device only, and switching one off deletes what it kept.
+Two switches in Settings (Privacy & Data section) help with troubleshooting. Both are off by default, both store what they keep on this device only, and switching one off deletes what it kept.
+
+- **Keep Error Details** keeps the last 50 errors: the time, the error message, the place in the extension's code, the extension's version, and the name and version of your browser and operating system.
+- **Keep an Activity Log** keeps the last 100 entries: that the extension started, that you opened the popup and which of its buttons you clicked, and that an image was translated, in which mode and with how many pieces of text. If both switches are on, errors are noted here as well.
+
+Neither of them records which pages you visit.
 
 ## Third parties
 

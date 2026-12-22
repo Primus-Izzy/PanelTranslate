@@ -1,40 +1,41 @@
 # Roadmap
 
-Updated: 4 August 2026. Unlike this file's previous life, nothing here is pre-checked. A box gets ticked when the thing verifiably works.
+Updated: 22 December 2026. A box gets ticked when the thing verifiably works.
 
-## v1.0.0 — Working extension (DONE, 4 Aug 2026)
+## 1.0, August 2026: a working extension
 
-- [x] End-to-end pipeline: context menu → OCR → translate → overlay
-- [x] Classic engine (Tesseract offscreen + Google/DeepL/Gemini)
-- [x] AI engine (Gemini vision, one call)
-- [x] BYOK key management for three providers
+- [x] End-to-end pipeline: context menu, OCR, translation, overlay
+- [x] Classic engine (Tesseract in an offscreen page)
+- [x] AI engine (one call to a vision model)
+- [x] Bring-your-own-key management
 - [x] Local file translator
 - [x] Translation history
-- [x] Unit + e2e test suites
-- [x] Store submission kit
+- [x] Unit and browser tests
 
-## v1.1 — Publish and polish
+## 1.1, up to December 2026: everything does what it says
 
+- [x] Five providers in Classic mode, three of them (Gemini, OpenAI, Claude) in AI mode
+- [x] Saving translated images, by hand or automatically
+- [x] Auto-translate per site: a list in Settings, a switch in the popup, an entry in the right-click menu
+- [x] Overlay, Replace and Side by Side, without taking the page's own images out of it
+- [x] Usage limits that are enforced
+- [x] Keyboard shortcuts that Chrome accepts, listed in Settings with a button to change them in Chrome
+- [x] Texts and pictures for the Chrome Web Store
 - [ ] Rotate the previously exposed Google and DeepL keys
-- [ ] Host PRIVACY_POLICY.md and submit to the Chrome Web Store
-- [ ] Real-content store screenshots
-- [ ] Dogfood on three manga sites; tune OCR confidence, overlay styling, vertical text
-- [ ] Options page: surface engine mode on the popup for one-tap switching
+- [ ] Submit to the Chrome Web Store
+- [ ] Use it on three comic sites for a week; tune OCR confidence, overlay styling and vertical text
 
-## v1.2 — Reader features (from the May 2026 mockups)
+## Ideas for later
 
-- [ ] Batch chapter mode: queue every panel on the page with one click (mockup 13)
-- [ ] Reader mode overlay controls (mockup 12)
-- [ ] Site whitelist manager UI (mockup 09)
-- [ ] Keyboard shortcut editor (mockup 10)
+The numbers refer to the early sketches in [mockups/](mockups/README.md).
 
-## v2.0 — Growth, only if v1 earns it
-
-- [ ] Firefox port (different offscreen story; content-page OCR path)
-- [ ] Font matching v2 (mockup 11)
-- [ ] Offline translation option (mockup 15)
-- [ ] Landing page + onboarding flow (mockups 06, 07)
-- [ ] Monetization decision: stay free BYOK, or add a hosted-key tier. Stripe work waits for real users asking for it.
+- [ ] Engine mode in the popup, to switch with one click
+- [ ] Reader mode with overlay controls (mockup 12)
+- [ ] Translate a whole chapter across several pages (mockup 13); Translate Page already does all images on one page
+- [ ] Fonts that look like the original lettering (mockup 11)
+- [ ] Translation without a provider, offline (mockup 15)
+- [ ] A Firefox version, which needs another place to run OCR
+- [ ] Monetization decision: stay free with your own key, or add a hosted-key tier. Payment work waits for real users asking for it.
 
 ## Explicitly not planned
 

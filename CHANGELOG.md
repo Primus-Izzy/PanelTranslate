@@ -18,29 +18,47 @@ These came out of recording the how-to video:
 - **The user guide described things that do not exist,** such as a Pro subscription, a free tier, batch mode and per-site settings. It is now a short guide to what the extension does.
 - **Packaging also made a "Firefox" file that Firefox cannot run.** `npm run package` now makes one file, `paneltranslate-v<version>.zip`, for Chrome and Edge.
 
-These came out of taking the store screenshots, which led to checking what every setting really does:
+These came out of trying every display mode and auto-translate on pages built the way comic readers are:
+
+- **Side by Side never showed the translation.** The original shrank to half its size with nothing beside it, auto-translate paid for the same image twice, and Translate Page did not finish. The original and the translation now stand next to each other, the original on the left.
+- **Replace moved and enlarged the picture, and took the original out of the page,** so it could not be shown again or translated again. The translation now takes exactly the place of the picture, and Alt+Shift+O shows the original.
+- **A new display mode, color or text size only applied to images translated afterwards.** It now changes the images that are already translated too, at once and without a new request.
+- **In a reader that shows the next page in the same image, the old translation stayed on top of the new page.** It now goes when the picture changes.
+- **Pages that a reader loads ahead and keeps hidden never showed their translation.** They now do when their turn comes.
+- **A translation slid off its picture** when an image above it loaded late, or when the comic scrolls inside a panel of the page, and it covered a site's fixed menu. It now stays on the picture, inside its panel and under the menu.
+- **Translations were blurred when a reader enlarged the page.** They are now drawn again for the larger size.
+- **Changing any setting switched auto-translate off on the pages that were open.** It now goes on.
+- **The auto-translate switch in the popup did not start auto-translate.** It is now called "Auto-translate this site", and starts or stops it for that site at once.
+- **The message "Auto-translate available" switched auto-translate off.** It appeared on sites where auto-translate was already on, and its Enable button turned it off for the page. The message is gone. "Enable auto-translate for this site" in the right-click menu says on the page that it is on.
+
+These came out of taking the store screenshots, which led to checking what every setting and button really does:
 
 - **Saved images and the local file translator ignored your overlay colors and opacity.** They always drew white plates with a grey outline and near-black text; of the settings under Overlay, only the text size was used. Both now look like the page.
 - **Cache Translations and Clear Cache did nothing.** A repeated text came back from a second cache that neither of them reached, even right after clearing, and even after a change of provider. There is now one cache, and both control it. It is kept in memory only, so the Cache Duration setting, which nothing read, is gone.
 - **Classic mode stopped translating after 1,000 texts in one sitting,** even with no limits set under Settings > Usage Limits. That hidden cap is gone.
 - **"Share Anonymous Usage Data" and "Enable Telemetry" promised to send data. Nothing is ever sent,** and switching them could have no effect. They are now called Keep Error Details (which includes failed translations) and Keep an Activity Log, say that everything stays on this device, take effect when you save, and delete what they kept when you switch them off. Both are still off by default.
-- **"Preserve Original Text" did nothing** and is gone. To see both versions, set Display Mode to Side by Side, or press Alt+Shift+O to switch between them.
+- **"Enable Auto-Translate", "Speech Bubble Detection" and "Preserve Original Text" did nothing** and are gone. Auto-translate is switched on per site, in the popup or the right-click menu. To see both versions, set Display Mode to Side by Side, or press Alt+Shift+O to switch between them.
+- **Importing settings left out the engine mode, the AI models and the choice to save images automatically.** It now takes everything Export writes, and both Import and Reset reach the pages that are open.
+- **The popup's Overlay Mode list did nothing.** It is now called Display Mode, as in Settings, and works. "Session Stats" always showed zeros. It is now "Translated on This Page" and counts the images and texts there. "Page translation started" appeared only when the whole page was finished.
+- **The popup and the local-image page did not offer every language.** Traditional Chinese, Hindi, Thai and Vietnamese were missing from both, Arabic from the popup and Italian from the local-image page. All fifteen are now in every list.
 - **The extension no longer asks for permission to show notifications.** It only used it for a welcome message on install, when the settings page opens anyway.
+
+These came out of checking the privacy policy against what the extension does when something goes wrong:
+
+- **A translation that failed in Classic mode did not say why.** The message was always to check the API key. It now shows what the provider answered, for example that a quota is used up.
+- **Without an API key, Classic mode first downloaded its language data and read the image,** and failed only then. It now asks for a key at once.
+- **After one failed connection, a provider stayed switched off** until Chrome restarted the extension or a key was saved. It is now asked again for the next image.
+- **The local-image page showed the untranslated text as a finished translation** when translating failed, and counted the image. It now shows the reason instead.
+- **Settings did not say which service gets what.** Engine Mode and Translation Provider now do, also for when you have saved more than one key.
 
 These came out of the new unit tests (each one is now a test that fails without its fix):
 
-- **Clearing a translation in Replace or Side-by-side mode left a hole in the page.** Those modes swap the original image out of the page, and clearing only removed the translation, so neither the translation nor the original was left. Clearing now puts the original image back.
 - **History said Gemini for every AI-mode translation,** even when OpenAI or Claude did the work. It now records the provider that answered.
 - **Changing the OpenAI or Claude model in Settings had no effect** until the extension restarted or a key changed. The providers are now rebuilt when either model changes, as they already were for Gemini.
 - **The settings page called OpenAI and Claude keys "DeepL".** Testing an OpenAI key said "DeepL API key is valid" and "DeepL key verified", and the OpenAI and Claude fields said "DeepL key not set" and showed DeepL's key format hint. Every provider now has its own label and hint, and the code no longer falls back to DeepL's for a provider it does not list.
 - **Auto-translate skipped images in page sections whose class names merely contain "ad",** such as `reader`, `loaded`, `download` or `thread`, treating them as adverts. It now matches whole words in class names (`ad`, `ads`, `advert`, `advertisement`, `adsbygoogle` and forms like `ad-slot`, `ad_unit`, `adContainer`).
-- **On-page messages, the progress panel and the auto-translate prompt read their text as HTML,** including the site's hostname, and their close buttons used inline `onclick` handlers, which pages with a strict Content Security Policy block. They are now built from plain text and real event listeners.
+- **Messages on the page read their text as HTML,** and their close buttons did not work on pages with a strict Content Security Policy. They are now built from plain text, and the buttons work everywhere.
 - **Each "Translating..." indicator left two window listeners behind** (scroll and resize). They are now removed when the indicator goes away or the page controller is torn down.
-- **Average translation and OCR times were wrong.** The running average divided by the count from before the current run, so it reported the latest sample, and failed runs dragged it towards their duration with nothing counted. It now averages successful runs only.
-- **A problem reported with a category was filed under a guessed one.** The category chosen in the report dialog is now the report's category, in analytics too.
-- **The popup's Most Used list split language pairs at the wrong hyphen,** so Japanese to Traditional Chinese (`ja-zh-tw`) came out as "ja-zh → tw". It now recognises codes such as `zh-tw` and `zh-cn` on either side and names more languages.
-- **The popup's performance monitor kept running after cleanup:** its 30-second memory sampling and its click and load listeners are now removed.
-- **Auto-translate queue fixes.** Switching auto-translate off and on while a batch was still running could leave two queue loops running at once. The time estimate for an empty queue was negative. `pauseProcessing()` did not pause, and new images restarted a paused queue.
 
 ## [1.1.7] - 2026-12-08
 

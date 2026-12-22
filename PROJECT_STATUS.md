@@ -1,33 +1,35 @@
 # Project Status
 
-Updated: 4 August 2026
+Updated: 22 December 2026, for version 1.1.8.
 
 ## Where this project actually stands
 
-v1.0.0. The extension works end to end and the claim is verified by automated tests, not vibes: 26 Jest unit tests and 4 Playwright tests that load the built extension into Chromium, run real Tesseract OCR on a fixture image, translate through the engine, and assert the overlay appears on the page and the history entry lands in storage.
+The extension works end to end, and tests check that on every push: over 850 unit tests, and browser tests that load the built extension into Chromium, run real Tesseract OCR on a fixture image and look at what a reader sees on the page. The tests use stand-ins for the translation providers. Translating with a real key was last checked by hand in December 2026, with OpenAI, while recording the how-to video.
 
-For honesty's sake: everything before September 2025 in the old docs described intent, not reality. The 2025 codebase never compiled after the mid-refactor stopped on 26 September 2025, and no version was ever published to the Chrome Web Store. The August 2026 rebuild fixed five fatal integration bugs (pixels through messaging, canvas tainting, Tesseract in a service worker, request/response ID mismatch, placeholder icons) and finished the feature set.
+It is not in the Chrome Web Store yet. 1.1.8 is the first version published as a GitHub release.
 
-## Shipped in v1.0.0
+For honesty's sake: the design documents of 2025 described intent, not reality, and were removed in December 2026. The 2025 codebase never compiled after a refactor stopped halfway on 26 September 2025. The August 2026 rebuild fixed that and finished the feature set, and version 1.1.8 went through every setting and display mode and made each of them do what it says, or removed it.
 
-- Working pipeline: context menu → content script → background → offscreen Tesseract OCR → translation → positioned overlay
-- Hybrid engines: Classic (Tesseract + Google/DeepL/Gemini text translation) and AI (Gemini vision, one call)
-- Bring-your-own-key management for all three providers with validation, masking, and connection tests
-- Local file translator page with in-page OCR and downloadable results
-- Translation history (last 100, local only, clearable, can be disabled)
-- MV3 lifecycle hardening, cost optimizer with cache-first lookups, real icons, store-ready package
-- Test suite + deterministic test hooks (passthrough provider, local tessdata, forced OCR language)
+## What works in 1.1.8
+
+- Right-click translation of one image, Translate Page for all large images on a page, auto-translate per site, and a page that translates an image from your computer
+- Classic mode (Tesseract, then Google, DeepL, Gemini, OpenAI or Claude) and AI mode (Gemini, OpenAI or Claude reads and translates the image in one call)
+- Your own keys, tested from the settings page, kept on your computer
+- Three ways to show a translation: over the original, in its place, or beside it, and a shortcut that switches back to the original
+- Saving translated images, by hand or automatically
+- Usage limits per day and per minute, and a cache for repeated texts in Classic mode
+- A history of the last 100 translations, on your computer only and off by default
 
 ## Not done yet (the honest list)
 
-- Chrome Web Store submission (kit ready in STORE_LISTING.md; needs the $5 dev account, hosted privacy policy, and real-content screenshots)
-- Firefox build (offscreen API differs; parked by choice)
-- Batch "translate whole chapter" flow, reader mode, and the other mockup features (18 mockups remain future work)
-- Overlay font matching is basic; vertical text rendering is serviceable, not beautiful
-- SECURITY: the Google and DeepL keys that sat in the old CHROME_TEST_RESULTS.md and .env must be rotated at the provider consoles. The docs are scrubbed, but the keys were exposed on disk for months.
+- Chrome Web Store submission. The texts and pictures are ready in STORE_LISTING.md; it needs the $5 developer account.
+- SECURITY: the Google and DeepL keys that sat in the old CHROME_TEST_RESULTS.md and .env must be rotated at the provider consoles. The documents are scrubbed, but the keys were exposed on disk for months.
+- Images inside frames (`<iframe>`) are out of reach.
+- There is no Firefox version, because Firefox has no offscreen documents. Edge and other Chromium browsers can load the same package, but nobody has tested it there.
+- Translations are set in the computer's own fonts, which do not imitate the lettering of a comic.
 
-## Next sensible milestones
+## Next sensible steps
 
-1. Rotate the exposed keys, host the privacy policy, submit to the Chrome Web Store.
-2. Dogfood on real manga sites for a week; tune OCR confidence and overlay styling on real bubbles.
-3. Pick the next mockup worth building (batch chapter mode is the likely winner).
+1. Rotate the exposed keys and submit to the Chrome Web Store.
+2. Use it on real comic sites for a week, and tune text recognition and overlays on real pages.
+3. Pick the next idea worth building from [ROADMAP.md](ROADMAP.md).

@@ -1,8 +1,8 @@
 # API Setup Guide
 
-PanelTranslate is bring-your-own-key. Nothing is sent anywhere except the
-provider you configure, and keys live in `chrome.storage.local` on your own
-machine. You need **at least one** key; which one depends on the mode you want.
+PanelTranslate is bring-your-own-key. Your browser calls the provider directly,
+with your key, and the keys live in `chrome.storage.local` on your own machine.
+You need **at least one** key; which one depends on the mode you want.
 
 ## Which key do I need?
 
@@ -15,24 +15,31 @@ machine. You need **at least one** key; which one depends on the mode you want.
 | Claude | yes | yes | [Console](https://console.anthropic.com/settings/keys) |
 
 **Classic mode** runs Tesseract OCR locally to find the text, then sends only
-that text to a translator. Cheaper, and the image never leaves your machine.
+that text to a translator. The provider never gets the image, and with the same
+provider this costs less than AI mode.
 
 **AI mode** sends the image itself to Gemini, OpenAI, or Claude, which reads and
 translates it in one call. Noticeably better on stylized fonts, vertical text,
-and hand lettering, at a higher per-image cost.
+and hand lettering.
 
-You do not need a key for every provider. One is enough. Having more than one is
-useful because AI mode falls back to whichever vision key is available, so a
-provider running out of quota does not take translation down with it.
+One key is enough. If you save several, **Translation Provider** under
+**General** says which one to use:
+
+- In Classic mode, when that provider fails, the text goes to your other
+  providers in turn.
+- In AI mode, the image goes to that provider if it is Gemini, OpenAI or Claude
+  and has a key, and otherwise to the first of those three that has one. There
+  is no second try elsewhere: if your provider is out of quota, choose another
+  one under **Translation Provider**.
 
 ## Adding a key
 
 1. Open the extension's Settings page (right-click the icon, or the popup's
    Settings button).
 2. Paste the key into the matching field under **API Keys**.
-3. Press **Test**. This checks the key you just typed, before saving, and shows
-   the provider's own error text if it is rejected. For the three vision
-   providers it also reports which model the key will actually use.
+3. Press **Test**. This checks the key you just typed, before saving. For
+   Gemini, OpenAI and Claude it also shows the provider's own error text if the
+   key is rejected, and otherwise which model the key will actually use.
 4. Press **Save Changes**.
 
 Leaving a field blank and saving removes the stored key.
@@ -64,16 +71,22 @@ typed but not saved. Check the field shows a stored key after saving.
 
 **Key is rejected but looks right.** Google Cloud keys can carry API or referrer
 restrictions that block extension use. Check the key's restrictions in the Cloud
-Console. The Test button reports the provider's actual error, which usually
-names the cause.
+Console. For Gemini, OpenAI and Claude, the Test button shows the provider's own
+error text, which usually names the cause.
 
 **No text detected in Classic mode.** Tesseract struggles with stylized and
 hand-lettered fonts. Switch to AI mode for those pages.
 
 ## Cost control
 
-Settings has daily request and character caps under **Usage Limits**, and a
-translation cache so the same panel is not paid for twice. Classic mode is
-substantially cheaper than AI mode because only the extracted text is sent.
+**Usage Limits** in Settings caps how many images are translated per day (100 at
+first) and how many requests are made per minute (10). 0 means no limit. These
+limits do not count characters or tokens, so keep an eye on your provider's own
+quota and budget settings too.
 
-For how to test a build, see `TESTING_NOTES.md`.
+Classic mode remembers recent translations until Chrome puts the extension to
+sleep, so a line that comes back soon is not paid for twice. AI mode has no such
+memory: translating an image again is a new request. Changing the display mode,
+the colors or the text size never costs anything.
+
+For how to test a build, see [TESTING_NOTES.md](TESTING_NOTES.md).

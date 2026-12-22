@@ -1,31 +1,33 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `src/core` hosts OCR, translation, and overlay services; `src/extension` contains background, content, and popup code; shared helpers stay in `src/utils`.
-- Browser assets sit in `public`; build artifacts land in `dist`; contributor docs and playbooks live under `docs/`; automation and packaging scripts live in `scripts/`.
-- Tests live in `tests/` (unit and integration) with fixtures in `test-assets/`; Playwright output and traces persist in `test-results/` for review.
+- `src/core` holds OCR, translation, overlay and history; `src/extension` holds the background service worker, the content script, the popup, the settings page, the offscreen page and the local image page. `docs/ARCHITECTURE.md` explains how they work together.
+- `manifest.json` is in the root, the icons that ship are in `icons/`, and build output lands in `dist/`. Build, packaging and icon scripts live in `scripts/`.
+- Unit tests live in `tests/` (Jest). Browser tests live in `tests/e2e/` (Playwright), with their pages, images and language data in `tests/e2e/fixtures/`. Playwright writes its reports to `test-results/`, which is not committed.
 
 ## Build, Test, and Development Commands
-- `npm run dev` watches the extension bundle for local work; load the unpacked build via `npm run load:chrome` or `npm run load:firefox` once `dist/` is ready.
-- `npm run build` emits the production bundle; `npm run build:full` executes the scripted packaging workflow used by CI.
-- `npm run test`, `npm run test:coverage`, and `npm run test:e2e` cover Jest coverage and Playwright suites; run `npm run verify` before release tagging.
-- `npm run lint`, `npm run format:check`, and `npm run type-check` enforce linting, formatting, and TS sanity; `npm run validate` chains the quality gates plus CI-safe tests.
+- `npm run dev` rebuilds `dist/` on every change; load it through `chrome://extensions` or with `npm run load:chrome`.
+- `npm run build` makes the production build; `npm run verify` checks it. `npm run build:full` runs the type check, lint, unit tests and the build in one go.
+- `npm run test` runs the unit tests, `npm run test:ci` adds the coverage floor, and `npm run test:e2e` runs the browser tests against `dist/`, so build first.
+- `npm run lint`, `npm run format:check` and `npm run type-check` check style, formatting and types; `npm run validate` runs the type check, lint and `test:ci`.
+- `npm run package` validates and then zips `dist/` into `paneltranslate-v<version>.zip`. Pushing a `v*` tag publishes a GitHub release with that file, so do not push one without being asked.
 
 ## Coding Style & Naming Conventions
-- TypeScript/JavaScript uses 2-space indentation, LF endings, and the repo Prettier defaults (`semi: true`, `singleQuote: true`, `printWidth: 100`).
-- Favor explicit return types for exported APIs and keep `console` usage behind feature flags or debug wrappers to satisfy the ESLint `no-console` rule.
-- Use path aliases (`@/`, `@core/`, `@extension/`, `@utils/`) to avoid brittle relatives and name files by feature (`ocr-engine.ts`, `popup.store.ts`).
+- TypeScript/JavaScript uses 2-space indentation, LF endings, and Prettier with `semi: true`, `singleQuote: true`, `printWidth: 100`. `npm run format` covers `src/`.
+- Favor explicit return types for exported APIs. Message payloads are `unknown`: check them with `src/core/message-payload.ts` before use.
+- Use the path aliases `@core/` and `@extension/` between the two folders, and name files by feature (`usage-limiter.ts`, `bubble-snap.ts`).
 
 ## Testing Guidelines
-- Jest drives unit coverage with a 70% global threshold; place specs as `*.test.ts` under `tests/` or beside the source they exercise.
-- Snapshot-heavy UI work belongs in Playwright (`tests/e2e/`); use `npm run test:e2e:headed` when reproducing flakiness before filing issues.
-- Keep fixtures in `test-assets/` synced with expectations and only update `test-results/` baselines when reviewers sign off.
+- Place unit specs as `*.test.ts` under `tests/`. The coverage floor is set in `package.json` under `jest.coverageThreshold`.
+- Test what a reader sees on a page in `tests/e2e/`; use `npm run test:e2e:headed` to watch it. The browser tests need no network and no API key: a local server and a stand-in for the provider answer everything.
+- A fix comes with a test that fails without it.
 
 ## Commit & Pull Request Guidelines
 - Commits follow `type(scope): summary` in imperative mood, e.g. `feat(extension): add overlay hotkeys`, and include issue references in the footer when relevant.
 - Maintain short-lived topic branches (`feature/*`, `fix/*`), document user-visible updates in `CHANGELOG.md`, and link issues via `Fixes #123` in PR descriptions.
+- Keep the documents true: a change that a document describes changes that document too, `PRIVACY_POLICY.md` above all.
 - Pull requests must provide test evidence, documentation updates, and UI screenshots when applicable; complete the template checklist before requesting review.
 
 ## Environment & Configuration
-- Copy `.env.example` to `.env`, supply API keys for Google Translate, DeepL, and Tesseract worker paths, and never commit populated secrets.
-- Use Node 22+ with npm 9+; run `npm run clean` before packaging and rely on `scripts/package.js` plus `npm run package:chrome|firefox` for release artifacts.
+- No configuration is needed to build and test. API keys are entered on the extension's settings page. Only `npm run build:personal` reads a `.env` file, with the key names listed in `README.md`; never commit one.
+- Use Node 22+ with npm 9+.

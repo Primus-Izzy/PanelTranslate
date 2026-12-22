@@ -15,9 +15,10 @@ import { payloadRecord, isImageSource } from '@core/message-payload';
  *
  * MV3 service workers cannot spawn Web Workers, so Tesseract runs here, in an
  * offscreen document the background creates on demand. The background sends
- * OFFSCREEN_OCR messages with an image source (never pixels); this page fetches
- * and decodes the image itself (extension pages hold the host permissions), runs
- * OCR, and replies with positioned text regions.
+ * OFFSCREEN_OCR messages with an image source: the picture as a data URL, or its
+ * address, which this page then downloads (extension pages hold the host
+ * permissions). It decodes the image, runs OCR, and replies with positioned text
+ * regions. OFFSCREEN_COMPOSE draws a translation into the image, for saving.
  */
 
 const engine = new TesseractOCREngine();

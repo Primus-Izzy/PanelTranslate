@@ -1,64 +1,63 @@
 # PanelTranslate Build Guide
 
-This guide covers building, testing, and packaging the PanelTranslate browser extension.
+How to build, test and package the extension.
 
 ## Prerequisites
 
 - **Node.js** >= 22 (see `engines` in `package.json`)
-- **npm** >= 9.0.0
-- **Git** (for version control)
+- **npm** >= 9
+- **Git**
+- **Chrome** 116 or newer, to load the result
 
 ## Quick Start
 
 ```bash
-# Install dependencies
-npm install
+# Install dependencies. This also makes a first build in dist/
+npm ci
 
-# Start development
+# Rebuild on every change
 npm run dev
 
-# Build for production
+# Production build
 npm run build
 
-# Package for store submission
+# Check everything and make the zip for the store
 npm run package
 ```
 
+Load `dist/` through `chrome://extensions`: turn on **Developer mode**, click **Load unpacked** and choose the folder. After a rebuild, click the reload arrow on the extension's card there, then reload the page you test on.
+
 ## Available Scripts
 
-### Development
-- `npm run dev` - Start development build with watch mode
-- `npm run build:dev` - Single development build
-- `npm run load:chrome` - Load extension in Chrome for testing
+### Building
 
-### Production
-- `npm run build` - Production build with optimization
-- `npm run build:full` - Full build with validation pipeline
-- `npm run verify` - Verify build integrity and completeness
-- `npm run package` - Check everything and create the store package
+- `npm run dev` - Build into `dist/` and rebuild on every change
+- `npm run build:dev` - One development build, with source maps
+- `npm run build` - Production build
+- `npm run build:personal` - Production build with your own API keys in it, for your browser only (see [README.md](README.md))
+- `npm run build:full` - Type check, lint, unit tests with coverage, then the production build
+- `npm run verify` - Check that `dist/` holds every file the extension loads, and a valid manifest
+- `npm run load:chrome` - Open a Chromium browser with `dist/` loaded
+- `npm run package` - Type check, lint and unit tests, then zip `dist/`. It does not build, so run `npm run build` first
+- `npm run clean` - Delete `dist/` and `coverage/`
 
-### Testing & Quality
-- `npm run test` - Run test suite
-- `npm run test:watch` - Run tests in watch mode
-- `npm run test:coverage` - Generate coverage reports
-- `npm run test:ci` - Run tests in CI mode
-- `npm run lint` - Check code style and errors
-- `npm run lint:fix` - Auto-fix linting issues
-- `npm run format` - Format code with Prettier
-- `npm run type-check` - TypeScript type checking
-- `npm run validate` - Run all quality checks
+### Testing and code quality
 
-### Utilities
-- `npm run clean` - Clean build artifacts
-- `npm run clean:cache` - Clear build caches
+- `npm test` - Unit tests
+- `npm run test:watch` - Unit tests, run again on every change
+- `npm run test:ci` - Unit tests with the coverage floor
+- `npm run test:e2e` - Browser tests on `dist/` (the first run needs `npx playwright install chromium`)
+- `npm run type-check` - TypeScript type check
+- `npm run lint` - ESLint; `npm run lint:fix` repairs what it can
+- `npm run format` - Format `src/` with Prettier; `npm run format:check` only checks
+- `npm run validate` - Type check, lint and `test:ci`
 
-## Build Architecture
+## Webpack Configuration
 
-### Webpack Configuration
-- `webpack.config.js` is the only configuration `npm run build`, `build:dev` and `dev` use. It sets the mode from `NODE_ENV` / `--mode`.
-- `webpack.dev.js` and `webpack.prod.js` are not referenced by any script (they need `webpack-merge`, which is not listed in `package.json`).
+`webpack.config.js` is the only configuration in use. `webpack.dev.js` and `webpack.prod.js` are not referenced by any script (they need `webpack-merge`, which is not listed in `package.json`).
 
 ### Entry Points
+
 Each entry is bundled into a single self-contained file, with no chunk splitting (MV3 service workers and content scripts cannot load shared chunks).
 
 | Entry | Source | Output |
@@ -70,8 +69,12 @@ Each entry is bundled into a single self-contained file, with no chunk splitting
 | `offscreen` | `src/extension/offscreen/index.ts` | `offscreen.js` (runs Tesseract OCR for the background) |
 | `local` | `src/extension/local/index.ts` | `local.js` (the "Translate Local Image" page) |
 
+The production build minifies the JavaScript with Terser and makes no source maps. HTML, CSS and icons are copied as they are.
+
 ### Output Structure
-This is the real output of `npm run build`:
+
+This is the output of `npm run build`:
+
 ```
 dist/
 ├── manifest.json
@@ -96,168 +99,38 @@ dist/
         └── tesseract-core-simd.wasm.js   # OCR engine (wasm, SIMD build)
 ```
 
-`npm run build:personal` additionally copies OCR language data to `dist/tessdata/` and embeds the owner's API keys; do not publish those builds.
+`npm run build:personal` additionally copies OCR language data to `dist/tessdata/` and embeds the owner's API keys; do not publish those builds. `npm run package` refuses to zip one.
 
-## Development Workflow
+## Releasing
 
-### 1. Setup Development Environment
-```bash
-npm install
-npm run dev
-```
+1. Set the new version in `manifest.json` and `package.json`, and describe the changes in `CHANGELOG.md`.
+2. Push a tag with the same number, such as `v1.1.8`. GitHub then runs the checks, builds the extension, and publishes a release with `paneltranslate-v1.1.8.zip` attached (`.github/workflows/release.yml`).
+3. Upload that file to the [Chrome Developer Dashboard](https://chrome.google.com/webstore/devconsole). [STORE_LISTING.md](STORE_LISTING.md) has the texts and pictures.
 
-### 2. Load Extension in Browser
-```bash
-npm run load:chrome
-```
+`.github/workflows/ci.yml` runs on every push: type check, lint, format check and unit tests, the build with `npm run verify`, the browser tests, and an audit of the packages that ship in the extension.
 
-### 3. Make Changes
-- Edit source files in `src/`
-- Changes are automatically rebuilt in dev mode
-- Reload extension in browser to see changes
+## Browsers
 
-### 4. Test Changes
-```bash
-npm run test
-npm run lint
-npm run type-check
-```
-
-## Production Build
-
-### 1. Full Build Pipeline
-```bash
-npm run build:full
-```
-
-This runs:
-- TypeScript type checking
-- ESLint code quality checks
-- Jest test suite
-- Webpack production build
-- Build verification
-
-### 2. Manual Build
-```bash
-npm run build
-npm run verify
-```
-
-### 3. Package for Distribution
-```bash
-npm run package
-```
-
-Creates `paneltranslate-v{version}.zip`, for the Chrome Web Store. Pushing a `v{version}` tag builds the
-same file on GitHub and attaches it to a release.
-
-## Build Optimization
-
-### Production Features
-- **Code Minification** - Terser for JavaScript, CSS minimizer
-- **Dead Code Elimination** - Webpack tree shaking
-- **No Code Splitting** - every entry is one self-contained file
-- **Asset Optimization** - Compressed images and fonts
-- **Source Map Generation** - Disabled in production for security
-
-### Performance Metrics
-- Bundle size limits enforced
-- Build time optimization
-- Runtime performance monitoring
+The extension is built and tested for Chrome 116 or newer. Other Chromium browsers, Edge among them, can load the same package, but it has not been tested there. There is no Firefox version: the extension needs offscreen documents and a service worker background, which Firefox does not have.
 
 ## Troubleshooting
 
-### Common Issues
+**The build fails after an update.** Start clean:
 
-**Build Failures**
 ```bash
-# Clear cache and rebuild
 npm run clean
 npm run clean:cache
-npm install
+npm ci
 npm run build
 ```
 
-**TypeScript Errors**
+**The build runs out of memory.** Give Node.js more:
+
 ```bash
-# Check types without building
-npm run type-check
-```
-
-**Linting Issues**
-```bash
-# Auto-fix common issues
-npm run lint:fix
-```
-
-**Test Failures**
-```bash
-# Run tests with detailed output
-npm run test -- --verbose
-```
-
-### Environment Issues
-
-**Node.js Version**
-- Ensure Node.js >= 22
-- Use `nvm` for version management
-
-**Memory Issues**
-```bash
-# Increase Node.js memory limit
 export NODE_OPTIONS="--max-old-space-size=4096"
 npm run build
 ```
 
-**Windows-specific Issues**
-- Use Git Bash or PowerShell
-- Ensure proper path separators in configs
+**The browser tests do not start.** See [TESTING_NOTES.md](TESTING_NOTES.md).
 
-## Browser Compatibility
-
-### Chrome
-- Manifest V3 required
-- Chrome 88+ supported
-- Uses chrome.* APIs
-
-### Firefox
-- Not supported. The extension needs a service worker background and offscreen documents, which Firefox
-  does not have. A port is on the [roadmap](ROADMAP.md).
-
-### Edge
-- Chromium-based Edge supported
-- Same requirements as Chrome
-
-## Store Submission
-
-### Chrome Web Store
-1. Use `paneltranslate-v{version}.zip`
-2. Upload to Chrome Developer Dashboard
-3. Complete store listing information
-4. Submit for review
-
-## Continuous Integration
-
-The build system is designed for CI/CD pipelines:
-
-```yaml
-# Example GitHub Actions workflow
-- name: Build and Test
-  run: |
-    npm ci
-    npm run validate
-    npm run build
-    npm run verify
-    npm run package
-```
-
-## Contributing
-
-When contributing to the build system:
-
-1. Test changes across all build modes
-2. Update documentation for new scripts
-3. Maintain backward compatibility
-4. Follow existing patterns and conventions
-
-For more information, see [CONTRIBUTING.md](./CONTRIBUTING.md).
+For how to contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).

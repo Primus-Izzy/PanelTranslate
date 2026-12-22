@@ -54,9 +54,8 @@ body:
       description: Which browser are you using?
       options:
         - Chrome
-        - Firefox
         - Edge
-        - Other
+        - Another Chromium browser
     validations:
       required: true
 
@@ -102,7 +101,7 @@ body:
     id: logs
     attributes:
       label: Console Logs
-      description: Please include any relevant console logs or error messages
+      description: Please include any relevant console logs or error messages. Remove your API key first. A failed request to Google is listed with its full address, which ends in "key=" and your key.
       placeholder: Paste console output here...
       render: shell
 
