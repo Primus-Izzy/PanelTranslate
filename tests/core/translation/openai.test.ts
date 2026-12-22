@@ -246,6 +246,5 @@ describe('OpenAIProvider', () => {
     const provider = new OpenAIProvider('test-key');
     expect(await provider.detectLanguage()).toBe('auto');
     expect(provider.getSupportedLanguages()).toContain('ja');
-    expect(provider.getRateLimit().requestsPerMinute).toBe(60);
   });
 });

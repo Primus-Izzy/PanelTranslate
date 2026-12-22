@@ -293,13 +293,4 @@ export class OpenAIProvider implements TranslationProviderInterface {
     this.availabilityChecked = check.ok;
     return this.cachedAvailability;
   }
-
-  getRateLimit() {
-    return {
-      requestsPerMinute: 60,
-      charactersPerDay: 1_000_000,
-      currentUsage: { requests: 0, characters: 0 },
-      resetTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    };
-  }
 }

@@ -581,9 +581,7 @@ class PopupApp {
       },
       rateLimits: {
         dailyLimit: 100,
-        monthlyLimit: 3000,
         requestsPerMinute: 10,
-        charactersPerDay: 50000,
       },
       privacySettings: {
         saveTranslationHistory: false,

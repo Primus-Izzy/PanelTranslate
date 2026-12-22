@@ -79,64 +79,6 @@ export class ContextMenuManager {
     );
   }
 
-  async removeMenuItem(id: string): Promise<void> {
-    try {
-      await chrome.contextMenus.remove(id);
-      this.menuItems.delete(id);
-      console.log(`Removed context menu item: ${id}`);
-    } catch (error) {
-      console.error(`Failed to remove context menu item ${id}:`, error);
-    }
-  }
-
-  async updateMenuItem(id: string, updates: Partial<ContextMenuItem>): Promise<void> {
-    const item = this.menuItems.get(id);
-    if (!item) {
-      console.warn(`Context menu item ${id} not found`);
-    }
-
-    try {
-      const updateProps: Omit<chrome.contextMenus.CreateProperties, 'id'> = {};
-
-      if ('title' in updates && updates.title !== undefined) {
-        updateProps.title = updates.title;
-      }
-
-      if ('enabled' in updates && updates.enabled !== undefined) {
-        updateProps.enabled = updates.enabled;
-      }
-
-      if ('visible' in updates && updates.visible !== undefined) {
-        updateProps.visible = updates.visible;
-      }
-
-      if (Object.keys(updateProps).length === 0) {
-        return;
-      }
-
-      await chrome.contextMenus.update(id, updateProps);
-
-      if (item) {
-        // Update local storage
-        this.menuItems.set(id, { ...item, ...updates });
-      }
-
-      console.log(`Updated context menu item: ${id}`);
-    } catch (error) {
-      console.error(`Failed to update context menu item ${id}:`, error);
-    }
-  }
-
-  async clearAll(): Promise<void> {
-    try {
-      await chrome.contextMenus.removeAll();
-      this.menuItems.clear();
-      console.log('Cleared all context menu items');
-    } catch (error) {
-      console.error('Failed to clear context menu items:', error);
-    }
-  }
-
   private handleMenuClick(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): void {
     const item = this.menuItems.get(info.menuItemId as string);
     if (item && item.onclick) {
@@ -146,27 +88,5 @@ export class ContextMenuManager {
         console.error(`Context menu click handler failed for ${info.menuItemId}:`, error);
       }
     }
-  }
-
-  async updateAutoTranslateMenuState(hostname: string, isEnabled: boolean): Promise<void> {
-    const title = isEnabled
-      ? `Disable auto-translate for ${hostname}`
-      : `Enable auto-translate for ${hostname}`;
-
-    await this.updateMenuItem('auto-translate-site', { title });
-  }
-
-  async setMenuItemsVisibility(visible: boolean): Promise<void> {
-    for (const [id] of this.menuItems) {
-      await this.updateMenuItem(id, { visible });
-    }
-  }
-
-  getMenuItem(id: string): ContextMenuItem | undefined {
-    return this.menuItems.get(id);
-  }
-
-  getAllMenuItems(): ContextMenuItem[] {
-    return Array.from(this.menuItems.values());
   }
 }

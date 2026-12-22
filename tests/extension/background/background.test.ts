@@ -1,5 +1,4 @@
 import { MessageRouter } from '@extension/background/message-router';
-import { SessionManager } from '@extension/background/session-manager';
 import { SettingsManager } from '@extension/background/settings-manager';
 import { ContextMenuManager } from '@extension/background/context-menu-manager';
 
@@ -104,120 +103,6 @@ describe('MessageRouter', () => {
   });
 });
 
-describe('SessionManager', () => {
-  let sessionManager: SessionManager;
-
-  beforeEach(() => {
-    sessionManager = new SessionManager();
-  });
-
-  describe('session lifecycle', () => {
-    it('should create a new session', () => {
-      const session = sessionManager.createSession(123, 'https://example.com');
-
-      expect(session).toMatchObject({
-        sessionId: expect.any(String),
-        tabId: 123,
-        url: 'https://example.com',
-        imageElements: expect.any(Map),
-        translations: expect.any(Map),
-        status: 'active',
-        startTime: expect.any(Date),
-        settings: expect.any(Object)
-      });
-    });
-
-    it('should get existing session', () => {
-      const session = sessionManager.createSession(123, 'https://example.com');
-      const retrieved = sessionManager.getSession(123);
-
-      expect(retrieved).toBe(session);
-    });
-
-    it('should end session', () => {
-      sessionManager.createSession(123, 'https://example.com');
-      
-      sessionManager.endSession(123);
-      
-      expect(sessionManager.getSession(123)).toBeUndefined();
-    });
-
-    it('should pause and resume session', () => {
-      const session = sessionManager.createSession(123, 'https://example.com');
-      
-      sessionManager.pauseSession(123);
-      expect(session.status).toBe('paused');
-      
-      sessionManager.resumeSession(123);
-      expect(session.status).toBe('active');
-    });
-  });
-
-  describe('session data management', () => {
-    it('should update session settings', () => {
-      const session = sessionManager.createSession(123, 'https://example.com');
-      
-      sessionManager.updateSessionSettings(123, {
-        autoTranslate: true,
-        targetLanguage: 'ja'
-      });
-
-      expect(session.settings.autoTranslate).toBe(true);
-      expect(session.settings.targetLanguage).toBe('ja');
-    });
-
-    it('should add images and translations to session', () => {
-      const session = sessionManager.createSession(123, 'https://example.com');
-      const mockImage = global.TestUtils.createMockImage();
-      const mockTranslations = [global.TestUtils.createMockTranslation()];
-
-      sessionManager.addImageToSession(123, 'img1', mockImage as any);
-      sessionManager.addTranslationToSession(123, 'img1', mockTranslations);
-
-      expect(session.imageElements.has('img1')).toBe(true);
-      expect(session.translations.has('img1')).toBe(true);
-    });
-  });
-
-  describe('session statistics', () => {
-    it('should get session stats', () => {
-      sessionManager.createSession(123, 'https://example.com');
-      
-      const stats = sessionManager.getSessionStats(123);
-      
-      expect(stats).toMatchObject({
-        sessionId: expect.any(String),
-        duration: expect.any(Number),
-        imagesProcessed: 0,
-        translationsCompleted: 0,
-        status: 'active',
-        url: 'https://example.com'
-      });
-    });
-
-    it('should get overall statistics', () => {
-      sessionManager.createSession(123, 'https://example.com');
-      sessionManager.createSession(456, 'https://another.com');
-
-      expect(sessionManager.getSessionCount()).toBe(2);
-      expect(sessionManager.getTranslationCount()).toBe(0);
-    });
-
-    it('should clear inactive sessions', () => {
-      const session1 = sessionManager.createSession(123, 'https://example.com');
-      const session2 = sessionManager.createSession(456, 'https://another.com');
-      
-      session1.status = 'completed';
-      
-      sessionManager.clearInactiveSessions();
-      
-      expect(sessionManager.getSessionCount()).toBe(1);
-      expect(sessionManager.getSession(123)).toBeUndefined();
-      expect(sessionManager.getSession(456)).toBeDefined();
-    });
-  });
-});
-
 describe('SettingsManager', () => {
   let settingsManager: SettingsManager;
 
@@ -288,20 +173,80 @@ describe('SettingsManager', () => {
     });
   });
 
-  describe('import/export', () => {
-    it('should export settings as JSON', async () => {
-      await settingsManager.loadSettings();
-      
-      const exported = await settingsManager.exportSettings();
-      const parsed = JSON.parse(exported);
+  // Up to 1.1.8, four more settings were saved. Nothing ever read them.
+  describe('settings saved by an earlier version', () => {
+    const olderSettings = {
+      defaultLanguage: 'ja',
+      autoTranslateSites: ['manga.example.org'],
+      rateLimits: {
+        dailyLimit: 25,
+        monthlyLimit: 2000,
+        requestsPerMinute: 0,
+        charactersPerDay: 500000,
+      },
+      siteSpecificSettings: { 'manga.example.org': { autoTranslate: true } },
+      performance: { maxConcurrentRequests: 3 },
+      keyboardShortcuts: { toggle: 'Alt+T' },
+    };
+    const dropped = ['siteSpecificSettings', 'performance', 'keyboardShortcuts'];
 
-      expect(parsed).toMatchObject({
-        defaultLanguage: expect.any(String),
-        autoTranslateSites: expect.any(Array),
-        preferredProvider: expect.any(String)
-      });
+    /** Storage that hands out copies, as Chrome does. */
+    function store(saved: unknown): void {
+      mockChrome.storage.sync.get.mockImplementation(async () => ({
+        paneltranslate_settings: JSON.parse(JSON.stringify(saved))
+      }));
+      mockChrome.storage.sync.set.mockResolvedValue(undefined);
+    }
+
+    it('load without the ones that are gone', async () => {
+      store(olderSettings);
+
+      const settings = await settingsManager.loadSettings();
+
+      expect(settings.defaultLanguage).toBe('ja');
+      expect(settings.autoTranslateSites).toEqual(['manga.example.org']);
+      expect(settings.rateLimits).toEqual({ dailyLimit: 25, requestsPerMinute: 0 });
+      for (const name of dropped) {
+        expect(settings).not.toHaveProperty(name);
+      }
     });
 
+    it('are not written back with them', async () => {
+      store(olderSettings);
+
+      await settingsManager.updateSettings({ defaultLanguage: 'ko' });
+
+      const saved = mockChrome.storage.sync.set.mock.calls.at(-1)[0].paneltranslate_settings;
+      expect(saved).toMatchObject({
+        defaultLanguage: 'ko',
+        autoTranslateSites: ['manga.example.org'],
+      });
+      expect(saved.rateLimits).toEqual({ dailyLimit: 25, requestsPerMinute: 0 });
+      for (const name of dropped) {
+        expect(saved).not.toHaveProperty(name);
+      }
+    });
+
+    it('load even when the saved limits are damaged', async () => {
+      store({ ...olderSettings, rateLimits: null });
+      expect((await settingsManager.loadSettings()).defaultLanguage).toBe('ja');
+    });
+
+    it('can be imported from an exported file', async () => {
+      store({});
+
+      await settingsManager.importSettings(JSON.stringify(olderSettings));
+
+      const settings = await settingsManager.getSettings();
+      expect(settings.defaultLanguage).toBe('ja');
+      expect(settings.rateLimits).toEqual({ dailyLimit: 25, requestsPerMinute: 0 });
+      for (const name of dropped) {
+        expect(settings).not.toHaveProperty(name);
+      }
+    });
+  });
+
+  describe('import', () => {
     it('should import valid settings', async () => {
       const settingsToImport = {
         defaultLanguage: 'fr',
@@ -334,7 +279,8 @@ describe('SettingsManager', () => {
         ...chosen,
         autoTranslateSites: [...chosen.autoTranslateSites],
       });
-      const exported = await settingsManager.exportSettings();
+      // What the Export button on the settings page writes to the file.
+      const exported = JSON.stringify(await settingsManager.getSettings(), null, 2);
       await settingsManager.resetSettings();
       expect((await settingsManager.getSettings()).engineMode).toBe('classic');
 
@@ -364,27 +310,6 @@ describe('SettingsManager', () => {
     it('should reject invalid JSON during import', async () => {
       await expect(settingsManager.importSettings('invalid json'))
         .rejects.toThrow('Invalid settings format');
-    });
-  });
-
-  describe('site-specific settings', () => {
-    it('should get site settings', async () => {
-      await settingsManager.loadSettings();
-      
-      const siteSettings = await settingsManager.getSiteSettings('example.com');
-      
-      expect(siteSettings).toBeDefined();
-    });
-
-    it('should update site settings', async () => {
-      mockChrome.storage.sync.set.mockResolvedValue(undefined);
-      await settingsManager.loadSettings();
-      
-      await settingsManager.updateSiteSettings('example.com', {
-        autoTranslate: true
-      });
-
-      expect(mockChrome.storage.sync.set).toHaveBeenCalled();
     });
   });
 
@@ -431,22 +356,6 @@ describe('SettingsManager', () => {
       const stats = await settingsManager.getUsageStats();
 
       expect(stats).toEqual(mockUsage);
-    });
-
-    it('should clear usage history', async () => {
-      mockChrome.storage.local.get.mockResolvedValue({
-        'usage_2024-01-01': {},
-        'usage_2024-01-02': {},
-        'other_data': {}
-      });
-      mockChrome.storage.local.remove.mockResolvedValue(undefined);
-
-      await settingsManager.clearUsageHistory();
-
-      expect(mockChrome.storage.local.remove).toHaveBeenCalledWith([
-        'usage_2024-01-01',
-        'usage_2024-01-02'
-      ]);
     });
   });
 });
@@ -511,57 +420,6 @@ describe('ContextMenuManager', () => {
       // MV3 only routes an event to a dormant worker when the listener was
       // attached as the worker script was first evaluated.
       expect(mockChrome.contextMenus.onClicked.addListener).toHaveBeenCalled();
-    });
-  });
-
-  describe('menu management', () => {
-    it('should remove menu items', async () => {
-      mockChrome.contextMenus.remove.mockResolvedValue(undefined);
-
-      await contextMenuManager.removeMenuItem('test-item');
-
-      expect(mockChrome.contextMenus.remove).toHaveBeenCalledWith('test-item');
-    });
-
-    it('should update menu items', async () => {
-      mockChrome.contextMenus.update.mockResolvedValue(undefined);
-
-      await contextMenuManager.updateMenuItem('test-item', {
-        title: 'Updated Title'
-      });
-
-      expect(mockChrome.contextMenus.update).toHaveBeenCalledWith(
-        'test-item',
-        { title: 'Updated Title' }
-      );
-    });
-  });
-
-  describe('menu state updates', () => {
-    it('should update auto-translate menu state', async () => {
-      mockChrome.contextMenus.update.mockResolvedValue(undefined);
-
-      await contextMenuManager.updateAutoTranslateMenuState('example.com', true);
-
-      // Targets the item the background actually registers. It used to name
-      // 'toggle-auto-translate', which only ever existed in the competing
-      // menu definition that has since been removed.
-      expect(mockChrome.contextMenus.update).toHaveBeenCalledWith(
-        'auto-translate-site',
-        { title: 'Disable auto-translate for example.com' }
-      );
-    });
-
-    it('should set menu visibility', async () => {
-      contextMenuManager.register(sampleItem('test-item', 'Test'));
-      mockChrome.contextMenus.update.mockResolvedValue(undefined);
-
-      await contextMenuManager.setMenuItemsVisibility(false);
-
-      expect(mockChrome.contextMenus.update).toHaveBeenCalledWith(
-        expect.any(String),
-        { visible: false }
-      );
     });
   });
 });

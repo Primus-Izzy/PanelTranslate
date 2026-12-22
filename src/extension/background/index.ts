@@ -47,7 +47,6 @@ import { initializeAnalytics, trackEvent, trackError } from '@core/analytics';
 import { initializeErrorReporter, reportError } from '@core/error-reporting/error-reporter';
 import { payloadRecord, isImageSource } from '@core/message-payload';
 import { MessageRouter } from './message-router';
-import { SessionManager } from './session-manager';
 import { SettingsManager } from './settings-manager';
 import { ContextMenuManager } from './context-menu-manager';
 import { UsageLimiter, LimitReachedError } from './usage-limiter';
@@ -66,7 +65,6 @@ const REFERER_RULE_ID_SPAN = 1000;
 
 class BackgroundService {
   private messageRouter: MessageRouter;
-  private sessionManager: SessionManager;
   private settingsManager: SettingsManager;
   private contextMenuManager: ContextMenuManager;
   private translationEngine = createTranslationEngine();
@@ -75,7 +73,6 @@ class BackgroundService {
 
   constructor() {
     this.messageRouter = new MessageRouter();
-    this.sessionManager = new SessionManager();
     this.settingsManager = new SettingsManager();
     this.contextMenuManager = new ContextMenuManager();
 
@@ -148,10 +145,7 @@ class BackgroundService {
     this.messageRouter.register('TRANSLATE_TEXTS', this.handleTranslateTexts.bind(this));
     this.messageRouter.register('SETTINGS_UPDATE', this.handleSettingsUpdate.bind(this));
     this.messageRouter.register('GET_SETTINGS', this.handleGetSettings.bind(this));
-    this.messageRouter.register('SESSION_START', this.handleSessionStart.bind(this));
-    this.messageRouter.register('SESSION_END', this.handleSessionEnd.bind(this));
     this.messageRouter.register('GET_USAGE_STATS', this.handleGetUsageStats.bind(this));
-    this.messageRouter.register('CHECK_RATE_LIMIT', this.handleCheckRateLimit.bind(this));
     this.messageRouter.register('CLEAR_CACHE', this.handleClearCache.bind(this));
     this.messageRouter.register('RESET_SETTINGS', this.handleResetSettings.bind(this));
     this.messageRouter.register('IMPORT_SETTINGS', this.handleImportSettings.bind(this));
@@ -824,7 +818,6 @@ class BackgroundService {
       const response: TranslationCompleteMessage = {
         type: 'TRANSLATION_COMPLETE',
         payload: {
-          sessionId: sender.tab?.id ? this.sessionManager.getActiveSessionId(sender.tab.id) : '',
           imageId,
           translations,
           regions,
@@ -833,7 +826,6 @@ class BackgroundService {
       };
 
       await this.deliverToRequester(sender, response);
-      this.sessionManager.recordTranslations(sender.tab?.id ?? 0, translations.length);
       await this.settingsManager.incrementUsageCounter('translation');
       reservation.current?.release();
       trackEvent('image_translated', 'translation', engineMode, { value: translations.length });
@@ -916,24 +908,6 @@ class BackgroundService {
     const settings = await this.settingsManager.getSettings();
     const used = Number((await this.settingsManager.getUsageStats()).translations) || 0;
     return this.usageLimiter.acquire(settings.rateLimits, used);
-  }
-
-  /** Answers the content script's auto-translate pre-check without consuming a request. */
-  private async handleCheckRateLimit(): Promise<{
-    canProcess: boolean;
-    reason?: string;
-    limit?: string;
-    retryAfterMs?: number;
-  }> {
-    const settings = await this.settingsManager.getSettings();
-    const used = Number((await this.settingsManager.getUsageStats()).translations) || 0;
-    const result = this.usageLimiter.check(settings.rateLimits, used);
-    return {
-      canProcess: result.allowed,
-      reason: result.message,
-      limit: result.kind,
-      retryAfterMs: result.retryAfterMs,
-    };
   }
 
   /** Content scripts get tabs.sendMessage; extension pages (local mode) get runtime broadcast. */
@@ -1258,32 +1232,9 @@ class BackgroundService {
     return { success: true };
   }
 
-  private async handleSessionStart(
-    message: ExtensionMessage,
-    sender: chrome.runtime.MessageSender
-  ): Promise<void> {
-    if (sender.tab?.id && sender.tab.url) {
-      this.sessionManager.createSession(sender.tab.id, sender.tab.url);
-    }
-  }
-
-  private async handleSessionEnd(
-    message: ExtensionMessage,
-    sender: chrome.runtime.MessageSender
-  ): Promise<void> {
-    if (sender.tab?.id) {
-      this.sessionManager.endSession(sender.tab.id);
-    }
-  }
-
   private async handleGetUsageStats(): Promise<UsageSummary> {
     const daily = await this.settingsManager.getUsageStats();
-    return {
-      sessionsToday: this.sessionManager.getSessionCount(),
-      translationsToday: this.sessionManager.getTranslationCount(),
-      imagesTranslatedToday: Number(daily.translations) || 0,
-      processingQueue: 0,
-    };
+    return { imagesTranslatedToday: Number(daily.translations) || 0 };
   }
 
   private async handleClearCache(): Promise<{ success: boolean }> {

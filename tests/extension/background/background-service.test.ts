@@ -219,7 +219,6 @@ describe('background service', () => {
           'TRANSLATE_TEXTS',
           'SETTINGS_UPDATE',
           'GET_SETTINGS',
-          'CHECK_RATE_LIMIT',
           'RESET_SETTINGS',
           'IMPORT_SETTINGS',
           'SAVE_API_KEYS',
@@ -674,32 +673,6 @@ describe('background service', () => {
   });
 
   describe('usage limits and stats', () => {
-    it('CHECK_RATE_LIMIT allows work under the limit and blocks at the daily limit', async () => {
-      const loaded = await load();
-      expect((await send(loaded, { type: 'CHECK_RATE_LIMIT' })).canProcess).toBe(true);
-
-      await send(loaded, {
-        type: 'SETTINGS_UPDATE',
-        payload: {
-          settings: {
-            rateLimits: {
-              dailyLimit: 1,
-              monthlyLimit: 0,
-              requestsPerMinute: 0,
-              charactersPerDay: 0,
-            },
-          },
-        },
-      } as never);
-      const today = new Date().toISOString().split('T')[0];
-      local[`usage_${today}`] = { translations: 1, ocr: 0, api_calls: 0 };
-
-      const blocked = await send(loaded, { type: 'CHECK_RATE_LIMIT' });
-      expect(blocked.canProcess).toBe(false);
-      expect(blocked.limit).toBe('daily');
-      expect(blocked.reason).toMatch(/Daily limit of 1/);
-    });
-
     it('TRANSLATE_TEXTS reports LIMIT_REACHED instead of calling the provider', async () => {
       setKey('google', 'test-key');
       const loaded = await load();
@@ -707,12 +680,7 @@ describe('background service', () => {
         type: 'SETTINGS_UPDATE',
         payload: {
           settings: {
-            rateLimits: {
-              dailyLimit: 1,
-              monthlyLimit: 0,
-              requestsPerMinute: 0,
-              charactersPerDay: 0,
-            },
+            rateLimits: { dailyLimit: 1, requestsPerMinute: 0 },
           },
         },
       } as never);
@@ -755,8 +723,7 @@ describe('background service', () => {
       } as never);
 
       const stats = await send(loaded, { type: 'GET_USAGE_STATS' });
-      expect(stats.imagesTranslatedToday).toBe(1);
-      expect(stats).toMatchObject({ sessionsToday: 0, translationsToday: 0, processingQueue: 0 });
+      expect(stats).toEqual({ imagesTranslatedToday: 1 });
     });
   });
 
@@ -864,23 +831,6 @@ describe('background service', () => {
       await flush();
       expect(toTab('ERROR')).toHaveLength(1);
       expect(local).not.toHaveProperty('error_reports');
-    });
-  });
-
-  describe('sessions', () => {
-    it('SESSION_START and SESSION_END track sessions per tab', async () => {
-      const loaded = await load();
-      await send(loaded, { type: 'SESSION_START' });
-      expect((await send(loaded, { type: 'GET_USAGE_STATS' })).sessionsToday).toBe(1);
-
-      await send(loaded, { type: 'SESSION_END' });
-      expect(loaded.service.sessionManager.getSession(7)).toBeUndefined();
-    });
-
-    it('ignores SESSION_START from a sender without a tab', async () => {
-      const loaded = await load();
-      await send(loaded, { type: 'SESSION_START' }, {});
-      expect((await send(loaded, { type: 'GET_USAGE_STATS' })).sessionsToday).toBe(0);
     });
   });
 
@@ -1054,7 +1004,7 @@ describe('background service', () => {
       });
     });
 
-    it('counts the image toward today usage and the session total', async () => {
+    it('counts the image toward today usage', async () => {
       setKey('google', 'test-key');
       ocrReply = ocrRegions('a', 'b');
       const loaded = await load();
@@ -1062,7 +1012,6 @@ describe('background service', () => {
       await flush();
       const stats = await send(loaded, { type: 'GET_USAGE_STATS' });
       expect(stats.imagesTranslatedToday).toBe(1);
-      expect(stats.translationsToday).toBe(2);
     });
 
     it('drops regions whose translation failed and keeps the rest', async () => {
@@ -1163,12 +1112,7 @@ describe('background service', () => {
         type: 'SETTINGS_UPDATE',
         payload: {
           settings: {
-            rateLimits: {
-              dailyLimit: 1,
-              monthlyLimit: 0,
-              requestsPerMinute: 0,
-              charactersPerDay: 0,
-            },
+            rateLimits: { dailyLimit: 1, requestsPerMinute: 0 },
           },
         },
       } as never);

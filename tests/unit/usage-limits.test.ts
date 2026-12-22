@@ -4,7 +4,6 @@ import {
   normalizeLimit,
 } from '@extension/background/usage-limiter';
 import { SettingsManager } from '@extension/background/settings-manager';
-import { AutoTranslateManager, UsageLimitError } from '@extension/content/auto-translate-manager';
 
 const limits = (dailyLimit: number | undefined, requestsPerMinute: number | undefined) => ({
   dailyLimit,
@@ -124,77 +123,5 @@ describe('SettingsManager limit validation', () => {
     }
     expect(validate({ preferredProvider: 'test' }).preferredProvider).toBeUndefined();
     expect(validate({ preferredProvider: 'evil' }).preferredProvider).toBeUndefined();
-  });
-});
-
-describe('AutoTranslateManager usage limit', () => {
-  const sendMessage = chrome.runtime.sendMessage as jest.Mock;
-  let img: HTMLImageElement;
-
-  beforeEach(() => {
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    img = document.createElement('img');
-    sendMessage.mockReset();
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('does not retry a limit error, clears the queue and stops queueing', async () => {
-    sendMessage.mockImplementation((_message, callback) =>
-      callback({
-        canProcess: false,
-        reason: 'Daily limit of 1 images reached.',
-        retryAfterMs: 60_000,
-      })
-    );
-    const manager = new AutoTranslateManager();
-    const events: Event[] = [];
-    document.addEventListener('paneltranslate:processing-error', (e) => events.push(e));
-
-    const internals = manager as unknown as {
-      isEnabled: boolean;
-      processImage(i: HTMLImageElement): Promise<void>;
-      handleProcessingError(i: HTMLImageElement, e: unknown): void;
-      retryAttempts: Map<HTMLImageElement, number>;
-    };
-    internals.isEnabled = true;
-
-    const error = await internals.processImage(img).catch((e) => e);
-    expect(error).toBeInstanceOf(UsageLimitError);
-
-    const other = document.createElement('img');
-    manager.addImageToQueue(other);
-    internals.handleProcessingError(img, error);
-
-    expect(internals.retryAttempts.size).toBe(0);
-    expect(manager.getQueueStatus().queueLength).toBe(0);
-    expect(events).toHaveLength(1);
-
-    // While the limit is in force nothing new is queued.
-    manager.addImageToQueue(document.createElement('img'));
-    expect(manager.getQueueStatus().queueLength).toBe(0);
-  });
-
-  it('still retries ordinary failures', () => {
-    const manager = new AutoTranslateManager();
-    const internals = manager as unknown as {
-      isEnabled: boolean;
-      handleProcessingError(i: HTMLImageElement, e: unknown): void;
-      retryAttempts: Map<HTMLImageElement, number>;
-    };
-    internals.isEnabled = true;
-    internals.handleProcessingError(img, new Error('boom'));
-    expect(internals.retryAttempts.get(img)).toBe(1);
-    manager.clearQueue();
-  });
-
-  it('lets work through when the background gives no answer', async () => {
-    sendMessage.mockImplementation((_message, callback) => callback(undefined));
-    const manager = new AutoTranslateManager();
-    const internals = manager as unknown as { processImage(i: HTMLImageElement): Promise<void> };
-    await expect(internals.processImage(img)).resolves.toBeUndefined();
   });
 });

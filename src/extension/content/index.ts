@@ -14,7 +14,6 @@ import { payloadRecord } from '@core/message-payload';
 import { createOverlayRenderer } from '@core/overlay';
 import { ImageDetector, pictureKey } from './image-detector';
 import { PageScanner } from './page-scanner';
-import { AutoTranslateManager } from './auto-translate-manager';
 import { UIController } from './ui-controller';
 
 const IMAGE_ID = 'data-paneltranslate-id';
@@ -23,10 +22,8 @@ class ContentScript {
   private overlayRenderer = createOverlayRenderer();
   private imageDetector = new ImageDetector();
   private pageScanner = new PageScanner();
-  private autoTranslateManager = new AutoTranslateManager();
   private uiController = new UIController();
 
-  private sessionId: string = '';
   /** Whether this page translates its images as they load. */
   private isAutoTranslateEnabled = false;
   /** Whether the site was on the auto-translate list in the last settings we saw. */
@@ -563,15 +560,12 @@ class ContentScript {
         await this.translateImage(img, undefined, { auto: true });
       }
     }
-
-    this.autoTranslateManager.setEnabled(true);
   }
 
   private stopAutoTranslate(): void {
     console.log('Stopping auto-translate mode');
 
     this.imageDetector.stopMonitoring();
-    this.autoTranslateManager.setEnabled(false);
   }
 
   private async handleNewImage(img: HTMLImageElement): Promise<void> {

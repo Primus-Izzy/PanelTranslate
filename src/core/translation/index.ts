@@ -1,5 +1,5 @@
 import { Translation, TranslationOptions, Language, TranslationProvider } from '../types';
-import { costOptimizer } from '../cost-optimizer';
+import { TranslationCache } from './cache';
 
 export interface TranslationEngine {
   translate(
@@ -31,17 +31,6 @@ export interface TranslationProviderInterface {
   detectLanguage(text: string): Promise<Language>;
   getSupportedLanguages(): Language[];
   isAvailable(): Promise<boolean>;
-  getRateLimit(): RateLimitInfo;
-}
-
-interface RateLimitInfo {
-  requestsPerMinute: number;
-  charactersPerDay: number;
-  currentUsage: {
-    requests: number;
-    characters: number;
-  };
-  resetTime: Date;
 }
 
 /**
@@ -79,7 +68,6 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
   private apiKey: string;
   private baseURL = 'https://translation.googleapis.com/language/translate/v2';
   private detectURL = 'https://translation.googleapis.com/language/translate/v2/detect';
-  private rateLimit: RateLimitInfo;
   private availabilityChecked = false;
   private cachedAvailability = true;
 
@@ -90,12 +78,6 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
       this.baseURL = baseURL.replace(/\/$/, '');
       this.detectURL = `${this.baseURL}/detect`;
     }
-    this.rateLimit = {
-      requestsPerMinute: 100,
-      charactersPerDay: 1_000_000,
-      currentUsage: { requests: 0, characters: 0 },
-      resetTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    };
   }
 
   async translate(text: string, from: Language, to: Language): Promise<Translation> {
@@ -122,8 +104,6 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
       if (!translationData) {
         throw new Error('Google Translate response malformed');
       }
-
-      this.updateRateLimit(text.length, 1);
 
       return {
         id: `google_${Date.now()}`,
@@ -296,15 +276,6 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
     this.availabilityChecked = this.cachedAvailability;
     return this.cachedAvailability;
   }
-
-  getRateLimit(): RateLimitInfo {
-    return this.rateLimit;
-  }
-
-  private updateRateLimit(characters: number, requests: number): void {
-    this.rateLimit.currentUsage.characters += characters;
-    this.rateLimit.currentUsage.requests += requests;
-  }
 }
 
 /**
@@ -331,20 +302,12 @@ export function buildDeepLParams(text: string, from: Language, to: Language): UR
 export class DeepLProvider implements TranslationProviderInterface {
   private apiKey: string;
   private baseURL: string;
-  private rateLimit: RateLimitInfo;
   private availabilityChecked = false;
   private cachedAvailability = true;
 
   constructor(apiKey: string, isPro = false) {
     this.apiKey = apiKey;
     this.baseURL = isPro ? 'https://api.deepl.com/v2' : 'https://api-free.deepl.com/v2';
-
-    this.rateLimit = {
-      requestsPerMinute: 50,
-      charactersPerDay: isPro ? 1_000_000 : 500_000,
-      currentUsage: { requests: 0, characters: 0 },
-      resetTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    };
   }
 
   async translate(text: string, from: Language, to: Language): Promise<Translation> {
@@ -369,8 +332,6 @@ export class DeepLProvider implements TranslationProviderInterface {
       if (!translationData) {
         throw new Error('DeepL response malformed');
       }
-
-      this.updateRateLimit(text.length, 1);
 
       return {
         id: `deepl_${Date.now()}`,
@@ -476,21 +437,13 @@ export class DeepLProvider implements TranslationProviderInterface {
     this.availabilityChecked = this.cachedAvailability;
     return this.cachedAvailability;
   }
-
-  getRateLimit(): RateLimitInfo {
-    return this.rateLimit;
-  }
-
-  private updateRateLimit(characters: number, requests: number): void {
-    this.rateLimit.currentUsage.characters += characters;
-    this.rateLimit.currentUsage.requests += requests;
-  }
 }
 
 export class TranslationEngineImpl implements TranslationEngine {
   private providers = new Map<TranslationProvider, TranslationProviderInterface>();
   private currentProvider: TranslationProvider = 'google';
   private fallbackOrder: TranslationProvider[] = [];
+  private cache = new TranslationCache();
 
   addProvider(type: TranslationProvider, provider: TranslationProviderInterface): void {
     this.providers.set(type, provider);
@@ -529,11 +482,11 @@ export class TranslationEngineImpl implements TranslationEngine {
   }
 
   clearCache(): void {
-    costOptimizer.clearCache();
+    this.cache.clear();
   }
 
   setCacheEnabled(enabled: boolean): void {
-    costOptimizer.setCacheEnabled(enabled);
+    this.cache.setEnabled(enabled);
   }
 
   async translate(
@@ -553,15 +506,13 @@ export class TranslationEngineImpl implements TranslationEngine {
     options: TranslationOptions | undefined,
     checks: Map<TranslationProvider, Promise<boolean>>
   ): Promise<Translation> {
-    // Cache lookups come FIRST: a repeated text must return its cached
-    // translation, not trip the duplicate-skip guard below.
-    const cachedTranslation = costOptimizer.getCachedTranslation(text, from, to);
-    if (cachedTranslation) {
-      return cachedTranslation;
+    if (!text.trim()) {
+      throw new Error('There is no text to translate');
     }
 
-    if (!costOptimizer.shouldTranslate(text, from, to)) {
-      throw new Error('Translation skipped due to cost optimization');
+    const cachedTranslation = this.cache.get(text, from, to);
+    if (cachedTranslation) {
+      return cachedTranslation;
     }
 
     const providersToTry = this.buildProviderPriority(options?.fallbackProviders);
@@ -585,12 +536,7 @@ export class TranslationEngineImpl implements TranslationEngine {
         }
 
         const translation = await provider.translate(text, from, to);
-
-        if (providerType === 'google' || providerType === 'deepl') {
-          costOptimizer.trackUsage(text, providerType);
-        }
-
-        costOptimizer.cacheTranslation(text, translation, from, to);
+        this.cache.set(text, from, to, translation);
         return translation;
       } catch (error) {
         lastError = error;
@@ -710,10 +656,6 @@ export class TranslationEngineImpl implements TranslationEngine {
     if (/[\u0400-\u04ff]/.test(text)) return 'ru';
     if (/[a-zA-Z]/.test(text)) return 'en';
     return 'auto';
-  }
-
-  getCacheSize(): number {
-    return costOptimizer.getCacheSize();
   }
 }
 

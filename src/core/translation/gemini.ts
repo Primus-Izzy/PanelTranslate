@@ -309,15 +309,6 @@ export class GeminiProvider implements TranslationProviderInterface {
     this.availabilityChecked = check.ok;
     return this.cachedAvailability;
   }
-
-  getRateLimit() {
-    return {
-      requestsPerMinute: 15,
-      charactersPerDay: 1_000_000,
-      currentUsage: { requests: 0, characters: 0 },
-      resetTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    };
-  }
 }
 
 /** Deterministic provider for automated tests: translation is `[<lang>] <text>`. */
@@ -344,14 +335,5 @@ export class PassthroughProvider implements TranslationProviderInterface {
 
   async isAvailable(): Promise<boolean> {
     return true;
-  }
-
-  getRateLimit() {
-    return {
-      requestsPerMinute: 1000,
-      charactersPerDay: 1_000_000,
-      currentUsage: { requests: 0, characters: 0 },
-      resetTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    };
   }
 }

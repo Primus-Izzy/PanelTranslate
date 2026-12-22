@@ -1,4 +1,4 @@
-import { UserSettings, RateLimitSettings, PrivacySettings, SessionSettings } from '@core/types';
+import { UserSettings, RateLimitSettings, PrivacySettings } from '@core/types';
 import { DEFAULT_ANTHROPIC_MODEL, isRetiredAnthropicModel } from '@core/translation/anthropic';
 // Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,9 +29,15 @@ export class SettingsManager {
         ...defaultSettings,
         ...(storedSettings as Partial<UserSettings>),
       } as UserSettings;
-      // Shortcuts used to be saved here but never did anything (Chrome owns
-      // them); drop any stored copy so it is not written back.
-      delete (this.settings as unknown as Record<string, unknown>).keyboardShortcuts;
+      // Earlier versions also saved settings that never did anything. Drop any
+      // stored copy so it is not written back.
+      const saved = this.settings as unknown as Record<string, unknown>;
+      delete saved.keyboardShortcuts;
+      delete saved.siteSpecificSettings;
+      delete saved.performance;
+      const savedLimits = saved.rateLimits as Record<string, unknown> | undefined;
+      delete savedLimits?.monthlyLimit;
+      delete savedLimits?.charactersPerDay;
 
       await this.applyOneTimeMigrations();
       await this.replaceRetiredModels();
@@ -95,11 +101,6 @@ export class SettingsManager {
     }
   }
 
-  async exportSettings(): Promise<string> {
-    const settings = await this.getSettings();
-    return JSON.stringify(settings, null, 2);
-  }
-
   async importSettings(settingsJson: string): Promise<void> {
     try {
       const importedSettings = JSON.parse(settingsJson) as Partial<UserSettings>;
@@ -113,29 +114,6 @@ export class SettingsManager {
       console.error('Failed to import settings:', error);
       throw new Error('Invalid settings format');
     }
-  }
-
-  async getSiteSettings(hostname: string): Promise<Partial<SessionSettings>> {
-    const settings = await this.getSettings();
-    const siteSettings = settings.siteSpecificSettings || {};
-    return siteSettings[hostname] || {};
-  }
-
-  async updateSiteSettings(
-    hostname: string,
-    siteSettings: Partial<SessionSettings>
-  ): Promise<void> {
-    const settings = await this.getSettings();
-    const allSiteSettings = settings.siteSpecificSettings || {};
-
-    allSiteSettings[hostname] = {
-      ...allSiteSettings[hostname],
-      ...siteSettings,
-    };
-
-    await this.updateSettings({
-      siteSpecificSettings: allSiteSettings,
-    });
   }
 
   /**
@@ -201,9 +179,7 @@ export class SettingsManager {
   private getDefaultSettings(): UserSettings {
     const defaultRateLimits: RateLimitSettings = {
       dailyLimit: 100,
-      monthlyLimit: 3000,
       requestsPerMinute: 10,
-      charactersPerDay: 50000,
     };
 
     const defaultPrivacySettings: PrivacySettings = {
@@ -233,26 +209,6 @@ export class SettingsManager {
       rateLimits: defaultRateLimits,
       privacySettings: defaultPrivacySettings,
       autoTranslateSites: [],
-      siteSpecificSettings: {},
-      performance: {
-        session: {
-          ocrAccuracy: 0,
-          translationTime: 0,
-          renderingTime: 0,
-          totalProcessingTime: 0,
-          memoryUsage: 0,
-          cacheHitRate: 0,
-        },
-        overall: {
-          ocrAccuracy: 0,
-          translationTime: 0,
-          renderingTime: 0,
-          totalProcessingTime: 0,
-          memoryUsage: 0,
-          cacheHitRate: 0,
-        },
-        lastUpdated: new Date(),
-      },
     };
   }
 
@@ -308,9 +264,7 @@ export class SettingsManager {
           : Math.max(0, Math.floor(Number(value)) || 0);
       validated.rateLimits = {
         dailyLimit: limitOrDefault(settings.rateLimits.dailyLimit, 100),
-        monthlyLimit: Math.max(0, settings.rateLimits.monthlyLimit || 3000),
         requestsPerMinute: limitOrDefault(settings.rateLimits.requestsPerMinute, 10),
-        charactersPerDay: Math.max(0, settings.rateLimits.charactersPerDay || 50000),
       };
     }
 
@@ -332,41 +286,6 @@ export class SettingsManager {
     }
 
     return validated;
-  }
-
-  async migrateSettings(oldVersion: string, newVersion: string): Promise<void> {
-    console.log(`Migrating settings from ${oldVersion} to ${newVersion}`);
-
-    const settings = await this.getSettings();
-
-    // Add migration logic here for future versions
-    if (oldVersion < '1.0.0') {
-      // Example migration: add new default settings
-      if (!settings.performance) {
-        settings.performance = {
-          session: {
-            ocrAccuracy: 0,
-            translationTime: 0,
-            renderingTime: 0,
-            totalProcessingTime: 0,
-            memoryUsage: 0,
-            cacheHitRate: 0,
-          },
-          overall: {
-            ocrAccuracy: 0,
-            translationTime: 0,
-            renderingTime: 0,
-            totalProcessingTime: 0,
-            memoryUsage: 0,
-            cacheHitRate: 0,
-          },
-          lastUpdated: new Date(),
-        };
-      }
-    }
-
-    await this.updateSettings(settings);
-    console.log('Settings migration completed');
   }
 
   // Usage tracking
@@ -417,18 +336,6 @@ export class SettingsManager {
     } catch (error) {
       console.error('Failed to get usage stats:', error);
       return { translations: 0, ocr: 0, api_calls: 0 };
-    }
-  }
-
-  async clearUsageHistory(): Promise<void> {
-    try {
-      const allKeys = await chrome.storage.local.get();
-      const usageKeys = Object.keys(allKeys).filter((key) => key.startsWith('usage_'));
-
-      await chrome.storage.local.remove(usageKeys);
-      console.log(`Cleared ${usageKeys.length} usage history entries`);
-    } catch (error) {
-      console.error('Failed to clear usage history:', error);
     }
   }
 }

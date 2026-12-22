@@ -97,7 +97,6 @@ describe('content script', () => {
       type: 'TRANSLATION_COMPLETE',
       payload: {
         imageId,
-        sessionId: '',
         translations: Array.from({ length: count }, (_, i) => translation(`r${i}`)),
         regions: Array.from({ length: count }, (_, i) => region(`r${i}`)),
       },

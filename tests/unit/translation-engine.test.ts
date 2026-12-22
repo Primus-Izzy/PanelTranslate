@@ -27,14 +27,6 @@ function makeProvider(
     async isAvailable() {
       return behavior !== 'unavailable';
     },
-    getRateLimit() {
-      return {
-        requestsPerMinute: 10,
-        charactersPerDay: 1000,
-        currentUsage: { requests: 0, characters: 0 },
-        resetTime: new Date(),
-      };
-    },
   };
 }
 

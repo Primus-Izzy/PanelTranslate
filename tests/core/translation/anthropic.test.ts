@@ -329,8 +329,5 @@ describe('AnthropicProvider', () => {
     const provider = new AnthropicProvider('test-key');
     expect(await provider.detectLanguage()).toBe('auto');
     expect(provider.getSupportedLanguages()).toEqual(expect.arrayContaining(['en', 'ja', 'ko']));
-    const limit = provider.getRateLimit();
-    expect(limit.requestsPerMinute).toBe(50);
-    expect(limit.resetTime.getTime()).toBeGreaterThan(Date.now());
   });
 });

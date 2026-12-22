@@ -213,7 +213,6 @@ describe('GeminiProvider', () => {
     const provider = new GeminiProvider('test-key');
     expect(await provider.detectLanguage()).toBe('auto');
     expect(provider.getSupportedLanguages()).toContain('en');
-    expect(provider.getRateLimit().requestsPerMinute).toBe(15);
   });
 });
 
@@ -226,6 +225,5 @@ describe('PassthroughProvider', () => {
     expect(await provider.detectLanguage()).toBe('en');
     expect(await provider.isAvailable()).toBe(true);
     expect(provider.getSupportedLanguages()).toEqual(['en', 'ja', 'ko', 'zh']);
-    expect(provider.getRateLimit().requestsPerMinute).toBe(1000);
   });
 });

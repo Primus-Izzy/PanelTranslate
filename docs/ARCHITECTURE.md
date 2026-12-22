@@ -188,17 +188,3 @@ These keys in `chrome.storage.local` exist for the browser tests:
 | `pt_lang_path`       | Where to download the language data from.                                             |
 | `pt_ocr_languages`   | Which languages Tesseract reads, such as `eng`.                                       |
 | `pt_google_endpoint` | Another address for Google Translate.                                                 |
-
-## Code that nothing uses
-
-The first version was planned larger than it was built, and parts of that plan are still in the source.
-Nothing calls them, or nothing reads what they work out, so changing them changes nothing for a reader:
-
-- the queue in `auto-translate-manager.ts`, with the `CHECK_RATE_LIMIT` message it sends;
-- the sessions in `session-manager.ts`, with `SESSION_START` and `SESSION_END`, which nothing sends;
-- the request queue, the costs and the tips in `cost-optimizer.ts` (its cache is in use);
-- settings per site, `migrateSettings` and `exportSettings` in `settings-manager.ts`, and the settings
-  `monthlyLimit`, `charactersPerDay`, `siteSpecificSettings` and `performance`;
-- the ways of finding images in `page-scanner.ts` other than `getAllImages`;
-- reading, exporting and filing reports in `error-reporter.ts`, and changing menu items in
-  `context-menu-manager.ts`.

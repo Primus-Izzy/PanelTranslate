@@ -300,9 +300,7 @@ class OptionsApp {
     // Rate limits
     if (this.settings.rateLimits) {
       this.setInputValue('dailyLimit', this.settings.rateLimits.dailyLimit);
-      this.setInputValue('monthlyLimit', this.settings.rateLimits.monthlyLimit);
       this.setInputValue('requestsPerMinute', this.settings.rateLimits.requestsPerMinute);
-      this.setInputValue('charactersPerDay', this.settings.rateLimits.charactersPerDay);
     }
 
     // Privacy settings
@@ -624,9 +622,7 @@ class OptionsApp {
     // Rate limits
     settings.rateLimits = {
       dailyLimit: getNumber('dailyLimit', 0),
-      monthlyLimit: getNumber('monthlyLimit', 0),
       requestsPerMinute: getNumber('requestsPerMinute', 0),
-      charactersPerDay: getNumber('charactersPerDay', 0),
     };
 
     // Privacy settings
@@ -668,11 +664,9 @@ class OptionsApp {
     }
   }
 
-  private async handleExportSettings(): Promise<void> {
+  private handleExportSettings(): void {
     try {
-      const response = await this.sendMessage<{ data?: string }>({ type: 'EXPORT_SETTINGS' });
-      const settingsJson = response?.data ?? JSON.stringify(this.settings, null, 2);
-
+      const settingsJson = JSON.stringify(this.settings, null, 2);
       const blob = new Blob([settingsJson], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
 
@@ -953,9 +947,7 @@ class OptionsApp {
       },
       rateLimits: {
         dailyLimit: 100,
-        monthlyLimit: 3000,
         requestsPerMinute: 10,
-        charactersPerDay: 50000,
       },
       privacySettings: {
         saveTranslationHistory: false,

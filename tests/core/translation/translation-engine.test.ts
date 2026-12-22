@@ -4,7 +4,6 @@
   DeepLProvider,
   TranslationProviderInterface,
 } from '@core/translation';
-import { costOptimizer } from '@core/cost-optimizer';
 import { Translation, Language } from '@core/types';
 
 const mockFetch = global.fetch as jest.Mock;
@@ -23,16 +22,6 @@ const withNodeEnv = async (value: string, fn: () => Promise<void>) => {
   }
 };
 
-const resetCostOptimizer = () => {
-  const optimizer = costOptimizer as any;
-  if (optimizer.textCache?.clear) {
-    optimizer.textCache.clear();
-  }
-  optimizer.requestQueue = [];
-  optimizer.isProcessingQueue = false;
-  costOptimizer.resetDailyMetrics();
-};
-
 const createMockProvider = (
   name: Translation['provider'],
 ): jest.Mocked<TranslationProviderInterface> => {
@@ -49,12 +38,6 @@ const createMockProvider = (
     detectLanguage: jest.fn(async () => 'ja'),
     getSupportedLanguages: jest.fn(() => ['en', 'ja']),
     isAvailable: jest.fn(async () => true),
-    getRateLimit: jest.fn(() => ({
-      requestsPerMinute: 60,
-      charactersPerDay: 100000,
-      currentUsage: { requests: 0, characters: 0 },
-      resetTime: new Date(),
-    })),
   };
 
   return mock as jest.Mocked<TranslationProviderInterface>;
@@ -318,7 +301,6 @@ describe('TranslationEngineImpl', () => {
     engine.addProvider('deepl', deeplProvider);
     engine.setProvider('google');
 
-    resetCostOptimizer();
     jest.clearAllMocks();
   });
 
@@ -451,6 +433,15 @@ describe('TranslationEngineImpl', () => {
       expect(results[1].confidence).toBe(0);
       expect(results[2].translatedText).toBe('Done');
     });
+
+    it('does not send blank text to a provider, but does send a single character', async () => {
+      const results = await engine.translateBatch(['', '  \n ', 'あ'], 'ja', 'en');
+
+      expect(results.map((result) => Boolean(result.failed))).toEqual([true, true, false]);
+      expect(googleProvider.translate).toHaveBeenCalledTimes(1);
+      expect(googleProvider.translate).toHaveBeenCalledWith('あ', 'ja', 'en');
+      expect(deeplProvider.translate).not.toHaveBeenCalled();
+    });
   });
 
   describe('detectLanguage', () => {
@@ -486,39 +477,15 @@ describe('TranslationEngineImpl', () => {
       await engine.translate('cache', 'en', 'ja');
       engine.clearCache();
 
-      expect(engine.getCacheSize()).toBe(0);
-
-      // and the provider is asked again, rather than some other copy answering
       await engine.translate('cache', 'en', 'ja');
       expect(googleProvider.translate).toHaveBeenCalledTimes(2);
     });
 
     it('asks the provider every time while the cache is off', async () => {
       engine.setCacheEnabled(false);
-      try {
-        await engine.translate('again', 'en', 'ja');
-        await engine.translate('again', 'en', 'ja');
-        expect(googleProvider.translate).toHaveBeenCalledTimes(2);
-      } finally {
-        engine.setCacheEnabled(true);
-      }
-    });
-
-    it('should limit cache size', async () => {
-      googleProvider.translate.mockImplementation(async (text: string) => ({
-        id: `google-${text}`,
-        originalText: text,
-        translatedText: `translated-${text}`,
-        confidence: 0.9,
-        provider: 'google',
-        detectedLanguage: 'en',
-        processingTime: 2,
-      }));
-
-      const texts = Array.from({ length: 1200 }, (_, i) => `text-${i}`);
-      await Promise.all(texts.map((text) => engine.translate(text, 'en', 'ja')));
-
-      expect(engine.getCacheSize()).toBeLessThanOrEqual(1000);
+      await engine.translate('again', 'en', 'ja');
+      await engine.translate('again', 'en', 'ja');
+      expect(googleProvider.translate).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -565,8 +532,6 @@ describe('Translation Integration Tests', () => {
 
     engine.addProvider('google', googleProvider);
     engine.setProvider('google');
-
-    resetCostOptimizer();
   });
 
   it('should handle complete translation workflow', async () => {
@@ -635,7 +600,6 @@ describe('TranslationEngineImpl provider configuration', () => {
 
   beforeEach(() => {
     engine = new TranslationEngineImpl();
-    resetCostOptimizer();
   });
 
   it('throws when no providers are configured', async () => {

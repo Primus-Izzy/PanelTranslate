@@ -444,7 +444,6 @@ describe('local file page', () => {
         type: 'TRANSLATION_COMPLETE',
         payload: {
           imageId,
-          sessionId: '',
           regions: [region('a', 'こんにちは')],
           translations: [{ id: 'a', translatedText: 'Hello' }],
         },

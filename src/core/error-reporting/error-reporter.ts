@@ -1,15 +1,9 @@
 // Error reporting system for PanelTranslate
-import { trackError, getAnalytics } from '../analytics';
+import { trackError } from '../analytics';
 import { UserSettings } from '../types';
 // Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StorageItems = Record<string, any>;
-
-/** Per-report privacy choices, overriding the configured defaults. */
-export interface PrivacyOverrides {
-  includeSystemInfo?: boolean;
-  includeUserData?: boolean;
-}
 
 export interface ErrorReport {
   id: string;
@@ -29,8 +23,6 @@ export interface ErrorReport {
   };
   metadata: {
     sessionId: string;
-    userId?: string;
-    reproductionSteps?: string[];
     additionalInfo?: Record<string, unknown>;
   };
   severity: 'low' | 'medium' | 'high' | 'critical';
@@ -49,8 +41,7 @@ export interface ErrorReportingConfig {
 
 export class ErrorReporter {
   private config: ErrorReportingConfig;
-  private reports: Map<string, ErrorReport> = new Map();
-  private reportCounts: Map<string, number> = new Map();
+  private reportCount = 0;
   private lastReportTime: Map<string, number> = new Map();
   private sessionId: string;
 
@@ -91,31 +82,17 @@ export class ErrorReporter {
       const error = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
       this.captureError(error, 'global', 'unhandled_promise_rejection');
     }) as never);
-
-    // Extension-specific error handler
-    if (typeof chrome !== 'undefined' && chrome.runtime) {
-      chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
-        if (message.type === 'error_report') {
-          this.handleRemoteError(message.data);
-        }
-      });
-    }
   }
 
   public async captureError(
     error: Error,
     component: string,
     action: string,
-    additionalInfo?: Record<string, unknown>,
-    privacy?: PrivacyOverrides,
-    categoryOverride?: ErrorReport['category']
+    additionalInfo?: Record<string, unknown>
   ): Promise<string> {
     if (!this.config.enabled) {
       return '';
     }
-
-    const includeSystemInfo = privacy?.includeSystemInfo ?? this.config.includeSystemInfo;
-    const includeUserData = privacy?.includeUserData ?? this.config.includeUserData;
 
     // Rate limiting
     const errorKey = `${error.name}:${component}:${action}`;
@@ -127,14 +104,14 @@ export class ErrorReporter {
     }
 
     // Session limits
-    if (this.reports.size >= this.config.maxReportsPerSession) {
+    if (this.reportCount >= this.config.maxReportsPerSession) {
       console.warn('Error reporting limit reached for this session');
       return '';
     }
 
     const reportId = this.generateReportId();
     const severity = this.determineSeverity(error, component);
-    const category = categoryOverride ?? this.categorizeError(error, component);
+    const category = this.categorizeError(error, component);
 
     const report: ErrorReport = {
       id: reportId,
@@ -147,13 +124,10 @@ export class ErrorReporter {
       context: {
         component,
         action,
-        // Per-report choices win over the configured defaults. The report
-        // dialog offers these as checkboxes, and before this they were read
-        // from the form and thrown away, so unticking them changed nothing.
-        userAgent: includeSystemInfo ? navigator.userAgent : '[withheld]',
-        extensionVersion: includeSystemInfo ? this.getExtensionVersion() : '[withheld]',
-        url: includeSystemInfo ? globalThis.location?.href : undefined,
-        settings: includeUserData ? await this.getSanitizedSettings() : undefined,
+        userAgent: this.config.includeSystemInfo ? navigator.userAgent : '[withheld]',
+        extensionVersion: this.config.includeSystemInfo ? this.getExtensionVersion() : '[withheld]',
+        url: this.config.includeSystemInfo ? globalThis.location?.href : undefined,
+        settings: this.config.includeUserData ? await this.getSanitizedSettings() : undefined,
       },
       metadata: {
         sessionId: this.sessionId,
@@ -164,9 +138,7 @@ export class ErrorReporter {
       resolved: false,
     };
 
-    // Store report
-    this.reports.set(reportId, report);
-    this.reportCounts.set(errorKey, (this.reportCounts.get(errorKey) || 0) + 1);
+    this.reportCount += 1;
     this.lastReportTime.set(errorKey, now);
 
     // Track in analytics
@@ -176,17 +148,10 @@ export class ErrorReporter {
       category,
     });
 
-    // Auto-report if enabled
     if (this.config.autoReport) {
-      this.submitReport(reportId).catch(console.error);
+      void this.storeReport(report);
     }
-    // No user-facing notification is raised from here. This module used to
-    // inject its own error box into the page for critical errors, carrying a
-    // "Send Report" button that called submitReport() and then told the user
-    // "Error report sent" when submitReport only writes to local storage.
-    // It also rendered unstyled, because its CSS was never loaded by anything.
-    // The content script already owns a styled error surface
-    // (UIController.showError, .paneltranslate-error in content.css).
+    // What the reader sees of an error is up to the content script (UIController.showError).
 
     console.error(`[PanelTranslate Error] ${component}:${action}`, error, { reportId });
 
@@ -273,56 +238,8 @@ export class ErrorReporter {
     }
   }
 
-  /** An error_report message from another extension context; every field is checked before use. */
-  private handleRemoteError(errorData: unknown): void {
-    const data =
-      errorData !== null && typeof errorData === 'object'
-        ? (errorData as Record<string, unknown>)
-        : {};
-    const text = (value: unknown, fallback: string): string =>
-      typeof value === 'string' && value ? value : fallback;
-
-    const error = new Error(text(data.message, 'Unknown error'));
-    error.name = text(data.name, 'Error');
-    if (typeof data.stack === 'string') {
-      error.stack = data.stack;
-    }
-    const metadata =
-      data.metadata !== null && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
-        ? (data.metadata as Record<string, unknown>)
-        : undefined;
-
-    this.captureError(
-      error,
-      text(data.component, 'unknown'),
-      text(data.action, 'unknown'),
-      metadata
-    );
-  }
-
   /** Keep a report on this device. There is no server to send it to. */
-  public async submitReport(reportId: string): Promise<boolean> {
-    const report = this.reports.get(reportId);
-    if (!report) {
-      return false;
-    }
-
-    try {
-      await this.storeReportLocally(report);
-
-      // Mark as submitted
-      report.resolved = true;
-      this.reports.set(reportId, report);
-
-      console.log('Error report submitted:', reportId, report);
-      return true;
-    } catch (error) {
-      console.error('Failed to submit error report:', error);
-      return false;
-    }
-  }
-
-  private async storeReportLocally(report: ErrorReport): Promise<void> {
+  private async storeReport(report: ErrorReport): Promise<void> {
     try {
       const result = await chrome.storage.local.get<StorageItems>('error_reports');
       const reports = result.error_reports || [];
@@ -339,59 +256,8 @@ export class ErrorReporter {
     }
   }
 
-  public getReports(): ErrorReport[] {
-    return Array.from(this.reports.values());
-  }
-
-  public getReport(reportId: string): ErrorReport | undefined {
-    return this.reports.get(reportId);
-  }
-
-  public clearReports(): void {
-    this.reports.clear();
-    this.reportCounts.clear();
-    this.lastReportTime.clear();
-  }
-
   public updateConfig(config: Partial<ErrorReportingConfig>): void {
     this.config = { ...this.config, ...config };
-  }
-
-  public async exportReports(): Promise<string> {
-    const reports = this.getReports();
-    const analytics = getAnalytics();
-
-    const exportData = {
-      reports,
-      analytics: analytics?.exportAnalytics(),
-      timestamp: new Date().toISOString(),
-      sessionId: this.sessionId,
-    };
-
-    return JSON.stringify(exportData, null, 2);
-  }
-
-  // Utility method for manual error reporting
-  public async reportIssue(
-    description: string,
-    reproductionSteps: string[],
-    category: ErrorReport['category'] = 'unknown',
-    privacy?: PrivacyOverrides
-  ): Promise<string> {
-    const error = new Error(`User reported issue: ${description}`);
-    error.name = 'UserReportedIssue';
-
-    // Pass the user's category in rather than patching the report afterwards:
-    // captureError hands the category to analytics and, with autoReport on,
-    // starts storing the report before it returns.
-    return await this.captureError(
-      error,
-      'user_report',
-      'manual_report',
-      { description, reproductionSteps, category },
-      privacy,
-      category
-    );
   }
 }
 
@@ -421,16 +287,4 @@ export async function reportError(
 ): Promise<string> {
   const reporter = getErrorReporter();
   return reporter ? await reporter.captureError(error, component, action, additionalInfo) : '';
-}
-
-export async function reportIssue(
-  description: string,
-  reproductionSteps: string[],
-  category?: ErrorReport['category'],
-  privacy?: PrivacyOverrides
-): Promise<string> {
-  const reporter = getErrorReporter();
-  return reporter
-    ? await reporter.reportIssue(description, reproductionSteps, category, privacy)
-    : '';
 }

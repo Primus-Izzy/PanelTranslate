@@ -121,41 +121,10 @@ export interface ProcessingTask {
   error?: string;
 }
 
-export interface TranslationSession {
-  sessionId: string;
-  tabId: number;
-  url: string;
-  imageElements: Map<string, HTMLImageElement>;
-  translations: Map<string, Translation[]>;
-  status: 'active' | 'paused' | 'completed';
-  startTime: Date;
-  settings: SessionSettings;
-}
-
-export interface SessionStats {
-  sessionId: string;
-  /** Seconds since the session started. */
-  duration: number;
-  imagesProcessed: number;
-  translationsCompleted: number;
-  status: TranslationSession['status'];
-  url: string;
-}
-
 /** What GET_USAGE_STATS returns to the popup. */
 export interface UsageSummary {
-  sessionsToday: number;
-  translationsToday: number;
   /** Images translated today (UTC day), kept in storage so it survives the service worker sleeping. */
   imagesTranslatedToday: number;
-  processingQueue: number;
-}
-
-export interface SessionSettings {
-  autoTranslate: boolean;
-  targetLanguage: Language;
-  provider: TranslationProvider;
-  renderMode: RenderOptions['mode'];
 }
 
 export interface UserSettings {
@@ -171,9 +140,6 @@ export interface UserSettings {
   rateLimits: RateLimitSettings;
   privacySettings: PrivacySettings;
   autoTranslateSites: string[];
-  /** Per-site overrides of the session defaults, keyed by hostname. */
-  siteSpecificSettings: Record<string, Partial<SessionSettings>>;
-  performance: PerformanceStats;
 }
 
 /** ErrorMessage code used when a Settings > Usage Limits limit stops a translation. Not retried. */
@@ -181,9 +147,7 @@ export const LIMIT_REACHED_CODE = 'LIMIT_REACHED';
 
 export interface RateLimitSettings {
   dailyLimit: number;
-  monthlyLimit: number;
   requestsPerMinute: number;
-  charactersPerDay: number;
 }
 
 export interface PrivacySettings {
@@ -216,7 +180,6 @@ export interface TranslateImageMessage extends ExtensionMessage {
 export interface TranslationCompleteMessage extends ExtensionMessage {
   type: 'TRANSLATION_COMPLETE';
   payload: {
-    sessionId: string;
     imageId: string;
     translations: Translation[];
     regions: TextRegion[];
@@ -311,36 +274,6 @@ export interface CacheEntry<T> {
   ttl: number; // time to live in milliseconds
   size?: number; // for memory management
 }
-
-export interface ProcessingMetrics {
-  ocrAccuracy: number;
-  translationTime: number;
-  renderingTime: number;
-  totalProcessingTime: number;
-  memoryUsage: number;
-  cacheHitRate: number;
-}
-
-export interface PerformanceStats {
-  session: ProcessingMetrics;
-  overall: ProcessingMetrics;
-  lastUpdated: Date;
-}
-
-// Event types for the extension
-export type ExtensionEventType =
-  | 'TRANSLATE_IMAGE'
-  | 'TRANSLATION_COMPLETE'
-  | 'SETTINGS_UPDATE'
-  | 'ERROR'
-  | 'GET_API_KEYS'
-  | 'SAVE_API_KEYS'
-  | 'TEST_API_KEY'
-  | 'SESSION_START'
-  | 'SESSION_END'
-  | 'OCR_COMPLETE'
-  | 'OVERLAY_RENDERED'
-  | 'CACHE_UPDATED';
 
 // API Response types
 export interface APIResponse<T = unknown> {
