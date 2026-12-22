@@ -51,7 +51,6 @@ module.exports = {
     alias: {
       '@': path.resolve(__dirname, 'src'),
       '@core': path.resolve(__dirname, 'src/core'),
-      '@utils': path.resolve(__dirname, 'src/utils'),
       '@extension': path.resolve(__dirname, 'src/extension'),
     },
   },

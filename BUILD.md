@@ -54,7 +54,7 @@ Load `dist/` through `chrome://extensions`: turn on **Developer mode**, click **
 
 ## Webpack Configuration
 
-`webpack.config.js` is the only configuration in use. `webpack.dev.js` and `webpack.prod.js` are not referenced by any script (they need `webpack-merge`, which is not listed in `package.json`).
+`webpack.config.js` makes every build. `NODE_ENV=production`, which `npm run build` sets, makes it the production one.
 
 ### Entry Points
 

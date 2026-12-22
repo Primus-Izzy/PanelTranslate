@@ -201,6 +201,4 @@ Nothing calls them, or nothing reads what they work out, so changing them change
   `monthlyLimit`, `charactersPerDay`, `siteSpecificSettings` and `performance`;
 - the ways of finding images in `page-scanner.ts` other than `getAllImages`;
 - reading, exporting and filing reports in `error-reporter.ts`, and changing menu items in
-  `context-menu-manager.ts`;
-- `webpack.dev.js` and `webpack.prod.js`, the `@utils` alias, and `npm run build:analyze`, which makes
-  the same build as `npm run build`.
+  `context-menu-manager.ts`.

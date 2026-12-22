@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+Nothing changes for readers. This is a clean-up of the source.
+
+### Fixed
+
+- **`npm run lint`, and with it `npm run validate`, stopped with an error where bash runs npm's scripts.** Bash filled in the file patterns itself and gave ESLint one that matched nothing. The patterns in `lint`, `lint:fix`, `format` and `format:check` are now quoted.
+
+### Removed
+
+- `webpack.dev.js` and `webpack.prod.js`, which no script used and which could not run (they need a package that was never listed), the `@utils` alias, which pointed at a folder that does not exist, and `npm run build:analyze`, which made the same build as `npm run build`.
+
 ## [1.1.8] - 2026-12-22
 
 ### Fixed
