@@ -24,13 +24,11 @@
         "validate": "npm run type-check && npm run lint && npm run test:ci",
         "package": "node scripts/package.js",
         "package:chrome": "npm run build && web-ext build --source-dir=dist --filename=paneltranslate-chrome.zip",
-        "package:firefox": "npm run build && web-ext build --source-dir=dist --filename=paneltranslate-firefox.zip",
         "build:full": "node scripts/build.js",
         "verify": "node scripts/verify-build.js",
         "icons": "node scripts/create-icons.js",
         "icons:convert": "node scripts/convert-icons.js",
         "load:chrome": "web-ext run --target=chromium --source-dir=dist",
-        "load:firefox": "web-ext run --target=firefox-desktop --source-dir=dist",
         "clean": "rimraf dist coverage",
         "clean:cache": "rimraf node_modules/.cache",
         "prebuild": "npm run clean",
@@ -43,8 +41,7 @@
         "ocr",
         "manga",
         "image-translation",
-        "chrome-extension",
-        "firefox-addon"
+        "chrome-extension"
     ],
     "author": "PanelTranslate Team",
     "license": "MIT",
@@ -98,9 +95,7 @@
         "npm": ">=9.0.0"
     },
     "browserslist": [
-        "Chrome >= 88",
-        "Firefox >= 109",
-        "Edge >= 88"
+        "Chrome >= 116"
     ],
     "jest": {
         "preset": "ts-jest",

@@ -13,6 +13,8 @@
  *   GOOGLE_TRANSLATE_API_KEY=...
  *   DEEPL_API_KEY=...
  *   GEMINI_API_KEY=...
+ *   OPENAI_API_KEY=...
+ *   ANTHROPIC_API_KEY=...
  *
  * The build drops dist/PERSONAL-BUILD-DO-NOT-PUBLISH.txt as a marker, and
  * scripts/package.js refuses to zip a dist that contains it. Run a plain
@@ -52,6 +54,8 @@ if (present.length === 0) {
   console.error('  GOOGLE_TRANSLATE_API_KEY=AIza...');
   console.error('  DEEPL_API_KEY=xxxxxxxx-...:fx');
   console.error('  GEMINI_API_KEY=AIza...');
+  console.error('  OPENAI_API_KEY=sk-...');
+  console.error('  ANTHROPIC_API_KEY=sk-ant-...');
   process.exit(1);
 }
 

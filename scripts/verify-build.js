@@ -6,22 +6,30 @@ const path = require('path');
 console.log('🔍 Verifying PanelTranslate Build...\n');
 
 const distDir = path.join(__dirname, '..', 'dist');
+// What Chrome and the extension's own pages load. Without any one of these,
+// part of the extension does not work.
 const requiredFiles = [
   'manifest.json',
   'background.js',
   'content.js',
-  'popup.js',
+  'content.css',
   'popup.html',
-  'options.js',
-  'options.html'
-];
-
-const optionalFiles = [
-  'vendors.js',
-  'common.js',
+  'popup.js',
   'popup.css',
+  'options.html',
+  'options.js',
   'options.css',
-  'content.css'
+  'local.html',
+  'local.js',
+  'local.css',
+  'offscreen.html',
+  'offscreen.js',
+  'tesseract/worker.min.js',
+  'tesseract/core/tesseract-core-simd.wasm.js',
+  'icons/icon-16.png',
+  'icons/icon-32.png',
+  'icons/icon-48.png',
+  'icons/icon-128.png'
 ];
 
 function checkFileExists(filename) {
@@ -70,20 +78,11 @@ function main() {
     for (const file of requiredFiles) {
       if (checkFileExists(file)) {
         const size = getFileSize(file);
-        existingFiles.push({ name: file, size, required: true });
+        existingFiles.push({ name: file, size });
         console.log(`✅ ${file} (${size} KB)`);
       } else {
         missingFiles.push(file);
         console.log(`❌ ${file} (missing)`);
-      }
-    }
-
-    // Check optional files
-    for (const file of optionalFiles) {
-      if (checkFileExists(file)) {
-        const size = getFileSize(file);
-        existingFiles.push({ name: file, size, required: false });
-        console.log(`✅ ${file} (${size} KB) [optional]`);
       }
     }
 
@@ -98,7 +97,7 @@ function main() {
 
     // Calculate total size
     const totalSize = existingFiles.reduce((sum, file) => sum + file.size, 0);
-    console.log(`\n📏 Total build size: ${totalSize} KB`);
+    console.log(`\n📏 Total size of these files: ${Math.round(totalSize)} KB`);
 
     // Check for reasonable file sizes
     const sizeLimits = {

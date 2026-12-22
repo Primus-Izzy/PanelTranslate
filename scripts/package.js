@@ -58,6 +58,7 @@ async function main() {
       const bundle = fs.readFileSync(backgroundPath, 'utf8');
       const keyLike =
         /AIza[A-Za-z0-9_-]{30,}/.test(bundle) ||
+        /\bsk-[A-Za-z0-9_-]{20,}/.test(bundle) ||
         /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(:fx)?/.test(bundle);
       if (keyLike) {
         console.error('❌ background.js appears to contain an embedded API key. Refusing to package.');

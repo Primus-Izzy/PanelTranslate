@@ -10,9 +10,9 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 2 : 0,
   forbidOnly: !!process.env.CI,
-  // Generous: beforeAll loads a ~56 MB unpacked extension into a fresh profile
-  // and waits for its MV3 service worker, which alone can pass 120s on a slow
-  // machine. The pipeline test then boots the Tesseract wasm worker.
+  // Generous: beforeAll starts Chromium with a fresh profile and waits for the
+  // extension's service worker, and the pipeline test unpacks the language data
+  // and starts Tesseract. On a slow machine that takes minutes.
   timeout: 300_000,
   reporter: [['list'], ['json', { outputFile: 'test-results/results.json' }]],
   outputDir: 'test-results/',
