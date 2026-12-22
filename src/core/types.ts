@@ -98,7 +98,6 @@ export interface TranslationOptions {
 export interface RenderOptions {
   mode: 'overlay' | 'side-by-side' | 'replace';
   fontMatching?: boolean;
-  bubbleDetection?: boolean;
   opacity?: number;
   backgroundColor?: string;
   textColor?: string;
@@ -159,7 +158,6 @@ export interface SessionSettings {
 
 export interface UserSettings {
   defaultLanguage: Language;
-  autoTranslateEnabled: boolean;
   preferredProvider: TranslationProvider;
   engineMode: EngineMode;
   geminiModel: string;

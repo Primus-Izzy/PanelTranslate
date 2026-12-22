@@ -88,6 +88,7 @@ const mockCanvas = {
     measureText: jest.fn(() => ({ width: 50 })),
     clearRect: jest.fn(),
     fillRect: jest.fn(),
+    scale: jest.fn(),
     save: jest.fn(),
     restore: jest.fn()
   })),

@@ -12,10 +12,12 @@ import {
 } from '@core/types';
 import { payloadRecord } from '@core/message-payload';
 import { createOverlayRenderer } from '@core/overlay';
-import { ImageDetector } from './image-detector';
+import { ImageDetector, pictureKey } from './image-detector';
 import { PageScanner } from './page-scanner';
 import { AutoTranslateManager } from './auto-translate-manager';
 import { UIController } from './ui-controller';
+
+const IMAGE_ID = 'data-paneltranslate-id';
 
 class ContentScript {
   private overlayRenderer = createOverlayRenderer();
@@ -25,7 +27,10 @@ class ContentScript {
   private uiController = new UIController();
 
   private sessionId: string = '';
+  /** Whether this page translates its images as they load. */
   private isAutoTranslateEnabled = false;
+  /** Whether the site was on the auto-translate list in the last settings we saw. */
+  private isSiteListed = false;
   private currentlyTranslating = new Set<string>();
   /** Resolvers for callers awaiting an image's actual pipeline outcome. */
   private completionWaiters = new Map<string, (outcome: 'done' | 'failed') => void>();
@@ -35,6 +40,8 @@ class ContentScript {
     HTMLImageElement,
     { translations: Translation[]; regions: TextRegion[] }
   >();
+  /** The picture each <img> showed when it was given its id. */
+  private pictures = new WeakMap<HTMLImageElement, string>();
   private originalViewShown = false;
   private renderOptions: RenderOptions | undefined = undefined;
   private autoInitiated = new Set<string>();
@@ -163,7 +170,7 @@ class ContentScript {
           break;
 
         case 'TOGGLE_AUTO_TRANSLATE':
-          await this.toggleAutoTranslate();
+          await this.setAutoTranslate(!this.isAutoTranslateEnabled);
           break;
 
         case 'TRANSLATE_CURRENT_IMAGE':
@@ -175,12 +182,7 @@ class ContentScript {
           break;
 
         case 'AUTO_TRANSLATE_ENABLED':
-          this.isAutoTranslateEnabled = true;
-          await this.startAutoTranslate();
-          break;
-
-        case 'AUTO_TRANSLATE_SITE_DETECTED':
-          await this.handleAutoTranslateSiteDetected(message);
+          await this.setAutoTranslate(true);
           break;
 
         case 'SETTINGS_CHANGED':
@@ -223,16 +225,7 @@ class ContentScript {
     }
 
     try {
-      // Render the overlay (respecting the current show/hide-original state)
-      await this.overlayRenderer.renderOverlay(
-        imageElement,
-        translations,
-        regions,
-        this.renderOptions
-      );
-      if (this.originalViewShown) {
-        this.overlayRenderer.setOverlayVisible(imageElement, false);
-      }
+      await this.drawTranslation(imageElement, translations, regions);
 
       // Store translation data
       this.translatedImages.set(imageElement, { translations, regions });
@@ -257,6 +250,29 @@ class ContentScript {
           code: 'RENDER_FAILED',
         },
       });
+    }
+  }
+
+  /** Draw a translation, but keep it hidden while the originals are being shown. */
+  private async drawTranslation(
+    image: HTMLImageElement,
+    translations: Translation[],
+    regions: TextRegion[]
+  ): Promise<void> {
+    await this.overlayRenderer.renderOverlay(image, translations, regions, this.renderOptions);
+    if (this.originalViewShown) {
+      this.overlayRenderer.setOverlayVisible(image, false);
+    }
+  }
+
+  /** Show new overlay settings on what is already translated. Costs no request. */
+  private async redrawTranslations(): Promise<void> {
+    for (const [image, { translations, regions }] of this.translatedImages) {
+      try {
+        await this.drawTranslation(image, translations, regions);
+      } catch (error) {
+        console.error('Failed to redraw a translation:', error);
+      }
     }
   }
 
@@ -457,15 +473,17 @@ class ContentScript {
     }
   }
 
-  private async toggleAutoTranslate(): Promise<void> {
-    this.isAutoTranslateEnabled = !this.isAutoTranslateEnabled;
+  private async setAutoTranslate(enabled: boolean): Promise<void> {
+    if (enabled === this.isAutoTranslateEnabled) return;
+    this.isAutoTranslateEnabled = enabled;
+    this.uiController.showMessage(
+      `Auto-translate ${enabled ? 'enabled' : 'disabled'} for this page`
+    );
 
-    if (this.isAutoTranslateEnabled) {
+    if (enabled) {
       await this.startAutoTranslate();
-      this.uiController.showMessage('Auto-translate enabled for this page');
     } else {
       this.stopAutoTranslate();
-      this.uiController.showMessage('Auto-translate disabled for this page');
     }
   }
 
@@ -491,16 +509,6 @@ class ContentScript {
     );
   }
 
-  private async handleAutoTranslateSiteDetected(message: ExtensionMessage): Promise<void> {
-    const { hostname } = payloadRecord(message);
-    if (typeof hostname !== 'string' || !hostname) return;
-
-    // Show notification that auto-translate is available
-    this.uiController.showAutoTranslateNotification(hostname, () => {
-      this.toggleAutoTranslate();
-    });
-  }
-
   private async handleSettingsChanged(message: ExtensionMessage): Promise<void> {
     const payloadSettings = payloadRecord(message).settings;
     if (payloadSettings === null || typeof payloadSettings !== 'object') return;
@@ -508,8 +516,12 @@ class ContentScript {
 
     // Update renderer settings
     if (settings.overlaySettings) {
+      const before = JSON.stringify(this.renderOptions);
       this.renderOptions = settings.overlaySettings;
       this.overlayRenderer.updateAppearance(settings.overlaySettings);
+      if (JSON.stringify(this.renderOptions) !== before) {
+        await this.redrawTranslations();
+      }
     }
 
     // New limits may lift a block that was in place.
@@ -517,9 +529,14 @@ class ContentScript {
       this.limitBlockedUntil = 0;
     }
 
-    // Update auto-translate if needed
-    if (settings.autoTranslateEnabled !== undefined) {
-      this.isAutoTranslateEnabled = settings.autoTranslateEnabled;
+    // Follow the site list, but only when this site was added to it or taken off
+    // it. Any other change leaves alone what the shortcut set for this page.
+    if (settings.autoTranslateSites) {
+      const isListed = settings.autoTranslateSites.includes(window.location.hostname);
+      if (isListed !== this.isSiteListed) {
+        this.isSiteListed = isListed;
+        await this.setAutoTranslate(isListed);
+      }
     }
   }
 
@@ -538,7 +555,7 @@ class ContentScript {
 
     // Translate existing images that contain text
     for (const img of existingImages) {
-      if (this.isLimitBlocked()) break;
+      if (!this.isAutoTranslateEnabled || this.isLimitBlocked()) break;
       if (await this.imageDetector.hasText(img)) {
         await this.translateImage(img, undefined, { auto: true });
       }
@@ -669,8 +686,12 @@ class ContentScript {
     });
   }
 
+  /** The image a request was made for, if it still shows the same picture. */
   private findImageById(imageId: string): HTMLImageElement | null {
-    return document.querySelector(`img[data-paneltranslate-id="${CSS.escape(imageId)}"]`);
+    const images = document.querySelectorAll<HTMLImageElement>(
+      `img[${IMAGE_ID}="${CSS.escape(imageId)}"]`
+    );
+    return Array.from(images).find((img) => this.pictures.get(img) === pictureKey(img)) ?? null;
   }
 
   /**
@@ -707,13 +728,42 @@ class ContentScript {
   }
 
   private getOrCreateImageId(img: HTMLImageElement): string {
-    const existing = img.getAttribute('data-paneltranslate-id');
+    this.forgetEarlierPicture(img);
+    const existing = img.getAttribute(IMAGE_ID);
     if (existing) {
       return existing;
     }
     const id = `img_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
-    img.setAttribute('data-paneltranslate-id', id);
+    img.setAttribute(IMAGE_ID, id);
+    this.pictures.set(img, pictureKey(img));
+    img.addEventListener('load', this.handlePictureChange);
+    img.addEventListener('error', this.handlePictureChange);
     return id;
+  }
+
+  private readonly handlePictureChange = (event: Event): void => {
+    this.forgetEarlierPicture(event.currentTarget as HTMLImageElement);
+  };
+
+  /**
+   * Many readers show the next page in the same <img>. What belonged to the page
+   * before it must go then: the translation over it, the "Translating..." note,
+   * and the id, which stands for a picture and not for the element that shows it.
+   */
+  private forgetEarlierPicture(img: HTMLImageElement): void {
+    const id = img.getAttribute(IMAGE_ID);
+    if (!id || this.pictures.get(img) === pictureKey(img)) return;
+
+    // Without a picture on record this is a copy the page made of another image,
+    // id included. What belongs to that one stays.
+    if (this.pictures.has(img)) {
+      this.overlayRenderer.clearOverlay(img);
+      this.translatedImages.delete(img);
+      this.uiController.hideTranslationIndicator(img);
+      this.currentlyTranslating.delete(id);
+      this.settleWaiter(id, 'failed');
+    }
+    img.removeAttribute(IMAGE_ID);
   }
 
   private findFocusedImage(): HTMLImageElement | null {
@@ -746,7 +796,8 @@ class ContentScript {
       payload: { hostname: window.location.hostname },
     });
 
-    this.isAutoTranslateEnabled = response?.enabled || false;
+    this.isSiteListed = response?.enabled || false;
+    this.isAutoTranslateEnabled = this.isSiteListed;
   }
 
   private async getDefaultTargetLanguage(): Promise<string> {

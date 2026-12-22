@@ -1,3 +1,12 @@
+/**
+ * Which picture an <img> shows, going by its attributes. The file the browser
+ * picked (currentSrc) is no good for this: it can change to another size of the
+ * same picture when the window is resized.
+ */
+export function pictureKey(img: HTMLImageElement): string {
+  return `${img.src}|${img.srcset}`;
+}
+
 export class ImageDetector {
   private observer: MutationObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
@@ -150,7 +159,7 @@ export class ImageDetector {
   private processImage(img: HTMLImageElement): void {
     // Both observed attributes take part in the key: a reader may swap srcset
     // while leaving src untouched.
-    const sourceKey = `${img.src}|${img.srcset}`;
+    const sourceKey = pictureKey(img);
     if (!img.src && !img.srcset) return;
     if (this.processedImages.get(img) === sourceKey) return;
 

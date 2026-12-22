@@ -124,7 +124,6 @@ class BackgroundService {
     initializeAnalytics({
       enabled: keepStatistics,
       collectPerformanceMetrics: true,
-      collectUsageStats: true,
       collectErrorReports: keepErrors,
     });
     initializeErrorReporter({
@@ -401,6 +400,7 @@ class BackgroundService {
     await this.applyPrivacySettings(await this.settingsManager.getSettings());
     // Keys and provider choice may have changed, so rebuild the engine.
     await this.setupTranslationProviders();
+    await this.tellOpenPages();
     return { success: true };
   }
 
@@ -415,6 +415,7 @@ class BackgroundService {
     await this.settingsManager.importSettings(settingsJson);
     await this.applyPrivacySettings(await this.settingsManager.getSettings());
     await this.setupTranslationProviders();
+    await this.tellOpenPages();
     return { success: true };
   }
 
@@ -1109,10 +1110,14 @@ class BackgroundService {
   // ---------------------------------------------------------------- misc handlers
 
   private async handleSettingsUpdate(message: ExtensionMessage): Promise<{ success: boolean }> {
-    const settingsMessage = message as SettingsUpdateMessage;
-    await this.settingsManager.updateSettings(settingsMessage.payload.settings);
+    await this.changeSettings((message as SettingsUpdateMessage).payload.settings);
+    return { success: true };
+  }
 
-    const changed = settingsMessage.payload.settings;
+  /** Save changed settings, act on them here, and tell every open page. */
+  private async changeSettings(changed: Partial<UserSettings>): Promise<void> {
+    await this.settingsManager.updateSettings(changed);
+
     if (
       changed.preferredProvider ||
       changed.geminiModel !== undefined ||
@@ -1122,23 +1127,26 @@ class BackgroundService {
       await this.setupTranslationProviders();
     }
 
-    const fullSettings = await this.settingsManager.getSettings();
     if (changed.privacySettings) {
-      await this.applyPrivacySettings(fullSettings);
+      await this.applyPrivacySettings(await this.settingsManager.getSettings());
     }
+    await this.tellOpenPages();
+  }
 
-    // runtime broadcasts do not reach content scripts; push the change to
-    // every tab so open pages pick up overlay preferences immediately.
+  /**
+   * Send the settings to every tab, so that open pages follow a change at once.
+   * Runtime broadcasts do not reach content scripts.
+   */
+  private async tellOpenPages(): Promise<void> {
+    const settings = await this.settingsManager.getSettings();
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
       if (tab.id) {
         chrome.tabs
-          .sendMessage(tab.id, { type: 'SETTINGS_CHANGED', payload: { settings: fullSettings } })
+          .sendMessage(tab.id, { type: 'SETTINGS_CHANGED', payload: { settings } })
           .catch(() => undefined);
       }
     }
-
-    return { success: true };
   }
 
   private async handleGetSettings(): Promise<UserSettings> {
@@ -1291,20 +1299,16 @@ class BackgroundService {
     if (!tab?.id || !tab.url) return;
     await this.ensureInitialized();
 
-    const hostname = new URL(tab.url).hostname;
-    const settings = await this.settingsManager.getSettings();
+    const { protocol, hostname } = new URL(tab.url);
+    if (!/^https?:$/.test(protocol)) return;
 
-    const autoTranslateSites = settings.autoTranslateSites || [];
+    const { autoTranslateSites = [] } = await this.settingsManager.getSettings();
     if (!autoTranslateSites.includes(hostname)) {
-      autoTranslateSites.push(hostname);
-      await this.settingsManager.updateSettings({ autoTranslateSites });
-
-      // The content script announces "Auto-translate enabled" in-page.
-      chrome.tabs.sendMessage(tab.id, {
-        type: 'AUTO_TRANSLATE_ENABLED',
-        payload: { hostname },
-      });
+      await this.changeSettings({ autoTranslateSites: [...autoTranslateSites, hostname] });
     }
+
+    // Also starts it again on a page of a listed site where it was switched off.
+    chrome.tabs.sendMessage(tab.id, { type: 'AUTO_TRANSLATE_ENABLED' }).catch(() => undefined);
   }
 
   private async handleToggleAutoTranslate(): Promise<void> {
@@ -1365,29 +1369,6 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     void backgroundService
       .ensureInitialized()
       .then(() => backgroundService['setupTranslationProviders']());
-  }
-});
-
-// Tab update listener for auto-translate
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'complete' && tab.url) {
-    await backgroundService.ensureInitialized();
-    const settings = await backgroundService['settingsManager'].getSettings();
-    let hostname = '';
-    try {
-      hostname = new URL(tab.url).hostname;
-    } catch {
-      return;
-    }
-
-    if (hostname && settings.autoTranslateSites?.includes(hostname)) {
-      chrome.tabs
-        .sendMessage(tabId, {
-          type: 'AUTO_TRANSLATE_SITE_DETECTED',
-          payload: { hostname },
-        })
-        .catch(() => undefined);
-    }
   }
 });
 

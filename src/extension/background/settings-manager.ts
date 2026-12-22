@@ -216,7 +216,6 @@ export class SettingsManager {
 
     return {
       defaultLanguage: 'en',
-      autoTranslateEnabled: false,
       preferredProvider: 'google',
       engineMode: 'classic',
       geminiModel: 'gemini-2.5-flash',
@@ -226,7 +225,6 @@ export class SettingsManager {
       overlaySettings: {
         mode: 'overlay',
         fontMatching: true,
-        bubbleDetection: true,
         opacity: 0.9,
         backgroundColor: '#ffffff',
         textColor: '#000000',
@@ -267,8 +265,19 @@ export class SettingsManager {
     }
 
     // Validate boolean settings
-    if (typeof settings.autoTranslateEnabled === 'boolean') {
-      validated.autoTranslateEnabled = settings.autoTranslateEnabled;
+    if (typeof settings.saveTranslatedImages === 'boolean') {
+      validated.saveTranslatedImages = settings.saveTranslatedImages;
+    }
+
+    // Validate the engine and the models
+    if (settings.engineMode === 'classic' || settings.engineMode === 'ai') {
+      validated.engineMode = settings.engineMode;
+    }
+    for (const key of ['geminiModel', 'openaiModel', 'anthropicModel'] as const) {
+      const model = settings[key];
+      if (typeof model === 'string' && model.trim()) {
+        validated[key] = model.trim();
+      }
     }
 
     // Validate provider (every provider the popup and Settings offer, plus two older values)

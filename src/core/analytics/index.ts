@@ -1,7 +1,15 @@
-// Analytics and Performance Monitoring for PanelTranslate
+/**
+ * The activity log behind Settings > Privacy & Data > Keep an Activity Log.
+ * Off by default, kept on this device, never sent anywhere.
+ */
+
 // Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StorageItems = Record<string, any>;
+
+/** Where the log is kept in chrome.storage.local. Switching the setting off removes it. */
+const LOG_KEY = 'paneltranslate_analytics';
+const MAX_LOGGED_EVENTS = 100;
 
 export interface AnalyticsEvent {
   name: string;
@@ -22,21 +30,9 @@ export interface PerformanceMetric {
   metadata?: Record<string, unknown>;
 }
 
-export interface UsageStats {
-  totalTranslations: number;
-  totalOCRProcessed: number;
-  averageTranslationTime: number;
-  averageOCRTime: number;
-  errorRate: number;
-  popularLanguagePairs: Record<string, number>;
-  dailyUsage: Record<string, number>;
-  lastUsed: number;
-}
-
 export interface AnalyticsConfig {
   enabled: boolean;
   collectPerformanceMetrics: boolean;
-  collectUsageStats: boolean;
   collectErrorReports: boolean;
   sessionTimeout: number; // milliseconds
   maxEventsPerSession: number;
@@ -59,13 +55,13 @@ export class AnalyticsManager {
   private sessionStart: number;
   private events: AnalyticsEvent[] = [];
   private metrics: PerformanceMetric[] = [];
-  private usageStats: UsageStats;
+  private unsavedEvents: AnalyticsEvent[] = [];
+  private writes: Promise<void> = Promise.resolve();
 
   constructor(config: Partial<AnalyticsConfig> = {}) {
     this.config = {
       enabled: true,
       collectPerformanceMetrics: true,
-      collectUsageStats: true,
       collectErrorReports: true,
       sessionTimeout: 30 * 60 * 1000, // 30 minutes
       maxEventsPerSession: 1000,
@@ -75,20 +71,6 @@ export class AnalyticsManager {
 
     this.sessionId = this.generateSessionId();
     this.sessionStart = Date.now();
-
-    // Initialize usage stats
-    this.usageStats = {
-      totalTranslations: 0,
-      totalOCRProcessed: 0,
-      averageTranslationTime: 0,
-      averageOCRTime: 0,
-      errorRate: 0,
-      popularLanguagePairs: {},
-      dailyUsage: {},
-      lastUsed: Date.now(),
-    };
-
-    this.loadPersistedData();
   }
 
   // Event tracking
@@ -116,8 +98,9 @@ export class AnalyticsManager {
     };
 
     this.events.push(event);
+    this.unsavedEvents.push(event);
     this.trimEvents();
-    this.persistData();
+    this.saveEvents();
   }
 
   // Performance metrics
@@ -138,83 +121,6 @@ export class AnalyticsManager {
     };
 
     this.metrics.push(metric);
-    this.updateUsageStats(metric);
-    this.persistData();
-  }
-
-  // Translation analytics
-  trackTranslation(options: {
-    sourceLanguage: string;
-    targetLanguage: string;
-    provider: string;
-    duration: number;
-    textLength: number;
-    success: boolean;
-    error?: string;
-  }): void {
-    if (!this.config.enabled) return;
-
-    const languagePair = `${options.sourceLanguage}-${options.targetLanguage}`;
-
-    // Track event
-    this.trackEvent('translation', 'translation', options.success ? 'complete' : 'error', {
-      label: languagePair,
-      value: options.duration,
-      metadata: {
-        provider: options.provider,
-        textLength: options.textLength,
-        error: options.error,
-      },
-    });
-
-    // Update usage stats before recording metrics so the running average is
-    // divided by the post-increment count, not the previous one.
-    if (options.success) {
-      this.usageStats.totalTranslations++;
-      this.usageStats.popularLanguagePairs[languagePair] =
-        (this.usageStats.popularLanguagePairs[languagePair] || 0) + 1;
-
-      // Update daily usage
-      const today = new Date().toISOString().split('T')[0];
-      this.usageStats.dailyUsage[today] = (this.usageStats.dailyUsage[today] || 0) + 1;
-    }
-
-    // Record metrics
-    this.recordMetric('translation_duration', options.duration, 'ms', {
-      provider: options.provider,
-      success: options.success,
-    });
-
-    this.usageStats.lastUsed = Date.now();
-  }
-
-  // OCR analytics
-  trackOCR(options: {
-    duration: number;
-    textRegionsFound: number;
-    confidence: number;
-    imageSize: { width: number; height: number };
-    success: boolean;
-    error?: string;
-  }): void {
-    if (!this.config.enabled) return;
-
-    this.trackEvent('ocr', 'ocr', options.success ? 'complete' : 'error', {
-      value: options.duration,
-      metadata: {
-        textRegions: options.textRegionsFound,
-        confidence: options.confidence,
-        imageSize: options.imageSize,
-        error: options.error,
-      },
-    });
-
-    if (options.success) {
-      this.usageStats.totalOCRProcessed++;
-    }
-
-    this.recordMetric('ocr_duration', options.duration, 'ms', { success: options.success });
-    this.recordMetric('ocr_confidence', options.confidence, 'percent');
   }
 
   // Error tracking
@@ -229,16 +135,6 @@ export class AnalyticsManager {
         ...metadata,
       },
     });
-
-    // Update error rate
-    const totalEvents = this.events.filter(
-      (e) => e.category === 'translation' || e.category === 'ocr'
-    ).length;
-    const errorEvents = this.events.filter((e) => e.category === 'error').length;
-
-    if (totalEvents > 0) {
-      this.usageStats.errorRate = errorEvents / totalEvents;
-    }
   }
 
   // Performance monitoring
@@ -266,7 +162,6 @@ export class AnalyticsManager {
   exportAnalytics(): {
     events: AnalyticsEvent[];
     metrics: PerformanceMetric[];
-    usageStats: UsageStats;
     sessionInfo: {
       sessionId: string;
       duration: number;
@@ -276,7 +171,6 @@ export class AnalyticsManager {
     return {
       events: [...this.events],
       metrics: [...this.metrics],
-      usageStats: { ...this.usageStats },
       sessionInfo: {
         sessionId: this.sessionId,
         duration: Date.now() - this.sessionStart,
@@ -285,30 +179,9 @@ export class AnalyticsManager {
     };
   }
 
-  // Clear all data
-  clear(): void {
-    this.events = [];
-    this.metrics = [];
-    this.usageStats = {
-      totalTranslations: 0,
-      totalOCRProcessed: 0,
-      averageTranslationTime: 0,
-      averageOCRTime: 0,
-      errorRate: 0,
-      popularLanguagePairs: {},
-      dailyUsage: {},
-      lastUsed: Date.now(),
-    };
-    this.persistData();
-  }
-
   // Configuration
   updateConfig(config: Partial<AnalyticsConfig>): void {
     this.config = { ...this.config, ...config };
-  }
-
-  getUsageStats(): UsageStats {
-    return { ...this.usageStats };
   }
 
   // Private methods
@@ -327,60 +200,31 @@ export class AnalyticsManager {
     }
   }
 
-  private updateUsageStats(metric: PerformanceMetric): void {
-    // The averages divide by the success counters, so a failed run must not
-    // feed them: it would pull the mean towards its duration with no count
-    // to balance it.
-    if (metric.metadata?.success === false) return;
-
-    if (metric.name === 'translation_duration') {
-      const currentAvg = this.usageStats.averageTranslationTime;
-      const count = this.usageStats.totalTranslations || 1;
-      this.usageStats.averageTranslationTime = (currentAvg * (count - 1) + metric.value) / count;
-    }
-
-    if (metric.name === 'ocr_duration') {
-      const currentAvg = this.usageStats.averageOCRTime;
-      const count = this.usageStats.totalOCRProcessed || 1;
-      this.usageStats.averageOCRTime = (currentAvg * (count - 1) + metric.value) / count;
-    }
+  /** One write at a time, so that two entries made together are both kept. */
+  private saveEvents(): void {
+    if (!this.config.persistData) return;
+    this.writes = this.writes
+      .then(() => this.appendToLog())
+      .catch((error) => console.warn('Failed to save the activity log:', error));
   }
 
-  private async persistData(): Promise<void> {
-    if (!this.config.persistData) return;
+  /**
+   * Add new events to the log in storage. The background and every popup have
+   * their own instance of this class, and none of them lives long, so each adds
+   * to what is there instead of writing down only what it has seen itself.
+   */
+  private async appendToLog(): Promise<void> {
+    const added = this.unsavedEvents.splice(0);
+    if (!this.config.enabled || added.length === 0) return;
 
-    try {
-      if (typeof chrome !== 'undefined' && chrome.storage) {
-        await chrome.storage.local.set({
-          paneltranslate_analytics: {
-            events: this.events.slice(-100), // Keep last 100 events
-            usageStats: this.usageStats,
-            lastUpdated: Date.now(),
-          },
-        });
-      }
-    } catch (error) {
-      console.warn('Failed to persist analytics data:', error);
-    }
-  }
-
-  private async loadPersistedData(): Promise<void> {
-    if (!this.config.persistData) return;
-
-    try {
-      if (typeof chrome !== 'undefined' && chrome.storage) {
-        const result = await chrome.storage.local.get<StorageItems>('paneltranslate_analytics');
-        const data = result.paneltranslate_analytics;
-
-        if (data) {
-          // Older versions saved the configuration too. It is not read back:
-          // it would undo a change made in Settings since.
-          this.usageStats = { ...this.usageStats, ...data.usageStats };
-        }
-      }
-    } catch (error) {
-      console.warn('Failed to load persisted analytics data:', error);
-    }
+    const stored = await chrome.storage.local.get<StorageItems>(LOG_KEY);
+    const earlier: AnalyticsEvent[] = stored[LOG_KEY]?.events ?? [];
+    await chrome.storage.local.set({
+      [LOG_KEY]: {
+        events: [...earlier, ...added].slice(-MAX_LOGGED_EVENTS),
+        lastUpdated: Date.now(),
+      },
+    });
   }
 }
 

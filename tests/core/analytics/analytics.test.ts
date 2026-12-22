@@ -52,34 +52,15 @@ describe('AnalyticsManager', () => {
       expect(analytics.exportAnalytics().events).toHaveLength(0);
     });
 
-    it('counts, times and stores nothing when disabled', async () => {
+    it('measures and stores nothing when disabled', async () => {
       const analytics = new AnalyticsManager({ enabled: false });
-      analytics.trackTranslation({
-        sourceLanguage: 'ja',
-        targetLanguage: 'en',
-        provider: 'google',
-        duration: 5,
-        textLength: 1,
-        success: true,
-      });
-      analytics.trackOCR({
-        duration: 5,
-        textRegionsFound: 1,
-        confidence: 90,
-        imageSize: { width: 1, height: 1 },
-        success: true,
-      });
       analytics.recordMetric('m', 1, 'count');
       analytics.trackError(new Error('x'));
+      analytics.trackEvent('click', 'ui', 'press');
       await flush();
 
-      expect(analytics.getUsageStats()).toMatchObject({
-        totalTranslations: 0,
-        totalOCRProcessed: 0,
-        popularLanguagePairs: {},
-        dailyUsage: {},
-      });
       expect(analytics.exportAnalytics().metrics).toHaveLength(0);
+      expect(chromeMock.storage.local.get).not.toHaveBeenCalled();
       expect(chromeMock.storage.local.set).not.toHaveBeenCalled();
     });
 
@@ -161,128 +142,6 @@ describe('AnalyticsManager', () => {
     });
   });
 
-  describe('trackTranslation', () => {
-    const base = {
-      sourceLanguage: 'ja',
-      targetLanguage: 'en',
-      provider: 'google',
-      duration: 120,
-      textLength: 12,
-    };
-
-    it('counts successes by language pair and day', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackTranslation({ ...base, success: true });
-      analytics.trackTranslation({ ...base, success: true });
-      analytics.trackTranslation({ ...base, targetLanguage: 'es', success: true });
-
-      const stats = analytics.getUsageStats();
-      const today = new Date().toISOString().split('T')[0];
-      expect(stats.totalTranslations).toBe(3);
-      expect(stats.popularLanguagePairs).toEqual({ 'ja-en': 2, 'ja-es': 1 });
-      expect(stats.dailyUsage[today]).toBe(3);
-    });
-
-    it('logs failures as error events without counting them as translations', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackTranslation({ ...base, success: false, error: 'quota' });
-
-      const { events } = analytics.exportAnalytics();
-      expect(events[0]).toMatchObject({ category: 'translation', action: 'error', label: 'ja-en' });
-      expect(events[0].metadata).toMatchObject({ provider: 'google', error: 'quota' });
-      expect(analytics.getUsageStats().totalTranslations).toBe(0);
-    });
-
-    it('records a duration metric tagged with provider and outcome', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackTranslation({ ...base, success: true });
-      expect(analytics.exportAnalytics().metrics[0]).toMatchObject({
-        name: 'translation_duration',
-        value: 120,
-        metadata: { provider: 'google', success: true },
-      });
-    });
-
-    test('averageTranslationTime is the mean of recorded durations', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackTranslation({ ...base, duration: 100, success: true });
-      analytics.trackTranslation({ ...base, duration: 200, success: true });
-      expect(analytics.getUsageStats().averageTranslationTime).toBe(150);
-    });
-
-    test('a failed translation leaves averageTranslationTime alone', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackTranslation({ ...base, duration: 100, success: true });
-      analytics.trackTranslation({ ...base, duration: 200, success: true });
-      analytics.trackTranslation({ ...base, duration: 9000, success: false, error: 'quota' });
-      expect(analytics.getUsageStats().averageTranslationTime).toBe(150);
-    });
-  });
-
-  describe('trackOCR', () => {
-    it('records events, duration and confidence metrics and counts successes', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackOCR({
-        duration: 300,
-        textRegionsFound: 4,
-        confidence: 88,
-        imageSize: { width: 10, height: 20 },
-        success: true,
-      });
-      analytics.trackOCR({
-        duration: 10,
-        textRegionsFound: 0,
-        confidence: 0,
-        imageSize: { width: 1, height: 1 },
-        success: false,
-        error: 'bad image',
-      });
-
-      const { events, metrics, usageStats } = analytics.exportAnalytics();
-      expect(events.map((e) => e.action)).toEqual(['complete', 'error']);
-      expect(events[0].metadata).toMatchObject({ textRegions: 4, confidence: 88 });
-      expect(events[1].metadata).toMatchObject({ error: 'bad image' });
-      expect(metrics.map((m) => m.name)).toEqual([
-        'ocr_duration',
-        'ocr_confidence',
-        'ocr_duration',
-        'ocr_confidence',
-      ]);
-      expect(usageStats.totalOCRProcessed).toBe(1);
-    });
-
-    test('averageOCRTime is the mean of recorded durations', () => {
-      const analytics = new AnalyticsManager();
-      const ocr = (duration: number) =>
-        analytics.trackOCR({
-          duration,
-          textRegionsFound: 1,
-          confidence: 90,
-          imageSize: { width: 1, height: 1 },
-          success: true,
-        });
-      ocr(100);
-      ocr(200);
-      expect(analytics.getUsageStats().averageOCRTime).toBe(150);
-    });
-
-    test('a failed OCR run leaves averageOCRTime alone', () => {
-      const analytics = new AnalyticsManager();
-      const ocr = (duration: number, success: boolean) =>
-        analytics.trackOCR({
-          duration,
-          textRegionsFound: success ? 1 : 0,
-          confidence: 90,
-          imageSize: { width: 1, height: 1 },
-          success,
-        });
-      ocr(100, true);
-      ocr(200, true);
-      ocr(9000, false);
-      expect(analytics.getUsageStats().averageOCRTime).toBe(150);
-    });
-  });
-
   describe('trackError', () => {
     it('logs the error with its message and context', () => {
       const analytics = new AnalyticsManager();
@@ -292,22 +151,6 @@ describe('AnalyticsManager', () => {
       expect(event.metadata).toMatchObject({ message: 'too big', extra: 1 });
     });
 
-    it('updates the error rate relative to translation and OCR events', () => {
-      const analytics = new AnalyticsManager();
-      expect(analytics.getUsageStats().errorRate).toBe(0);
-      analytics.trackTranslation({
-        sourceLanguage: 'a',
-        targetLanguage: 'b',
-        provider: 'p',
-        duration: 1,
-        textLength: 1,
-        success: true,
-      });
-      analytics.trackEvent('x', 'ocr', 'complete');
-      analytics.trackError(new Error('e'));
-      expect(analytics.getUsageStats().errorRate).toBeCloseTo(1 / 2);
-    });
-
     it('does nothing when error collection is off', () => {
       const analytics = new AnalyticsManager({ collectErrorReports: false });
       analytics.trackError(new Error('e'));
@@ -315,24 +158,7 @@ describe('AnalyticsManager', () => {
     });
   });
 
-  describe('clear and config', () => {
-    it('clear wipes events, metrics and stats', () => {
-      const analytics = new AnalyticsManager();
-      analytics.trackTranslation({
-        sourceLanguage: 'a',
-        targetLanguage: 'b',
-        provider: 'p',
-        duration: 1,
-        textLength: 1,
-        success: true,
-      });
-      analytics.clear();
-      const data = analytics.exportAnalytics();
-      expect(data.events).toEqual([]);
-      expect(data.metrics).toEqual([]);
-      expect(data.usageStats).toMatchObject({ totalTranslations: 0, popularLanguagePairs: {} });
-    });
-
+  describe('config', () => {
     it('updateConfig changes behaviour right away', () => {
       const analytics = new AnalyticsManager();
       analytics.updateConfig({ enabled: false });
@@ -341,20 +167,67 @@ describe('AnalyticsManager', () => {
     });
   });
 
-  describe('persistence', () => {
-    it('writes the last 100 events plus stats to chrome.storage.local', async () => {
-      const analytics = new AnalyticsManager();
-      for (let i = 0; i < 105; i++) analytics.trackEvent(`e${i}`, 'ui', 'a');
-      await flush();
+  describe('the log in storage', () => {
+    const LOG = 'paneltranslate_analytics';
+    let store: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const loggedNames = () => store[LOG].events.map((e: { name: string }) => e.name);
 
-      const saved = chromeMock.storage.local.set.mock.calls.at(-1)![0].paneltranslate_analytics;
-      expect(saved.events).toHaveLength(100);
-      expect(saved.events[99].name).toBe('e104');
-      expect(saved.usageStats).toMatchObject({ totalTranslations: 0 });
-      expect(typeof saved.lastUpdated).toBe('number');
+    beforeEach(() => {
+      store = {};
+      chromeMock.storage.local.get.mockImplementation(async (key: string) =>
+        key in store ? { [key]: store[key] } : {}
+      );
+      chromeMock.storage.local.set.mockImplementation(async (items: object) => {
+        Object.assign(store, JSON.parse(JSON.stringify(items)));
+      });
     });
 
-    it('does not touch storage when persistData is off', async () => {
+    it('keeps the last 100 events and nothing else', async () => {
+      const analytics = new AnalyticsManager();
+      for (let i = 0; i < 105; i++) analytics.trackEvent(`e${i}`, 'ui', 'a');
+      analytics.recordMetric('m', 1, 'count');
+      await flush();
+
+      expect(loggedNames()).toHaveLength(100);
+      expect(loggedNames()[0]).toBe('e5');
+      expect(loggedNames()[99]).toBe('e104');
+      expect(Object.keys(store[LOG]).sort()).toEqual(['events', 'lastUpdated']);
+    });
+
+    it('adds to what the background and earlier popups have written', async () => {
+      new AnalyticsManager().trackEvent('translated', 'translation', 'classic');
+      await flush();
+      const popup = new AnalyticsManager();
+      popup.trackEvent('first click', 'ui', 'button_click');
+      await flush();
+      popup.trackEvent('second click', 'ui', 'button_click');
+      await flush();
+      expect(loggedNames()).toEqual(['translated', 'first click', 'second click']);
+    });
+
+    it('does not lose one of two entries made at the same moment', async () => {
+      const analytics = new AnalyticsManager();
+      analytics.trackEvent('a', 'ui', 'x');
+      await Promise.resolve(); // the first write is on its way
+      analytics.trackEvent('b', 'ui', 'x');
+      await flush();
+      expect(loggedNames()).toEqual(['a', 'b']);
+    });
+
+    it('writes nothing any more once the log is switched off', async () => {
+      const analytics = new AnalyticsManager();
+      analytics.trackEvent('a', 'ui', 'x');
+      analytics.updateConfig({ enabled: false }); // before the write started
+      await flush();
+      expect(store).toEqual({});
+
+      analytics.updateConfig({ enabled: true });
+      analytics.trackEvent('b', 'ui', 'x');
+      await flush();
+      expect(loggedNames()).toEqual(['b']);
+    });
+
+    it('is left alone when persistData is off', async () => {
       const analytics = new AnalyticsManager({ persistData: false });
       analytics.trackEvent('x', 'ui', 'y');
       await flush();
@@ -362,37 +235,18 @@ describe('AnalyticsManager', () => {
       expect(chromeMock.storage.local.set).not.toHaveBeenCalled();
     });
 
-    it('restores the stats of an earlier session, but not the choices saved with them', async () => {
-      chromeMock.storage.local.get.mockResolvedValue({
-        paneltranslate_analytics: {
-          usageStats: { totalTranslations: 7, popularLanguagePairs: { 'ja-en': 7 } },
-          // versions before 1.1.8 saved this, and it overruled the setting
-          config: { enabled: false },
-        },
-      });
-      const analytics = new AnalyticsManager({ enabled: true });
-      await flush();
-
-      expect(analytics.getUsageStats().totalTranslations).toBe(7);
-      analytics.trackEvent('e', 'ui', 'a');
-      expect(analytics.exportAnalytics().events).toHaveLength(1);
-    });
-
-    it('survives storage failures on load and save', async () => {
-      chromeMock.storage.local.get.mockRejectedValue(new Error('read fail'));
-      chromeMock.storage.local.set.mockRejectedValue(new Error('write fail'));
+    it('goes on after a write that failed', async () => {
       const analytics = new AnalyticsManager();
-      analytics.trackEvent('x', 'ui', 'y');
+      chromeMock.storage.local.set.mockRejectedValueOnce(new Error('write fail'));
+      analytics.trackEvent('lost', 'ui', 'y');
       await flush();
       expect(console.warn).toHaveBeenCalledWith(
-        'Failed to load persisted analytics data:',
+        'Failed to save the activity log:',
         expect.any(Error)
       );
-      expect(console.warn).toHaveBeenCalledWith(
-        'Failed to persist analytics data:',
-        expect.any(Error)
-      );
-      expect(analytics.exportAnalytics().events).toHaveLength(1);
+      analytics.trackEvent('kept', 'ui', 'y');
+      await flush();
+      expect(loggedNames()).toEqual(['kept']);
     });
   });
 });

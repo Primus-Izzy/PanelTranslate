@@ -1,12 +1,13 @@
 import {
   ExtensionMessage,
+  RenderOptions,
   SessionStats,
   TranslationProvider,
   UsageSummary,
   UserSettings,
 } from '@core/types';
 import { initializeAnalytics, trackEvent } from '@core/analytics';
-import { PopupAnalytics, PopupPerformanceMonitor } from './analytics';
+import { PopupPerformanceMonitor } from './analytics';
 
 const TRANSLATION_PROVIDERS: readonly string[] = [
   'google',
@@ -30,7 +31,6 @@ class PopupApp {
   private usageStats: UsageSummary | undefined;
   /** Translatable images the content script sees; null = script unreachable. */
   private pageImageCount: number | null = null;
-  private popupAnalytics: PopupAnalytics | null = null;
   private performanceMonitor: PopupPerformanceMonitor | null = null;
 
   constructor() {
@@ -65,16 +65,9 @@ class PopupApp {
       initializeAnalytics({
         enabled: this.settings?.privacySettings?.enableTelemetry ?? false,
         collectPerformanceMetrics: true,
-        collectUsageStats: true,
         collectErrorReports: this.settings?.privacySettings?.shareUsageData ?? false,
       });
       trackEvent('popup_open', 'ui', 'show');
-
-      // Setup analytics components
-      const analyticsContainer = document.getElementById('analytics-container');
-      if (analyticsContainer) {
-        this.popupAnalytics = new PopupAnalytics(analyticsContainer);
-      }
 
       this.performanceMonitor = new PopupPerformanceMonitor();
 
@@ -178,6 +171,12 @@ class PopupApp {
       providerSelect.addEventListener('change', this.handleProviderChange.bind(this));
     }
 
+    // Display mode selector
+    const displayModeSelect = document.getElementById('overlayMode') as HTMLSelectElement;
+    if (displayModeSelect) {
+      displayModeSelect.addEventListener('change', this.handleDisplayModeChange.bind(this));
+    }
+
     // Translate current page button
     const translatePageBtn = document.getElementById('translatePage');
     if (translatePageBtn) {
@@ -232,10 +231,12 @@ class PopupApp {
   private updateSettingsDisplay(): void {
     if (!this.settings) return;
 
-    // Auto-translate toggle
+    // Auto-translate toggle, for the site in the current tab
     const autoTranslateToggle = document.getElementById('autoTranslateToggle') as HTMLInputElement;
     if (autoTranslateToggle) {
-      autoTranslateToggle.checked = this.settings.autoTranslateEnabled;
+      const hostname = this.getSiteHostname();
+      autoTranslateToggle.disabled = !hostname;
+      autoTranslateToggle.checked = this.isAutoTranslateEnabledForSite(hostname);
     }
 
     // Target language
@@ -364,19 +365,21 @@ class PopupApp {
   private async handleAutoTranslateToggle(event: Event): Promise<void> {
     const toggle = event.target as HTMLInputElement;
     const isEnabled = toggle.checked;
+    const hostname = this.getSiteHostname();
+    if (!hostname) return;
 
     try {
-      await this.updateSetting('autoTranslateEnabled', isEnabled);
-
-      if (this.currentTab?.id) {
-        // Notify content script
-        await chrome.tabs.sendMessage(this.currentTab.id, {
-          type: 'TOGGLE_AUTO_TRANSLATE',
-          payload: { enabled: isEnabled },
-        });
-      }
-
-      this.showSuccess(`Auto-translate ${isEnabled ? 'enabled' : 'disabled'}`);
+      // The site list is all there is to change: the background passes it on to
+      // every open page, and the pages of this site start or stop.
+      const otherSites = (this.settings?.autoTranslateSites ?? []).filter(
+        (site) => site !== hostname
+      );
+      await this.updateSetting(
+        'autoTranslateSites',
+        isEnabled ? [...otherSites, hostname] : otherSites
+      );
+      this.updateCurrentPageInfo();
+      this.showSuccess(`Auto-translate ${isEnabled ? 'enabled' : 'disabled'} for ${hostname}`);
     } catch (error) {
       console.error('Failed to toggle auto-translate:', error);
       toggle.checked = !isEnabled; // Revert
@@ -412,6 +415,21 @@ class PopupApp {
     } catch (error) {
       console.error('Failed to change provider:', error);
       this.showError('Failed to update provider setting');
+    }
+  }
+
+  private async handleDisplayModeChange(event: Event): Promise<void> {
+    if (!this.settings) return;
+    const select = event.target as HTMLSelectElement;
+    const mode = select.value as RenderOptions['mode'];
+
+    try {
+      await this.updateSetting('overlaySettings', { ...this.settings.overlaySettings, mode });
+      this.showSuccess(`Display mode changed to ${select.selectedOptions[0]?.textContent || mode}`);
+    } catch (error) {
+      console.error('Failed to change display mode:', error);
+      select.value = this.settings.overlaySettings.mode; // Revert
+      this.showError('Failed to update the display mode');
     }
   }
 
@@ -484,12 +502,13 @@ class PopupApp {
 
   private handleToggleAdvanced(): void {
     const advancedSection = document.getElementById('advancedSection');
-    const toggleBtn = document.getElementById('advancedToggle');
+    // The label only: the button also holds the arrow.
+    const toggleLabel = document.querySelector('#advancedToggle span');
 
-    if (advancedSection && toggleBtn) {
+    if (advancedSection && toggleLabel) {
       const isHidden = advancedSection.classList.contains('hidden');
       advancedSection.classList.toggle('hidden', !isHidden);
-      toggleBtn.textContent = isHidden ? 'Hide Advanced' : 'Show Advanced';
+      toggleLabel.textContent = isHidden ? 'Hide Advanced' : 'Show Advanced';
     }
   }
 
@@ -499,12 +518,20 @@ class PopupApp {
   ): Promise<void> {
     if (!this.settings) return;
 
-    this.settings[key] = value;
-
-    await this.sendMessage({
+    const reply = await this.sendMessage<{ error?: string } | undefined>({
       type: 'SETTINGS_UPDATE',
       payload: { settings: { [key]: value } },
     });
+    if (reply?.error) {
+      throw new Error(reply.error);
+    }
+    this.settings[key] = value;
+  }
+
+  /** The site in the current tab, or '' where the extension cannot run. */
+  private getSiteHostname(): string {
+    const url = this.currentTab?.url ?? '';
+    return /^https?:/i.test(url) ? new URL(url).hostname : '';
   }
 
   private isAutoTranslateEnabledForSite(hostname: string): boolean {
@@ -582,12 +609,10 @@ class PopupApp {
   private getDefaultSettings(): UserSettings {
     return {
       defaultLanguage: 'en',
-      autoTranslateEnabled: false,
       preferredProvider: 'google',
       overlaySettings: {
         mode: 'overlay',
         fontMatching: true,
-        bubbleDetection: true,
         opacity: 0.9,
         backgroundColor: '#ffffff',
         textColor: '#000000',
@@ -604,7 +629,8 @@ class PopupApp {
         enableTelemetry: false,
         cacheTranslations: true,
       },
-    } as UserSettings;
+      autoTranslateSites: [],
+    } as unknown as UserSettings;
   }
 }
 

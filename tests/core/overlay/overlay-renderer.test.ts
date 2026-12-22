@@ -10,8 +10,10 @@ function makeCtx() {
     fillRect: jest.fn(),
     save: jest.fn(),
     restore: jest.fn(),
+    scale: jest.fn(),
     translate: jest.fn(),
     rotate: jest.fn(),
+    imageSmoothingQuality: 'low',
     font: '',
     fillStyle: '',
     textAlign: '',
@@ -56,6 +58,22 @@ function makeImage(width = 200, height = 100, naturalWidth = 400, naturalHeight 
   return { parent, image };
 }
 
+type Box = { top: number; left: number; width: number; height: number };
+const rect = (box: Box) =>
+  ({ ...box, right: box.left + box.width, bottom: box.top + box.height }) as DOMRect;
+
+/** Let the page show the image somewhere else, at the size it had. */
+function moveTo(image: HTMLImageElement, place: { top: number; left: number }) {
+  const { width, height } = image.getBoundingClientRect();
+  image.getBoundingClientRect = () => rect({ ...place, width, height });
+}
+
+const observers = ResizeObserver as unknown as jest.Mock;
+/** What the newest overlay watches the layout with. */
+const layoutObserver = () =>
+  observers.mock.results.at(-1)!.value as { observe: jest.Mock; disconnect: jest.Mock };
+const layoutChanged = () => observers.mock.calls.at(-1)![0]();
+
 describe('CanvasOverlayRenderer', () => {
   let ctx: ReturnType<typeof makeCtx>;
   let getContext: jest.Mock;
@@ -95,49 +113,64 @@ describe('CanvasOverlayRenderer', () => {
       expect(renderer.hasOverlay(image)).toBe(true);
     });
 
-    it('scales region boxes from natural to display size when clearing and filling', async () => {
+    it('scales region boxes from natural to display size', async () => {
       const { image } = makeImage(200, 100, 400, 200); // 0.5 scale
 
       await renderer.renderOverlay(image, [translation('Hello')], [region()], {
         mode: 'overlay',
         fontMatching: false,
-        bubbleDetection: true,
         opacity: 0.5,
         backgroundColor: '#ffeeaa',
         textColor: '#123456',
       });
 
-      // 100x40 region has area 4000 > 1000, so it is treated as a bubble: padded clear
-      expect(ctx.clearRect).toHaveBeenCalledWith(5 - 2, 10 - 2, 50 + 4, 20 + 4);
       expect(ctx.fillRect).toHaveBeenCalledWith(5, 10, 50, 20);
       expect(ctx.globalAlpha).toBe(0.5);
       expect(ctx.fillStyle).toBe('#123456');
       expect(ctx.fillText).toHaveBeenCalledWith('Hello', 5 + 25, expect.any(Number));
+      expect(ctx.drawImage).not.toHaveBeenCalled();
     });
 
-    it('uses an unpadded clear for small regions that are not bubbles', async () => {
-      const { image } = makeImage(400, 200, 400, 200);
-      await renderer.renderOverlay(
-        image,
-        [translation('Hi')],
-        [region({ boundingBox: { x: 1, y: 2, width: 20, height: 10 } })]
-      );
-      expect(ctx.clearRect).toHaveBeenCalledWith(1, 2, 20, 10);
+    it('does not let an earlier label show through a see-through one', async () => {
+      const { image } = makeImage(200, 100, 400, 200);
+      await renderer.renderOverlay(image, [translation('Hi')], [region()], {
+        mode: 'overlay',
+        opacity: 0.5,
+      });
+      expect(ctx.clearRect).toHaveBeenCalledWith(5, 10, 50, 20);
     });
 
-    it('skips clearing when bubble detection is off and skips the plate when transparent', async () => {
+    it('draws no plate when the background is transparent', async () => {
       const { image } = makeImage();
       await renderer.renderOverlay(image, [translation('Hi')], [region()], {
         mode: 'overlay',
-        fontMatching: true,
-        bubbleDetection: false,
         opacity: 1,
         backgroundColor: 'transparent',
-        textColor: '#000',
       });
-      expect(ctx.clearRect).not.toHaveBeenCalled();
       expect(ctx.fillRect).not.toHaveBeenCalled();
       expect(ctx.fillText).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['contain', 100, 100], // a 2:1 picture in a square box
+      ['scale-down', 100, 100],
+      ['cover', 200, 200],
+      ['none', 200, 200],
+      ['fill', 100, 200],
+    ])('draws labels at the scale of the picture for object-fit: %s', async (fit, x, y) => {
+      const { image } = makeImage(200, 200, 400, 200);
+      image.style.objectFit = fit;
+      image.style.objectPosition = 'left top';
+      const whole = region({ boundingBox: { x: 0, y: 0, width: 200, height: 200 } });
+
+      await renderer.renderOverlay(image, [translation('Hi')], [whole], { mode: 'overlay' });
+
+      // half of the picture's width and all of its height
+      const [, , width, height] = ctx.fillRect.mock.calls[0];
+      expect([width, height]).toEqual([x, fit === 'fill' ? 200 : y]);
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+      expect(canvas.style.objectFit).toBe(fit);
+      expect(canvas.style.objectPosition).toBe('left top');
     });
 
     it('only draws as many regions as there are matching translations', async () => {
@@ -270,7 +303,6 @@ describe('CanvasOverlayRenderer', () => {
           {
             mode: 'overlay',
             fontMatching: false,
-            bubbleDetection: false,
             opacity: 1,
             backgroundColor: '#fff',
             textColor: '#000',
@@ -334,22 +366,23 @@ describe('CanvasOverlayRenderer', () => {
       expect(renderer.hasOverlay(image)).toBe(false);
     });
 
-    it('clearOverlay removes the canvas and detaches the scroll and resize listeners', async () => {
+    it('clearOverlay removes the canvas and stops following the image', async () => {
       const add = jest.spyOn(window, 'addEventListener');
       const remove = jest.spyOn(window, 'removeEventListener');
       const { parent, image } = makeImage();
       await renderer.renderOverlay(image, [translation('A')], [region()]);
 
-      const scrollHandler = add.mock.calls.find((c) => c[0] === 'scroll')?.[1];
-      const resizeHandler = add.mock.calls.find((c) => c[0] === 'resize')?.[1];
-      expect(scrollHandler).toBeDefined();
+      const scroll = add.mock.calls.find((c) => c[0] === 'scroll')!;
+      const resize = add.mock.calls.find((c) => c[0] === 'resize')!;
 
       renderer.clearOverlay(image);
 
       expect(parent.querySelector('canvas')).toBeNull();
       expect(renderer.hasOverlay(image)).toBe(false);
-      expect(remove).toHaveBeenCalledWith('scroll', scrollHandler);
-      expect(remove).toHaveBeenCalledWith('resize', resizeHandler);
+      // `capture` is part of what identifies a listener
+      expect(remove).toHaveBeenCalledWith('scroll', scroll[1], { capture: true });
+      expect(remove).toHaveBeenCalledWith('resize', resize[1]);
+      expect(layoutObserver().disconnect).toHaveBeenCalled();
     });
 
     it('repositions the canvas by the offset between image and canvas on scroll', async () => {
@@ -357,14 +390,152 @@ describe('CanvasOverlayRenderer', () => {
       await renderer.renderOverlay(image, [translation('A')], [region()]);
       const canvas = image.nextElementSibling as HTMLCanvasElement;
       // image now appears 30px lower than the canvas landed
-      image.getBoundingClientRect = () =>
-        ({ top: 30, left: 12, width: 200, height: 100, right: 212, bottom: 130 }) as DOMRect;
+      moveTo(image, { top: 30, left: 12 });
 
       window.dispatchEvent(new Event('scroll'));
 
       expect(canvas.style.top).toBe('30px');
       expect(canvas.style.left).toBe('12px');
       expect(canvas.style.width).toBe('200px');
+    });
+
+    it('follows when a panel inside the page scrolls', async () => {
+      const { parent, image } = makeImage();
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+      moveTo(image, { top: -50, left: 0 });
+
+      parent.dispatchEvent(new Event('scroll')); // does not bubble
+
+      expect((image.nextElementSibling as HTMLElement).style.top).toBe('-50px');
+    });
+
+    it('follows when the layout changes without any scrolling', async () => {
+      const { parent, image } = makeImage();
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+      const watched = layoutObserver().observe.mock.calls.map(([element]) => element);
+      expect(watched).toEqual([image, parent, document.body, document.documentElement]);
+
+      moveTo(image, { top: 700, left: 0 });
+      layoutChanged();
+
+      expect((image.nextElementSibling as HTMLElement).style.top).toBe('700px');
+    });
+
+    it('is in the right place again after being hidden while the page scrolled', async () => {
+      const { image } = makeImage();
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+      renderer.setAllOverlaysVisible(false);
+      moveTo(image, { top: -80, left: 0 });
+      window.dispatchEvent(new Event('scroll'));
+
+      renderer.setAllOverlaysVisible(true);
+
+      expect((image.nextElementSibling as HTMLElement).style.top).toBe('-80px');
+    });
+
+    it('goes when the page takes the image away, and comes back with it', async () => {
+      const { parent, image } = makeImage();
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+
+      image.remove();
+      layoutChanged();
+      expect(parent.querySelector('canvas')).toBeNull();
+
+      parent.append(image);
+      layoutChanged();
+      expect(image.nextElementSibling!.tagName).toBe('CANVAS');
+    });
+
+    it('waits with the drawing until the page shows the image', async () => {
+      // a reader with an <img> for every page of the chapter, all but one hidden
+      const { image } = makeImage(200, 100, 400, 200);
+      const shown = image.getBoundingClientRect;
+      image.getBoundingClientRect = () => rect({ top: 0, left: 0, width: 0, height: 0 });
+
+      await renderer.renderOverlay(image, [translation('Hi')], [region()]);
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+      expect(canvas.style.display).toBe('none');
+      expect(ctx.fillText).not.toHaveBeenCalled();
+
+      image.getBoundingClientRect = shown; // its turn
+      layoutChanged();
+      expect(canvas.style.display).toBe('');
+      expect([canvas.width, canvas.height]).toEqual([200, 100]);
+      expect(ctx.fillRect).toHaveBeenCalledWith(5, 10, 50, 20);
+    });
+
+    it('goes and comes with its page', async () => {
+      const { image } = makeImage();
+      const shown = image.getBoundingClientRect;
+      await renderer.renderOverlay(image, [translation('Hi')], [region()]);
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+
+      image.getBoundingClientRect = () => rect({ top: 0, left: 0, width: 0, height: 0 });
+      layoutChanged();
+      expect(canvas.style.display).toBe('none');
+
+      image.getBoundingClientRect = shown;
+      layoutChanged();
+      expect(canvas.style.display).toBe('');
+      expect(ctx.fillText).toHaveBeenCalledTimes(1); // no need to draw it again
+    });
+
+    it('is drawn again when the page shows the image much larger', async () => {
+      const { image } = makeImage(200, 100, 800, 400);
+      await renderer.renderOverlay(image, [translation('Hi')], [region()]);
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+      const showAt = (width: number) => {
+        image.getBoundingClientRect = () => rect({ top: 0, left: 0, width, height: width / 2 });
+        layoutChanged();
+        return [canvas.width, canvas.style.width];
+      };
+      expect(showAt(250)).toEqual([200, '250px']); // stretched a little
+      expect(showAt(800)).toEqual([800, '800px']); // the reader's "original size"
+      expect(showAt(200)).toEqual([800, '200px']); // smaller is sharp enough
+    });
+
+    it('stays inside a panel that cuts off the image', async () => {
+      const { parent, image } = makeImage(200, 100);
+      parent.style.overflow = 'auto';
+      parent.getBoundingClientRect = () => rect({ top: 20, left: 0, width: 150, height: 60 });
+
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+
+      // 20 above the panel, 50 right of it, 20 below it
+      expect((image.nextElementSibling as HTMLElement).style.clipPath).toBe(
+        'inset(20px 50px 20px 0px)'
+      );
+    });
+
+    it('covers the image inside something the page has scaled', async () => {
+      const { image } = makeImage(300, 150); // 200x100, shown at 1.5 times that
+      Object.defineProperty(image, 'offsetWidth', { value: 200 });
+      moveTo(image, { top: 45, left: 0 });
+
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+
+      const { style } = image.nextElementSibling as HTMLElement;
+      expect([style.width, style.height, style.top]).toEqual(['200px', '100px', '30px']);
+    });
+
+    it('sits directly above the image, below what the page puts over it', async () => {
+      const { image } = makeImage();
+      image.style.zIndex = '3';
+      await renderer.renderOverlay(image, [translation('A')], [region()]);
+      expect((image.nextElementSibling as HTMLElement).style.zIndex).toBe('3');
+    });
+
+    it('leaves nothing behind when drawing fails', async () => {
+      const { parent, image } = makeImage();
+      ctx.fillRect.mockImplementation(() => {
+        throw new Error('canvas broke');
+      });
+      await expect(
+        renderer.renderOverlay(image, [translation('A')], [region()], { mode: 'side-by-side' })
+      ).rejects.toThrow('canvas broke');
+      expect(parent.innerHTML).toBe(image.outerHTML);
+      expect(image.style.width).toBe('');
+      expect(renderer.hasOverlay(image)).toBe(false);
     });
 
     it('clearOverlay also removes a stray overlay canvas next to an untracked image', () => {
@@ -377,105 +548,146 @@ describe('CanvasOverlayRenderer', () => {
     });
   });
 
-  describe('other render modes', () => {
-    it('side-by-side swaps the image for a flex container holding original and translated copies', async () => {
+  describe.each(['overlay', 'side-by-side', 'replace'] as const)('in %s mode', (mode) => {
+    it("keeps the page's own image where the page put it", async () => {
       const { parent, image } = makeImage();
-      image.src = 'https://example.com/a.png';
+      const before = parent.cloneNode(true) as HTMLElement;
 
-      await renderer.renderOverlay(image, [translation('Hi')], [region()], {
-        mode: 'side-by-side',
-        fontMatching: false,
-        bubbleDetection: false,
-        opacity: 1,
-        backgroundColor: '#fff',
-        textColor: '#000',
-      });
+      await renderer.renderOverlay(image, [translation('Hi')], [region()], { mode });
+      expect(image.parentElement).toBe(parent);
+      expect(parent.querySelectorAll('img')).toHaveLength(1);
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+      expect(canvas.classList.contains('paneltranslate-overlay')).toBe(true);
+      expect(canvas.style.pointerEvents).toBe('none');
 
-      const container = parent.querySelector('.paneltranslate-sidebyside') as HTMLElement;
-      expect(container).not.toBeNull();
-      expect(container.style.display).toBe('flex');
-      expect(parent.contains(image)).toBe(false);
-      const imgs = container.querySelectorAll('img');
-      expect(imgs).toHaveLength(2);
-      imgs.forEach((i) => expect(i.style.width).toBe('50%'));
-      expect(container.querySelector('canvas.paneltranslate-overlay')).not.toBeNull();
-    });
-
-    it('replace mode draws the image onto a canvas that takes its place', async () => {
-      const { parent, image } = makeImage(200, 100, 400, 200);
-      image.style.width = '50%';
-
-      await renderer.renderOverlay(image, [translation('Hi')], [region()], {
-        mode: 'replace',
-        fontMatching: false,
-        bubbleDetection: false,
-        opacity: 1,
-        backgroundColor: '#fff',
-        textColor: '#000',
-      });
-
-      const canvas = parent.querySelector('canvas.paneltranslate-replaced') as HTMLCanvasElement;
-      expect(canvas).not.toBeNull();
-      expect(canvas.width).toBe(400);
-      expect(canvas.height).toBe(200);
-      expect(canvas.style.width).toBe('50%');
-      expect(canvas.style.height).toBe('auto');
-      expect(parent.contains(image)).toBe(false);
-      expect(ctx.drawImage).toHaveBeenCalledWith(image, 0, 0);
-      // scale factor 1: region drawn at natural coordinates
-      expect(ctx.fillRect).toHaveBeenCalledWith(10, 20, 100, 40);
-    });
-
-    it('setRenderMode changes the mode used when none is passed explicitly', async () => {
-      const { parent, image } = makeImage();
-      renderer.setRenderMode('replace');
-      await renderer.renderOverlay(image, [translation('Hi')], [region()]);
-      expect(parent.querySelector('canvas.paneltranslate-replaced')).not.toBeNull();
-    });
-
-    it('updateAppearance changes defaults for later renders', async () => {
-      const { image } = makeImage();
-      renderer.updateAppearance({ backgroundColor: '#abcdef', bubbleDetection: false });
-      await renderer.renderOverlay(image, [translation('Hi')], [region()]);
-      // background colour from updated defaults is applied
-      expect(ctx.fillStyle).not.toBe('#ffffff');
-      expect(ctx.fillRect).toHaveBeenCalled();
-    });
-
-    test('clearing a replace-mode overlay puts the original image back', async () => {
-      const { parent, image } = makeImage();
-      await renderer.renderOverlay(image, [translation('Hi')], [region()], {
-        mode: 'replace',
-        fontMatching: false,
-        bubbleDetection: false,
-        opacity: 1,
-        backgroundColor: '#fff',
-        textColor: '#000',
-      });
       renderer.clearOverlay(image);
-      expect(parent.contains(image)).toBe(true);
+      expect(parent.children).toHaveLength(before.children.length);
+      expect(image.style.cssText).toBe('');
     });
   });
 
-  describe('exportTranslatedImage', () => {
-    it('draws the image and its overlay canvas and resolves the blob from toBlob', async () => {
+  describe('replace', () => {
+    it('draws the whole picture with solid labels, as large as the page shows it', async () => {
       const { image } = makeImage(200, 100, 400, 200);
-      await renderer.renderOverlay(image, [translation('Hi')], [region()]);
-      const overlay = image.nextElementSibling;
-      ctx.drawImage.mockClear();
 
-      const blob = await renderer.exportTranslatedImage(image);
+      await renderer.renderOverlay(image, [translation('Hi')], [region()], {
+        mode: 'replace',
+        opacity: 0.4,
+        backgroundColor: '#ffeeaa',
+      });
 
-      expect(ctx.drawImage).toHaveBeenNthCalledWith(1, image, 0, 0);
-      expect(ctx.drawImage).toHaveBeenNthCalledWith(2, overlay, 0, 0);
-      expect(blob).toBeDefined();
+      expect(ctx.drawImage.mock.calls).toEqual([[image, 0, 0, 200, 100]]);
+      expect(ctx.fillRect).toHaveBeenCalledWith(5, 10, 50, 20);
+      expect(ctx.globalAlpha).toBe(1);
+      // clearing would cut a hole in the picture
+      expect(ctx.clearRect).not.toHaveBeenCalled();
+      // all the pixels of the file, so that it stays sharp when zoomed in
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+      expect([canvas.width, canvas.height]).toEqual([400, 200]);
+      expect(ctx.scale).toHaveBeenCalledWith(2, 2);
+      expect([canvas.style.width, canvas.style.height]).toEqual(['200px', '100px']);
     });
 
-    it('exports just the image when there is no overlay', async () => {
-      const { image } = makeImage();
-      await renderer.exportTranslatedImage(image);
+    it('does not keep every pixel of a very large scan', async () => {
+      const { image } = makeImage(800, 1200, 6000, 9000);
+      await renderer.renderOverlay(image, [], [], { mode: 'replace' });
+      const { width, height } = image.nextElementSibling as HTMLCanvasElement;
+      expect(width * height).toBeLessThan(8_100_000);
+      expect(width).toBeGreaterThan(2 * 800);
+      expect(height / width).toBeCloseTo(1.5, 2);
+    });
+  });
+
+  describe('side by side', () => {
+    const show = (image: HTMLImageElement) =>
+      renderer.renderOverlay(image, [translation('Hi')], [region()], { mode: 'side-by-side' });
+
+    it('gives the image room for two and draws the translated picture in the right half', async () => {
+      const { image } = makeImage(200, 100, 400, 200);
+      // The page shows it as wide as it is asked to.
+      image.getBoundingClientRect = () =>
+        rect({ top: 0, left: 10, width: parseFloat(image.style.width) || 200, height: 100 });
+      await show(image);
+
+      const { style } = image;
+      expect(style.width).toBe('404px'); // two of 200 and a little space
+      expect(style.maxWidth).toBe('100%');
+      expect(style.height).toBe('auto');
+      // the original in the left half
+      expect([style.objectFit, style.objectPosition]).toEqual(['contain', 'left top']);
+      expect(style.getPropertyPriority('width')).toBe('important');
+
+      const canvas = image.nextElementSibling as HTMLCanvasElement;
+      expect([canvas.style.left, canvas.style.width]).toEqual(['214px', '200px']);
       expect(ctx.drawImage).toHaveBeenCalledTimes(1);
     });
+
+    it('gives the room back while the original is shown, and keeps what the page set', async () => {
+      const { image } = makeImage(200, 100, 400, 200);
+      image.style.cssText = 'width: 50%; height: 300px !important;';
+      await show(image);
+
+      renderer.setOverlayVisible(image, false);
+      expect(image.style.width).toBe('50%');
+      expect(image.style.height).toBe('300px');
+      expect(image.style.getPropertyPriority('height')).toBe('important');
+      expect(image.style.objectFit).toBe('');
+
+      renderer.setOverlayVisible(image, true);
+      expect(image.style.width).toBe('404px');
+    });
+
+    it('makes no room in an image that is hidden, or it would never appear again', async () => {
+      const { image } = makeImage(200, 100, 400, 200);
+      const shown = image.getBoundingClientRect;
+      await show(image);
+      image.getBoundingClientRect = () => rect({ top: 0, left: 0, width: 0, height: 0 });
+      renderer.setAllOverlaysVisible(false);
+      renderer.setAllOverlaysVisible(true);
+      expect(image.style.cssText).toBe('');
+
+      image.getBoundingClientRect = shown;
+      layoutChanged();
+      expect(image.style.width).toBe('404px');
+    });
+
+    it('does not undo a size the page has set in the meantime', async () => {
+      const { image } = makeImage(200, 100, 400, 200);
+      await show(image);
+      image.style.width = '900px'; // the reader's zoom button
+
+      renderer.clearOverlay(image);
+
+      expect(image.style.width).toBe('900px');
+      expect(image.style.height).toBe('');
+    });
+
+    it('stays in the middle when the image was wider than the picture in it', async () => {
+      const wide = makeImage(1000, 100, 400, 200).image;
+      wide.style.objectFit = 'contain';
+      await show(wide);
+      expect([wide.style.width, wide.style.marginLeft]).toEqual(['404px', 'auto']);
+
+      const tight = makeImage(200, 100, 400, 200).image;
+      await show(tight);
+      expect(tight.style.marginLeft).toBe('');
+    });
+  });
+
+  it('setRenderMode changes the mode used when none is passed explicitly', async () => {
+    const { image } = makeImage();
+    renderer.setRenderMode('replace');
+    await renderer.renderOverlay(image, [translation('Hi')], [region()]);
+    expect(ctx.drawImage).toHaveBeenCalled();
+  });
+
+  it('updateAppearance changes defaults for later renders', async () => {
+    const { image } = makeImage();
+    const fills: string[] = [];
+    Object.defineProperty(ctx, 'fillStyle', { set: (colour: string) => fills.push(colour) });
+    renderer.updateAppearance({ backgroundColor: '#abcdef' });
+    await renderer.renderOverlay(image, [translation('Hi')], [region()]);
+    expect(fills).toContain('#abcdef');
   });
 
   it('createOverlayRenderer returns a working renderer', () => {

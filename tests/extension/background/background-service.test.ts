@@ -1,7 +1,7 @@
 /**
  * Drives the real background service entry point (src/extension/background/index.ts)
  * through the listeners it registers on the chrome mocks: runtime messages,
- * commands, context menus, tab updates and storage changes.
+ * commands, context menus and storage changes.
  */
 import type { ExtensionMessage, PrivacySettings } from '@core/types';
 
@@ -27,7 +27,6 @@ interface Loaded {
   onInstalled: (details: { reason: string }) => Promise<void>;
   onStartup: () => void;
   onStorageChanged: (changes: Record<string, unknown>, area: string) => void;
-  onTabUpdated: (tabId: number, info: unknown, tab: unknown) => Promise<void>;
 }
 
 /** In-memory stand-in for a chrome.storage area. */
@@ -130,7 +129,6 @@ describe('background service', () => {
       chromeAny.runtime.onInstalled.addListener,
       chromeAny.runtime.onStartup.addListener,
       chromeAny.storage.onChanged.addListener,
-      chromeAny.tabs.onUpdated.addListener,
     ] as jest.Mock[];
     mocks.forEach((m) => m.mockClear());
 
@@ -143,15 +141,9 @@ describe('background service', () => {
     }
     await service.ensureInitialized();
 
-    const [
-      onMessage,
-      onCommand,
-      onMenuClick,
-      onInstalled,
-      onStartup,
-      onStorageChanged,
-      onTabUpdated,
-    ] = mocks.map((m) => m.mock.calls[0][0]);
+    const [onMessage, onCommand, onMenuClick, onInstalled, onStartup, onStorageChanged] = mocks.map(
+      (m) => m.mock.calls[0][0]
+    );
     return {
       service,
       onMessage,
@@ -160,7 +152,6 @@ describe('background service', () => {
       onInstalled,
       onStartup,
       onStorageChanged,
-      onTabUpdated,
     } as Loaded;
   }
 
@@ -594,6 +585,26 @@ describe('background service', () => {
       expect(await send(loaded, { type: 'RESET_SETTINGS' })).toEqual({ success: true });
       const settings = await send(loaded, { type: 'GET_SETTINGS' });
       expect(settings.defaultLanguage).not.toBe('ko');
+    });
+
+    it.each([
+      ['a change', 'SETTINGS_UPDATE', { settings: { defaultLanguage: 'de' } }, 'de'],
+      ['an import', 'IMPORT_SETTINGS', { settingsJson: '{"defaultLanguage":"de"}' }, 'de'],
+      ['a reset', 'RESET_SETTINGS', undefined, 'en'],
+    ])('tells every open page about %s', async (_what, type, payload, language) => {
+      const loaded = await load();
+      chromeAny.tabs.query.mockResolvedValue([{ id: 1 }, {}, { id: 2 }]);
+      // no content script in this one, for example a chrome:// page
+      chromeAny.tabs.sendMessage.mockRejectedValueOnce(new Error('no receiver'));
+
+      expect(await send(loaded, { type, payload } as never)).toEqual({ success: true });
+
+      const told = chromeAny.tabs.sendMessage.mock.calls;
+      expect(told.map(([tab]: [number]) => tab)).toEqual([1, 2]);
+      const [first] = toTab('SETTINGS_CHANGED');
+      expect(first.payload).toMatchObject({
+        settings: { defaultLanguage: language, overlaySettings: { mode: 'overlay' } },
+      });
     });
 
     it('IMPORT_SETTINGS applies valid JSON and rejects empty or invalid input', async () => {
@@ -1585,19 +1596,40 @@ describe('background service', () => {
       expect(chromeAny.tabs.sendMessage).not.toHaveBeenCalled();
     });
 
-    it('enables auto-translate for a site once and announces it to the tab', async () => {
+    it('adds the site of the page to the list once, and starts there each time', async () => {
       const loaded = await load();
       const tab = { id: 4, url: 'https://manga.example.org/read/1' };
+      chromeAny.tabs.query.mockResolvedValue([tab]);
       await loaded.service.handleAutoTranslateSite({}, tab);
       await loaded.service.handleAutoTranslateSite({}, tab);
 
-      expect((await send(loaded, { type: 'GET_SETTINGS' })).autoTranslateSites).toEqual([
-        'manga.example.org',
-      ]);
-      expect(toTab('AUTO_TRANSLATE_ENABLED')).toEqual([
-        { type: 'AUTO_TRANSLATE_ENABLED', payload: { hostname: 'manga.example.org' } },
-      ]);
+      const { autoTranslateSites } = await send(loaded, { type: 'GET_SETTINGS' });
+      expect(autoTranslateSites).toEqual(['manga.example.org']);
+      // Open pages hear about the new list, so that Settings and pages agree.
+      expect(toTab('SETTINGS_CHANGED')).toHaveLength(1);
+      expect(toTab('AUTO_TRANSLATE_ENABLED')).toHaveLength(2);
     });
+
+    it('keeps the sites that are in the list already', async () => {
+      const loaded = await load();
+      await send(loaded, {
+        type: 'SETTINGS_UPDATE',
+        payload: { settings: { autoTranslateSites: ['first.example.org'] } },
+      } as never);
+      await loaded.service.handleAutoTranslateSite({}, { id: 4, url: 'https://second.test/a' });
+      const { autoTranslateSites } = await send(loaded, { type: 'GET_SETTINGS' });
+      expect(autoTranslateSites).toEqual(['first.example.org', 'second.test']);
+    });
+
+    it.each(['chrome://extensions/', 'file:///home/me/page.html'])(
+      'does not add %s, which has no site',
+      async (url) => {
+        const loaded = await load();
+        await loaded.service.handleAutoTranslateSite({}, { id: 4, url });
+        expect((await send(loaded, { type: 'GET_SETTINGS' })).autoTranslateSites).toEqual([]);
+        expect(chromeAny.tabs.sendMessage).not.toHaveBeenCalled();
+      }
+    );
 
     it.each([
       ['toggle-auto-translate', 'TOGGLE_AUTO_TRANSLATE'],
@@ -1618,28 +1650,6 @@ describe('background service', () => {
       loaded.onCommand('toggle-auto-translate');
       loaded.onCommand('something-else');
       await flush();
-      expect(chromeAny.tabs.sendMessage).not.toHaveBeenCalled();
-    });
-
-    it('notifies a tab that finished loading on an auto-translate site', async () => {
-      const loaded = await load();
-      await send(loaded, {
-        type: 'SETTINGS_UPDATE',
-        payload: { settings: { autoTranslateSites: ['manga.example.org'] } },
-      } as never);
-      chromeAny.tabs.sendMessage.mockClear();
-
-      await loaded.onTabUpdated(5, { status: 'complete' }, { url: 'https://manga.example.org/a' });
-      expect(chromeAny.tabs.sendMessage).toHaveBeenCalledWith(5, {
-        type: 'AUTO_TRANSLATE_SITE_DETECTED',
-        payload: { hostname: 'manga.example.org' },
-      });
-
-      chromeAny.tabs.sendMessage.mockClear();
-      await loaded.onTabUpdated(5, { status: 'complete' }, { url: 'https://other.example.org/' });
-      await loaded.onTabUpdated(5, { status: 'loading' }, { url: 'https://manga.example.org/a' });
-      await loaded.onTabUpdated(5, { status: 'complete' }, { url: 'not a url' });
-      await loaded.onTabUpdated(5, { status: 'complete' }, {});
       expect(chromeAny.tabs.sendMessage).not.toHaveBeenCalled();
     });
   });

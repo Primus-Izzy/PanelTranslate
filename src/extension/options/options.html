@@ -98,16 +98,6 @@
                 <p class="setting-description">Which service Classic mode uses for detected text. In AI mode this also decides which of Gemini, OpenAI or Claude reads the image, falling back to whichever other key you have saved</p>
               </div>
 
-              <div class="setting-group">
-                <div class="setting-checkbox-group">
-                  <input type="checkbox" id="autoTranslateEnabled" name="autoTranslateEnabled" class="setting-checkbox">
-                  <label for="autoTranslateEnabled" class="checkbox-label">
-                    <span class="checkbox-title">Enable Auto-Translate</span>
-                    <span class="checkbox-description">Translate images automatically as they load on whitelisted sites</span>
-                  </label>
-                </div>
-              </div>
-
               <div class="setting-group span-2">
                 <label class="setting-label">Local Image Translation</label>
                 <div class="setting-actions">
@@ -266,16 +256,6 @@
                   </label>
                 </div>
               </div>
-
-              <div class="setting-group">
-                <div class="setting-checkbox-group">
-                  <input type="checkbox" id="bubbleDetection" name="bubbleDetection" class="setting-checkbox" checked>
-                  <label for="bubbleDetection" class="checkbox-label">
-                    <span class="checkbox-title">Speech Bubble Detection</span>
-                    <span class="checkbox-description">Detect bubbles and fit text to them automatically</span>
-                  </label>
-                </div>
-              </div>
             </div>
           </section>
 
@@ -291,7 +271,7 @@
               <textarea id="autoTranslateSites" name="autoTranslateSites"
                         rows="5" placeholder="manga.example.com&#10;comic.example.org&#10;webtoon.example.net"
                         class="setting-textarea"></textarea>
-              <p class="setting-description">One website per line. You can also right-click any page and choose "Enable auto-translate for this site"</p>
+              <p class="setting-description">One website per line. You can also right-click any page and choose "Enable auto-translate for this site", or use the switch in the popup</p>
             </div>
           </section>
 
@@ -357,7 +337,7 @@
                   <input type="checkbox" id="enableTelemetry" name="enableTelemetry" class="setting-checkbox">
                   <label for="enableTelemetry" class="checkbox-label">
                     <span class="checkbox-title">Keep an Activity Log</span>
-                    <span class="checkbox-description">Off by default. Notes translations, popup clicks and memory use on this device, for troubleshooting. Nothing is sent anywhere</span>
+                    <span class="checkbox-description">Off by default. Notes when images were translated and which popup buttons were clicked (the last 100 entries), for troubleshooting. Kept on this device, never sent anywhere</span>
                   </label>
                 </div>
               </div>

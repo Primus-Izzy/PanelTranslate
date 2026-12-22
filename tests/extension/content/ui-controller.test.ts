@@ -90,6 +90,22 @@ describe('UIController', () => {
       expect(q('.paneltranslate-indicator')!.style.top).toBe('440px');
     });
 
+    it('keeps out of sight for a page of the chapter that is hidden, until its turn', () => {
+      const rect = { top: 0, left: 0, width: 0, height: 0 };
+      const observers = ResizeObserver as unknown as jest.Mock;
+      const img = makeImg(rect);
+      ui.showTranslationIndicator(img);
+      expect(q('.paneltranslate-indicator')!.style.display).toBe('none');
+
+      Object.assign(rect, { top: 100, left: 50, width: 200, height: 80 });
+      observers.mock.calls.at(-1)![0]();
+      expect(q('.paneltranslate-indicator')!.style.display).toBe('flex');
+      expect(q('.paneltranslate-indicator')!.style.top).toBe('140px');
+
+      ui.hideTranslationIndicator(img);
+      expect(observers.mock.results.at(-1)!.value.disconnect).toHaveBeenCalled();
+    });
+
     test('hiding the indicator detaches its scroll and resize listeners', () => {
       const add = jest.spyOn(window, 'addEventListener');
       const remove = jest.spyOn(window, 'removeEventListener');
@@ -288,12 +304,6 @@ describe('UIController', () => {
       expect(document.querySelector('#injected')).toBeNull();
       expect(q('.paneltranslate-progress-message')!.textContent).toBe('<b id="injected">bold</b>');
     });
-
-    test('renders the hostname in the auto-translate prompt as inert text', () => {
-      ui.showAutoTranslateNotification('<b id="injected">x</b>', jest.fn());
-      expect(document.querySelector('#injected')).toBeNull();
-      expect(q('.paneltranslate-auto-message')!.textContent).toContain('<b id="injected">x</b>');
-    });
   });
 
   describe('progress', () => {
@@ -339,37 +349,6 @@ describe('UIController', () => {
       ui.showProgress('x', 10);
       ui.hideProgress();
       expect(q('.paneltranslate-progress-container')!.style.display).toBe('none');
-    });
-  });
-
-  describe('auto-translate prompt', () => {
-    it('names the host and runs the enable callback, then removes itself', () => {
-      const onEnable = jest.fn();
-      ui.showAutoTranslateNotification('manga.example.org', onEnable);
-
-      const note = q('.paneltranslate-auto-notification')!;
-      expect(note.querySelector('.paneltranslate-auto-message')!.textContent).toContain(
-        'manga.example.org'
-      );
-      (note.querySelector('.paneltranslate-auto-enable') as HTMLElement).click();
-
-      expect(onEnable).toHaveBeenCalledTimes(1);
-      expect(q('.paneltranslate-auto-notification')).toBeNull();
-    });
-
-    it('"Not now" dismisses without enabling', () => {
-      const onEnable = jest.fn();
-      ui.showAutoTranslateNotification('x.test', onEnable);
-      (q('.paneltranslate-auto-dismiss') as HTMLElement).click();
-      expect(onEnable).not.toHaveBeenCalled();
-      expect(q('.paneltranslate-auto-notification')).toBeNull();
-    });
-
-    it('does not auto-hide', () => {
-      jest.useFakeTimers();
-      ui.showAutoTranslateNotification('x.test', jest.fn());
-      jest.advanceTimersByTime(60_000);
-      expect(q('.paneltranslate-auto-notification')).not.toBeNull();
     });
   });
 

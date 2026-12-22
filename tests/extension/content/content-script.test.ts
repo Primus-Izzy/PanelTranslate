@@ -140,6 +140,7 @@ describe('content script', () => {
       measureText: jest.fn((t: string) => ({ width: t.length * 6 })),
       save: jest.fn(),
       restore: jest.fn(),
+      scale: jest.fn(),
       translate: jest.fn(),
       rotate: jest.fn(),
     };
@@ -570,42 +571,216 @@ describe('content script', () => {
       expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(0);
     });
 
-    it('offers auto-translate for a detected site and toggles it from the prompt', async () => {
+    describe('following the settings', () => {
+      const settingsChanged = (settings: Record<string, unknown>) =>
+        deliver({ type: 'SETTINGS_CHANGED', payload: { settings } } as never);
+      const announced = () => q('.paneltranslate-message-text')?.textContent ?? '';
+      const here = window.location.hostname;
+
+      it('starts when this site is added to the list and stops when it is removed', async () => {
+        boot();
+        await flush();
+        addImage({ className: 'manga-page' });
+
+        await settingsChanged({ autoTranslateSites: ['other.example.org', here] });
+        expect(announced()).toContain('Auto-translate enabled for this page');
+        expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(1);
+
+        await settingsChanged({ autoTranslateSites: ['other.example.org'] });
+        expect(document.body.textContent).toContain('Auto-translate disabled for this page');
+      });
+
+      it('keeps going when something else is changed', async () => {
+        replies.GET_SITE_AUTO_TRANSLATE_STATUS = { enabled: true };
+        boot();
+        await flush();
+        await settingsChanged({ autoTranslateSites: [here], defaultLanguage: 'ja' });
+        expect(document.body.textContent).not.toContain('Auto-translate disabled');
+
+        // still on: this is what switches it off
+        await deliver({ type: 'TOGGLE_AUTO_TRANSLATE' } as never);
+        expect(announced()).toContain('Auto-translate disabled for this page');
+      });
+
+      it('leaves a page alone where the shortcut switched it on or off', async () => {
+        boot();
+        await flush();
+        await deliver({ type: 'TOGGLE_AUTO_TRANSLATE' } as never); // on, for this page only
+        await settingsChanged({ autoTranslateSites: ['other.example.org'] });
+        expect(document.body.textContent).not.toContain('Auto-translate disabled');
+      });
+
+      it('does not start again where the shortcut switched it off', async () => {
+        replies.GET_SITE_AUTO_TRANSLATE_STATUS = { enabled: true };
+        boot();
+        await flush();
+        await deliver({ type: 'TOGGLE_AUTO_TRANSLATE' } as never); // off, for this page only
+        addImage({ className: 'manga-page' });
+        await settingsChanged({ autoTranslateSites: [here], defaultLanguage: 'ja' });
+        expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(0);
+      });
+
+      it('ignores a message without settings', async () => {
+        boot();
+        await flush();
+        expect(await deliver({ type: 'SETTINGS_CHANGED', payload: {} } as never)).toEqual({
+          success: true,
+        });
+        expect(await deliver({ type: 'SETTINGS_CHANGED' } as never)).toEqual({ success: true });
+        expect(q('.paneltranslate-message')).toBeNull();
+      });
+
+      it('says nothing when auto mode is already on', async () => {
+        boot();
+        await flush();
+        await deliver({ type: 'AUTO_TRANSLATE_ENABLED' } as never);
+        await deliver({ type: 'AUTO_TRANSLATE_ENABLED' } as never);
+        expect(document.querySelectorAll('.paneltranslate-message')).toHaveLength(1);
+      });
+
+      it('shows a new display mode on translated images without translating again', async () => {
+        boot();
+        await flush();
+        const img = addImage();
+        await complete(await startTranslation(img));
+        sent.length = 0;
+        ctx.drawImage.mockClear();
+        expect(img.style.width).toBe('');
+
+        await settingsChanged({ overlaySettings: { mode: 'side-by-side' } });
+
+        // room for two, with the picture drawn into the overlay
+        expect(img.style.width).not.toBe('');
+        expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+        expect(document.querySelectorAll('.paneltranslate-overlay')).toHaveLength(1);
+        expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(0);
+      });
+
+      it('keeps the original showing when the appearance changes meanwhile', async () => {
+        boot();
+        await flush();
+        await complete(await startTranslation(addImage()));
+        await deliver({ type: 'TOGGLE_ORIGINAL_VIEW' } as never);
+        await settingsChanged({ overlaySettings: { mode: 'replace' } });
+        expect(q('.paneltranslate-overlay')!.style.display).toBe('none');
+      });
+
+      it('shows it on an image the page had taken out, once that is back', async () => {
+        boot();
+        await flush();
+        const img = addImage();
+        await complete(await startTranslation(img));
+        img.remove();
+        ctx.drawImage.mockClear();
+        await settingsChanged({ overlaySettings: { mode: 'replace' } });
+        expect(ctx.drawImage).not.toHaveBeenCalled();
+
+        document.body.append(img);
+        (ResizeObserver as unknown as jest.Mock).mock.calls.at(-1)![0]();
+        expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+        expect(img.nextElementSibling!.classList.contains('paneltranslate-overlay')).toBe(true);
+      });
+    });
+  });
+
+  /** Many readers show every page of a chapter in the same <img>. */
+  describe('when the page shows another picture in the same image', () => {
+    let img: HTMLImageElement;
+
+    beforeEach(async () => {
       boot();
       await flush();
-      await deliver({
-        type: 'AUTO_TRANSLATE_SITE_DETECTED',
-        payload: { hostname: 'manga.example.org' },
-      } as never);
-
-      const prompt = q('.paneltranslate-auto-notification')!;
-      expect(prompt.textContent).toContain('manga.example.org');
-
-      (prompt.querySelector('.paneltranslate-auto-enable') as HTMLElement).click();
-      await flush();
-      expect(document.body.textContent).toContain('Auto-translate enabled for this page');
-      expect(q('.paneltranslate-auto-notification')).toBeNull();
+      img = addImage({ src: 'https://cdn.example.net/ch/1.png' });
+      sent.length = 0;
     });
 
-    it('ignores a site-detected message without a hostname', async () => {
-      boot();
-      await flush();
-      await deliver({ type: 'AUTO_TRANSLATE_SITE_DETECTED', payload: {} } as never);
-      expect(q('.paneltranslate-auto-notification')).toBeNull();
+    const turnPage = (src = 'https://cdn.example.net/ch/2.png', event = 'load') => {
+      img.setAttribute('src', src);
+      img.dispatchEvent(new Event(event));
+    };
+
+    it.each(['load', 'error'])('takes the old translation away on %s', async (event) => {
+      await complete(await startTranslation(img));
+      expect(q('.paneltranslate-overlay')).not.toBeNull();
+
+      turnPage(undefined, event);
+
+      expect(q('.paneltranslate-overlay')).toBeNull();
+      expect(img.hasAttribute('data-paneltranslate-id')).toBe(false);
     });
 
-    it('SETTINGS_CHANGED can switch auto mode and ignores a missing settings payload', async () => {
-      boot();
+    it('keeps the translation when the same picture loads again', async () => {
+      await complete(await startTranslation(img));
+      img.dispatchEvent(new Event('load'));
+      expect(q('.paneltranslate-overlay')).not.toBeNull();
+    });
+
+    it('does not put a late answer on the new picture', async () => {
+      const first = await startTranslation(img);
+      turnPage();
+      expect(q('.paneltranslate-indicator')).toBeNull();
+
+      await complete(first);
+
+      expect(q('.paneltranslate-overlay')).toBeNull();
+    });
+
+    it('does not put a late answer on a picture that is still loading', async () => {
+      const first = await startTranslation(img);
+      img.setAttribute('src', 'https://cdn.example.net/ch/2.png'); // no load event yet
+      await complete(first);
+      expect(q('.paneltranslate-overlay')).toBeNull();
+    });
+
+    it('translates the new picture under an id of its own', async () => {
+      const first = await startTranslation(img);
+      await complete(first);
+      turnPage();
+
+      const second = await startTranslation(img);
+
+      expect(second).not.toBe(first);
+      expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(2);
+      await complete(second);
+      expect(document.querySelectorAll('.paneltranslate-overlay')).toHaveLength(1);
+    });
+
+    it('translates the new picture by itself in auto mode', async () => {
+      await deliver({ type: 'AUTO_TRANSLATE_ENABLED' } as never);
+      await complete(imageIdOf(img));
+      Object.defineProperty(img, 'complete', { value: true });
+      sent.length = 0;
+
+      turnPage();
       await flush();
-      await deliver({ type: 'SETTINGS_CHANGED', payload: {} } as never);
-      await deliver({ type: 'SETTINGS_CHANGED' } as never);
-      await deliver({
-        type: 'SETTINGS_CHANGED',
-        payload: { settings: { autoTranslateEnabled: true, overlaySettings: { opacity: 0.5 } } },
-      } as never);
-      // auto flag on: the next toggle turns it off again
-      await deliver({ type: 'TOGGLE_AUTO_TRANSLATE' } as never);
-      expect(document.body.textContent).toContain('Auto-translate disabled for this page');
+
+      expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(1);
+    });
+
+    it('does not take a copy the page made for the translated image', async () => {
+      const id = await startTranslation(img);
+      await complete(id);
+      const copy = img.cloneNode() as HTMLImageElement; // carries the id along
+      copy.setAttribute('src', 'https://cdn.example.net/ch/9.png');
+      document.body.appendChild(copy);
+
+      await startTranslation(copy);
+
+      expect(imageIdOf(copy)).not.toBe(id);
+      expect(img.nextElementSibling!.classList.contains('paneltranslate-overlay')).toBe(true);
+    });
+
+    it('still waits for an image that the page copies while it is being translated', async () => {
+      const run = deliver({ type: 'TRANSLATE_ALL_IMAGES' } as never);
+      await flush();
+      const copy = img.cloneNode() as HTMLImageElement;
+      copy.setAttribute('src', 'https://cdn.example.net/ch/9.png');
+      document.body.appendChild(copy);
+      await startTranslation(copy);
+
+      await complete(imageIdOf(img));
+      await run;
+      expect(document.body.textContent).toContain('Translated 1 image');
     });
   });
 

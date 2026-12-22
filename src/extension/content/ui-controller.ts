@@ -28,12 +28,15 @@ export class UIController {
     document.body.appendChild(indicator);
     this.indicators.set(img, indicator);
 
-    // Update position on scroll/resize, keeping a way to detach the listeners
-    // again when the indicator is hidden or removed.
+    // Follow the image, which may be a page of a chapter that is still hidden,
+    // and keep a way to stop once the indicator is removed.
     const updatePosition = () => this.positionIndicator(indicator, img);
+    const layout = new ResizeObserver(updatePosition);
+    layout.observe(img);
     window.addEventListener('scroll', updatePosition);
     window.addEventListener('resize', updatePosition);
     this.indicatorCleanups.set(img, () => {
+      layout.disconnect();
       window.removeEventListener('scroll', updatePosition);
       window.removeEventListener('resize', updatePosition);
     });
@@ -255,62 +258,6 @@ export class UIController {
     }
   }
 
-  showAutoTranslateNotification(hostname: string, onEnable: () => void): void {
-    const notification = document.createElement('div');
-    notification.className = 'paneltranslate-auto-notification';
-
-    const content = document.createElement('div');
-    content.className = 'paneltranslate-auto-content';
-
-    const icon = document.createElement('div');
-    icon.className = 'paneltranslate-auto-icon';
-    icon.textContent = '🌐';
-
-    const text = document.createElement('div');
-    text.className = 'paneltranslate-auto-text';
-
-    const title = document.createElement('div');
-    title.className = 'paneltranslate-auto-title';
-    title.textContent = 'Auto-translate available';
-
-    const message = document.createElement('div');
-    message.className = 'paneltranslate-auto-message';
-    message.textContent = `Would you like to automatically translate images on ${hostname}?`;
-
-    text.appendChild(title);
-    text.appendChild(message);
-
-    const actions = document.createElement('div');
-    actions.className = 'paneltranslate-auto-actions';
-
-    const enableBtn = document.createElement('button');
-    enableBtn.className = 'paneltranslate-auto-enable';
-    enableBtn.textContent = 'Enable';
-    enableBtn.addEventListener('click', () => {
-      onEnable();
-      notification.remove();
-    });
-
-    const dismissBtn = document.createElement('button');
-    dismissBtn.className = 'paneltranslate-auto-dismiss';
-    dismissBtn.textContent = 'Not now';
-    dismissBtn.addEventListener('click', () => {
-      notification.remove();
-    });
-
-    actions.appendChild(enableBtn);
-    actions.appendChild(dismissBtn);
-
-    content.appendChild(icon);
-    content.appendChild(text);
-    content.appendChild(actions);
-
-    notification.appendChild(content);
-
-    // Show at top of page
-    this.showNotification(notification, 'auto-translate', false);
-  }
-
   showLanguageSelector(onSelect: (language: string) => void): void {
     const selector = document.createElement('div');
     selector.className = 'paneltranslate-language-selector';
@@ -445,7 +392,7 @@ export class UIController {
       padding: 8px 12px;
       border-radius: 4px;
       font-size: 12px;
-      display: flex;
+      display: ${rect.width > 0 ? 'flex' : 'none'};
       align-items: center;
       gap: 8px;
       pointer-events: none;
@@ -567,60 +514,6 @@ export class UIController {
         cursor: pointer;
         padding: 2px;
         margin-left: auto;
-      }
-      
-      .paneltranslate-auto-notification {
-        background: white;
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        padding: 16px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        max-width: 400px;
-      }
-      
-      .paneltranslate-auto-content {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      
-      .paneltranslate-auto-icon {
-        font-size: 24px;
-        flex-shrink: 0;
-      }
-      
-      .paneltranslate-auto-title {
-        font-weight: bold;
-        margin-bottom: 4px;
-      }
-      
-      .paneltranslate-auto-message {
-        color: #666;
-        font-size: 14px;
-        margin-bottom: 12px;
-      }
-      
-      .paneltranslate-auto-actions {
-        display: flex;
-        gap: 8px;
-      }
-      
-      .paneltranslate-auto-enable {
-        background: #2196F3;
-        color: white;
-        border: none;
-        padding: 8px 16px;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-      
-      .paneltranslate-auto-dismiss {
-        background: #f5f5f5;
-        color: #666;
-        border: none;
-        padding: 8px 16px;
-        border-radius: 4px;
-        cursor: pointer;
       }
       
       .paneltranslate-progress-content {

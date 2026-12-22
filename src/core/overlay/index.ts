@@ -1,6 +1,16 @@
 import { Translation, TextRegion, RenderOptions } from '../types';
 import { clampFontScale, fitHorizontalText } from '../render-utils';
 
+/** Two pictures next to each other with a little space between, in widths of one. */
+const PAIR_WIDTH = 2.02;
+
+/**
+ * How many pixels a translated picture may have, unless it is shown larger than
+ * that. Enough to stay sharp on a dense screen; keeping every page of a chapter
+ * at the size of a large scan would take gigabytes.
+ */
+const SHARP_PIXELS = 8_000_000;
+
 export interface OverlayRenderer {
   renderOverlay(
     image: HTMLImageElement,
@@ -11,7 +21,6 @@ export interface OverlayRenderer {
 
   clearOverlay(image: HTMLImageElement): void;
   setRenderMode(mode: RenderOptions['mode']): void;
-  exportTranslatedImage(image: HTMLImageElement): Promise<Blob>;
   updateAppearance(options: Partial<RenderOptions>): void;
   /** Show or hide one image's overlay without destroying it (view toggle). */
   setOverlayVisible(image: HTMLImageElement, visible: boolean): void;
@@ -70,34 +79,159 @@ const TURNED_IN_COLUMNS = /[ー―—–\-〜～…‥「」『』（）()【】
 /** Marks that sit in the top right of their cell in a column, not the bottom left. */
 const RAISED_IN_COLUMNS = /[、。，．]/;
 
+/**
+ * One image's translation on the page: a canvas that stays exactly over it.
+ *
+ * Whatever the display mode, the page keeps its own <img>, in its own place, and
+ * the canvas lets clicks through to it. Side by Side and Replace used to take the
+ * image out of the page. That broke layouts and click-to-turn, left nothing to
+ * show for "show original", and made auto-translate pay again for the copies.
+ */
+class PlacedOverlay {
+  private readonly canvas = document.createElement('canvas');
+  private readonly layout = new ResizeObserver(() => this.follow());
+  private visible = false;
+  private drawnWidth = 0;
+  private giveRoomBack: (() => void) | undefined;
+  /** What cuts off the image, but not a canvas positioned against something outside it. */
+  private panels: Element[] = [];
+
+  constructor(
+    private readonly image: HTMLImageElement,
+    private readonly beside: boolean,
+    private readonly draw: (canvas: HTMLCanvasElement) => void
+  ) {
+    const { style, classList } = this.canvas;
+    classList.add('paneltranslate-overlay');
+    style.position = 'absolute';
+    style.top = '0px';
+    style.left = '0px';
+    style.display = 'none';
+    style.pointerEvents = 'none';
+    // Directly above the image, and below whatever the page keeps above it, such
+    // as a menu bar that stays in place while the pictures scroll under it.
+    style.zIndex = getComputedStyle(image).zIndex;
+
+    // A panel that scrolls by itself does not tell the window, except on the way
+    // down to it, hence `capture`. The observer covers what moves without any
+    // scrolling: a picture further up that loads late, or a page being turned.
+    window.addEventListener('scroll', this.follow, { passive: true, capture: true });
+    window.addEventListener('resize', this.follow);
+    this.layout.observe(image);
+  }
+
+  /** Show the translation, or the page as it was without it. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.canvas.style.display = 'none';
+    this.giveRoomBack?.();
+    this.giveRoomBack = undefined;
+    this.follow();
+  }
+
+  /**
+   * Take everything out of the page again. Without this the listeners would
+   * outlive the canvas, keep it and the image alive, and measure the layout on
+   * every scroll for the rest of the visit.
+   */
+  remove(): void {
+    window.removeEventListener('scroll', this.follow, { capture: true });
+    window.removeEventListener('resize', this.follow);
+    this.layout.disconnect();
+    this.giveRoomBack?.();
+    this.canvas.remove();
+  }
+
+  /**
+   * Move the canvas to where the image is now.
+   *
+   * Which ancestor an absolutely positioned canvas is placed against is up to the
+   * page. So it is measured: see how far the canvas is from the image, and shift
+   * it by the difference.
+   */
+  private readonly follow = (): void => {
+    const { image, canvas } = this;
+    if (!this.visible) return;
+    if (!image.isConnected) {
+      // The page took the image away, as readers do when they turn the page.
+      canvas.remove();
+      return;
+    }
+    if (!canvas.isConnected) {
+      image.after(canvas);
+      for (let parent = image.parentElement; parent; parent = parent.parentElement) {
+        this.layout.observe(parent);
+      }
+    }
+
+    // Other readers keep every page of a chapter and hide all but one. Those
+    // have no size to go by until it is their turn.
+    if (!hasSize(image)) {
+      canvas.style.display = 'none';
+      return;
+    }
+    if (canvas.style.display === 'none') {
+      canvas.style.display = '';
+      this.appear();
+    }
+
+    const box = image.getBoundingClientRect();
+    const width = this.beside ? box.width / PAIR_WIDTH : box.width;
+    const left = box.right - width;
+
+    const scale = pageScale(image);
+    canvas.style.width = `${width / scale}px`;
+    canvas.style.height = `${box.height / scale}px`;
+
+    const landed = canvas.getBoundingClientRect();
+    canvas.style.top = `${parseFloat(canvas.style.top) + (box.top - landed.top) / scale}px`;
+    canvas.style.left = `${parseFloat(canvas.style.left) + (left - landed.left) / scale}px`;
+
+    if (this.panels.length > 0) {
+      const cut = { top: 0, right: 0, bottom: 0, left: 0 };
+      for (const panel of this.panels) {
+        const edge = panel.getBoundingClientRect();
+        cut.top = Math.max(cut.top, edge.top - box.top);
+        cut.right = Math.max(cut.right, box.right - edge.right);
+        cut.bottom = Math.max(cut.bottom, box.bottom - edge.bottom);
+        cut.left = Math.max(cut.left, edge.left - left);
+      }
+      const sides = [cut.top, cut.right, cut.bottom, cut.left];
+      canvas.style.clipPath = `inset(${sides.map((side) => `${side / scale}px`).join(' ')})`;
+    }
+
+    // Drawn for the size it is shown at, and again for a much larger one, such as
+    // the reader's "original size". Stretching the drawing would blur the text.
+    if (width > this.drawnWidth * 1.5) {
+      this.drawnWidth = width;
+      this.draw(canvas);
+    }
+  };
+
+  /** What depends on how the page shows the image, now that it does. */
+  private appear(): void {
+    const { image, canvas } = this;
+    if (this.beside) this.giveRoomBack ??= makeRoomForTwo(image);
+
+    const { objectFit, objectPosition } = getComputedStyle(image);
+    canvas.style.objectFit = objectFit;
+    canvas.style.objectPosition = objectPosition;
+    this.panels = panelsBetween(image, canvas.offsetParent);
+  }
+}
+
+/** Draws translations over the page's images. */
 export class CanvasOverlayRenderer implements OverlayRenderer {
   private renderMode: RenderOptions['mode'] = 'overlay';
   private defaultOptions: RenderOptions = {
     mode: 'overlay',
     fontMatching: true,
-    bubbleDetection: true,
     opacity: 0.9,
     backgroundColor: '#ffffff',
     textColor: '#000000',
   };
-  private fontMatcher: FontMatcher;
-  private bubbleDetector: BubbleDetector;
-  private overlayElements: Map<HTMLImageElement, HTMLElement> = new Map();
-  /**
-   * Detaches the scroll/resize listeners for one image's overlay.
-   *
-   * Without this the listeners outlived the canvas: clearOverlay removed the
-   * element but nothing removed the handlers, so every translated panel left
-   * two live listeners behind. They leak the canvas and image they close over,
-   * and each one still measures layout on every scroll tick, so a long chapter
-   * degrades scrolling in proportion to the number of panels translated.
-   */
-  private overlayCleanups: Map<HTMLImageElement, () => void> = new Map();
-
-  constructor() {
-    this.fontMatcher = new FontMatcher();
-    this.bubbleDetector = new BubbleDetector();
-  }
+  private fontMatcher = new FontMatcher();
+  private overlays: Map<HTMLImageElement, PlacedOverlay> = new Map();
 
   async renderOverlay(
     image: HTMLImageElement,
@@ -110,62 +244,38 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     // Clear any existing overlay
     this.clearOverlay(image);
 
-    switch (mergedOptions.mode) {
-      case 'overlay':
-        await this.renderCanvasOverlay(image, translations, regions, mergedOptions);
-        break;
-      case 'side-by-side':
-        await this.renderSideBySide(image, translations, regions, mergedOptions);
-        break;
-      case 'replace':
-        await this.renderReplace(image, translations, regions, mergedOptions);
-        break;
+    const overlay = new PlacedOverlay(image, mergedOptions.mode === 'side-by-side', (canvas) =>
+      this.draw(canvas, image, translations, regions, mergedOptions)
+    );
+    this.overlays.set(image, overlay);
+    try {
+      overlay.setVisible(true);
+    } catch (error) {
+      this.clearOverlay(image);
+      throw error;
     }
   }
 
   setOverlayVisible(image: HTMLImageElement, visible: boolean): void {
-    const overlay = this.overlayElements.get(image);
-    if (overlay) {
-      overlay.style.display = visible ? '' : 'none';
-    }
+    this.overlays.get(image)?.setVisible(visible);
   }
 
   setAllOverlaysVisible(visible: boolean): void {
-    this.overlayElements.forEach((overlay) => {
-      overlay.style.display = visible ? '' : 'none';
-    });
+    this.overlays.forEach((overlay) => overlay.setVisible(visible));
   }
 
   hasOverlay(image: HTMLImageElement): boolean {
-    return this.overlayElements.has(image);
+    return this.overlays.has(image);
   }
 
   clearOverlay(image: HTMLImageElement): void {
-    // Detach the position listeners before dropping the canvas, or they stay
-    // bound to a detached element for the life of the page.
-    this.overlayCleanups.get(image)?.();
-    this.overlayCleanups.delete(image);
+    this.overlays.get(image)?.remove();
+    this.overlays.delete(image);
 
-    const existingOverlay = this.overlayElements.get(image);
-    if (existingOverlay) {
-      // 'replace' and 'side-by-side' swap the original <img> out of the DOM, so
-      // removing the overlay alone would leave the page with neither the
-      // translation nor the original image. Swap the image back in first.
-      if (
-        existingOverlay.classList.contains('paneltranslate-replaced') ||
-        existingOverlay.classList.contains('paneltranslate-sidebyside')
-      ) {
-        existingOverlay.parentNode?.replaceChild(image, existingOverlay);
-      } else {
-        existingOverlay.remove();
-      }
-      this.overlayElements.delete(image);
-    }
-
-    // Also clear any canvas overlays
-    const canvas = image.nextElementSibling;
-    if (canvas && canvas.classList.contains('paneltranslate-overlay')) {
-      canvas.remove();
+    // One that is not ours to know: the page can copy an image with its overlay.
+    const stray = image.nextElementSibling;
+    if (stray?.classList.contains('paneltranslate-overlay')) {
+      stray.remove();
     }
   }
 
@@ -174,117 +284,57 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     this.defaultOptions.mode = mode;
   }
 
-  async exportTranslatedImage(image: HTMLImageElement): Promise<Blob> {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d')!;
-
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-
-    // Draw the original image
-    ctx.drawImage(image, 0, 0);
-
-    // Find the overlay canvas
-    const overlayCanvas = image.nextElementSibling as HTMLCanvasElement;
-    if (overlayCanvas && overlayCanvas.classList.contains('paneltranslate-overlay')) {
-      ctx.drawImage(overlayCanvas, 0, 0);
-    }
-
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => {
-        resolve(blob!);
-      }, 'image/png');
-    });
-  }
-
   updateAppearance(options: Partial<RenderOptions>): void {
     this.defaultOptions = { ...this.defaultOptions, ...options };
   }
 
-  private async renderCanvasOverlay(
+  /**
+   * Overlay draws only the translated text. The other two modes draw the whole
+   * picture with the translation in it, so that nothing of the original text is
+   * left to show through.
+   */
+  private draw(
+    canvas: HTMLCanvasElement,
     image: HTMLImageElement,
     translations: Translation[],
     regions: TextRegion[],
     options: RenderOptions
-  ): Promise<void> {
-    const canvas = document.createElement('canvas');
+  ): void {
+    const { width, height } = shownSize(image);
+    const wholePicture = options.mode !== 'overlay';
+    const enough = Math.sqrt(SHARP_PIXELS / (width * height));
+    const density = wholePicture ? Math.max(1, Math.min(image.naturalWidth / width, enough)) : 1;
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+
     const ctx = canvas.getContext('2d')!;
-
-    // Position canvas over the image
-    this.setupOverlayCanvas(canvas, image);
-
-    // Set canvas size to match image display size
-    const rect = image.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
-
-    // Calculate scale factors
-    const scaleX = rect.width / image.naturalWidth;
-    const scaleY = rect.height / image.naturalHeight;
-
-    // Render each translation
-    for (let i = 0; i < Math.min(translations.length, regions.length); i++) {
-      const translation = translations[i];
-      const region = regions[i];
-
-      await this.renderTextRegion(ctx, translation, region, options, scaleX, scaleY);
+    ctx.scale(density, density);
+    if (wholePicture) {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, 0, 0, width, height);
     }
 
-    // Store reference for cleanup
-    this.overlayElements.set(image, canvas);
+    const labelOptions = wholePicture ? { ...options, opacity: 1 } : options;
+    for (let i = 0; i < Math.min(translations.length, regions.length); i++) {
+      this.renderTextRegion(
+        ctx,
+        translations[i],
+        regions[i],
+        labelOptions,
+        width / image.naturalWidth,
+        height / image.naturalHeight
+      );
+    }
   }
 
-  private setupOverlayCanvas(canvas: HTMLCanvasElement, image: HTMLImageElement): void {
-    canvas.classList.add('paneltranslate-overlay');
-    canvas.style.position = 'absolute';
-    canvas.style.top = '0';
-    canvas.style.left = '0';
-    canvas.style.pointerEvents = 'none';
-    canvas.style.zIndex = '10';
-
-    // Insert canvas after the image
-    image.parentNode!.insertBefore(canvas, image.nextSibling);
-
-    // Reposition only. Reassigning canvas.width/height clears the bitmap, so
-    // scrolling must never touch the buffer; CSS size tracks the image instead.
-    // Positioning is self-correcting: after placing the canvas, measure how far
-    // it actually landed from the image and shift by the difference. This works
-    // whatever containing block the host page gives absolutely positioned
-    // elements (positioned ancestors, transforms, margins, all of it).
-    const updatePosition = () => {
-      const imgRect = image.getBoundingClientRect();
-      canvas.style.width = `${imgRect.width}px`;
-      canvas.style.height = `${imgRect.height}px`;
-
-      const canvasRect = canvas.getBoundingClientRect();
-      const currentTop = parseFloat(canvas.style.top || '0') || 0;
-      const currentLeft = parseFloat(canvas.style.left || '0') || 0;
-      canvas.style.top = `${currentTop + (imgRect.top - canvasRect.top)}px`;
-      canvas.style.left = `${currentLeft + (imgRect.left - canvasRect.left)}px`;
-    };
-
-    // Initial position
-    updatePosition();
-
-    // Update on scroll and resize, and keep a way to detach them again.
-    window.addEventListener('scroll', updatePosition, { passive: true });
-    window.addEventListener('resize', updatePosition);
-
-    this.overlayCleanups.get(image)?.();
-    this.overlayCleanups.set(image, () => {
-      window.removeEventListener('scroll', updatePosition);
-      window.removeEventListener('resize', updatePosition);
-    });
-  }
-
-  private async renderTextRegion(
+  private renderTextRegion(
     ctx: CanvasRenderingContext2D,
     translation: Translation,
     region: TextRegion,
     options: RenderOptions,
     scaleX: number,
     scaleY: number
-  ): Promise<void> {
+  ): void {
     const scaledBox = {
       x: region.boundingBox.x * scaleX,
       y: region.boundingBox.y * scaleY,
@@ -292,14 +342,14 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
       height: region.boundingBox.height * scaleY,
     };
 
-    // Clear the original text area if bubble detection is enabled
-    if (options.bubbleDetection) {
-      await this.clearTextArea(ctx, scaledBox, region);
+    // A see-through plate must not show an earlier label that it overlaps.
+    if ((options.opacity ?? 1) < 1) {
+      ctx.clearRect(scaledBox.x, scaledBox.y, scaledBox.width, scaledBox.height);
     }
 
     // Determine font properties
     const fontInfo = options.fontMatching
-      ? await this.fontMatcher.matchFont(region, scaledBox, Math.max(1, scaleY))
+      ? this.fontMatcher.matchFont(region, scaledBox, Math.max(1, scaleY))
       : this.getDefaultFont(scaledBox);
 
     const inColumns =
@@ -321,38 +371,6 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
 
     // Render the translated text
     this.renderText(ctx, fittedText, scaledBox, fontInfo, options, inColumns);
-  }
-
-  private async clearTextArea(
-    ctx: CanvasRenderingContext2D,
-    box: { x: number; y: number; width: number; height: number },
-    region: TextRegion
-  ): Promise<void> {
-    // Detect if text is in a speech bubble or panel
-    const bubbleInfo = await this.bubbleDetector.detectBubble(region);
-
-    if (bubbleInfo.hasBubble) {
-      // Clear with bubble-aware algorithm
-      this.clearBubbleArea(ctx, box, bubbleInfo);
-    } else {
-      // Simple rectangular clear
-      ctx.clearRect(box.x, box.y, box.width, box.height);
-    }
-  }
-
-  private clearBubbleArea(
-    ctx: CanvasRenderingContext2D,
-    box: { x: number; y: number; width: number; height: number },
-    _bubbleInfo: { hasBubble: boolean; bubbleType?: string }
-  ): void {
-    // For now, use simple clear - can be enhanced with actual bubble detection
-    const padding = 2;
-    ctx.clearRect(
-      box.x - padding,
-      box.y - padding,
-      box.width + padding * 2,
-      box.height + padding * 2
-    );
   }
 
   private getDefaultFont(box: { width: number; height: number }): FontInfo {
@@ -485,68 +503,90 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
       });
     });
   }
+}
 
-  private async renderSideBySide(
-    image: HTMLImageElement,
-    translations: Translation[],
-    regions: TextRegion[],
-    options: RenderOptions
-  ): Promise<void> {
-    // Create side-by-side container
-    const container = document.createElement('div');
-    container.classList.add('paneltranslate-sidebyside');
-    container.style.display = 'flex';
-    container.style.gap = '10px';
+/** Whether the page shows the image at all, rather than keeping it hidden. */
+function hasSize(image: HTMLImageElement): boolean {
+  const { width, height } = image.getBoundingClientRect();
+  return width > 0 && height > 0;
+}
 
-    // Clone original image
-    const originalImage = image.cloneNode() as HTMLImageElement;
-    originalImage.style.width = '50%';
+/** How many pixels on screen one of the image's CSS pixels takes, when the page scales it. */
+function pageScale(image: HTMLImageElement): number {
+  const { width } = image.getBoundingClientRect();
+  // offsetWidth is rounded, so a difference below 1 says nothing.
+  return image.offsetWidth && Math.abs(width - image.offsetWidth) >= 1
+    ? width / image.offsetWidth
+    : 1;
+}
 
-    // Create translated image
-    const translatedImage = image.cloneNode() as HTMLImageElement;
-    translatedImage.style.width = '50%';
+/** How large the page shows the picture, which can be smaller than the <img> around it. */
+function shownSize(image: HTMLImageElement): { width: number; height: number } {
+  const box = image.getBoundingClientRect();
+  const byWidth = box.width / image.naturalWidth;
+  const byHeight = box.height / image.naturalHeight;
+  const scaleFor: Record<string, number> = {
+    contain: Math.min(byWidth, byHeight),
+    'scale-down': Math.min(byWidth, byHeight, 1),
+    cover: Math.max(byWidth, byHeight),
+    none: 1,
+  };
+  const scale = scaleFor[getComputedStyle(image).objectFit];
 
-    container.appendChild(originalImage);
-    container.appendChild(translatedImage);
+  return scale
+    ? { width: image.naturalWidth * scale, height: image.naturalHeight * scale }
+    : { width: box.width, height: box.height };
+}
 
-    // Replace original image with container
-    image.parentNode!.replaceChild(container, image);
+/**
+ * Give the page's image the shape of two pictures side by side, itself in the
+ * left half. Neither is shown larger than the image was, and both shrink when the
+ * page has no room for that. Returns how to undo it.
+ */
+function makeRoomForTwo(image: HTMLImageElement): () => void {
+  const box = image.getBoundingClientRect();
+  const shown = shownSize(image);
+  return overrideStyles(image, {
+    width: `${(shown.width / pageScale(image)) * PAIR_WIDTH}px`,
+    'min-width': '0',
+    'max-width': '100%',
+    height: 'auto',
+    'min-height': '0',
+    'aspect-ratio': `${image.naturalWidth * PAIR_WIDTH} / ${image.naturalHeight}`,
+    // Or a row of pages would stretch it to the height of the row.
+    'align-self': 'center',
+    'object-fit': 'contain',
+    'object-position': 'left top',
+    // An image that is wider than the picture in it shows that in the middle.
+    ...(box.width - shown.width > 1 && { 'margin-left': 'auto', 'margin-right': 'auto' }),
+  });
+}
 
-    // Render overlay on translated image
-    await this.renderCanvasOverlay(translatedImage, translations, regions, options);
+/** Set styles that win over the page's own. Returns how to put back what was there. */
+function overrideStyles({ style }: HTMLElement, changes: Record<string, string>): () => void {
+  const undo = Object.entries(changes).map(([name, value]) => {
+    const before = style.getPropertyValue(name);
+    const priority = style.getPropertyPriority(name);
+    style.setProperty(name, value, 'important');
+    const ours = style.getPropertyValue(name);
+    return () => {
+      // The page may have changed it since, for a zoom button for example.
+      if (style.getPropertyValue(name) === ours) style.setProperty(name, before, priority);
+    };
+  });
+  return () => undo.forEach((restore) => restore());
+}
 
-    this.overlayElements.set(image, container);
+/** The panels that cut off what is inside them, from an element up to `outer`. */
+function panelsBetween(element: Element, outer: Element | null): Element[] {
+  const panels: Element[] = [];
+  let parent = element.parentElement;
+  // The overflow of <body> is the window's, which cuts off everything anyway.
+  while (parent && parent !== outer && parent !== document.body) {
+    if (/auto|scroll|hidden|clip/.test(getComputedStyle(parent).overflow)) panels.push(parent);
+    parent = parent.parentElement;
   }
-
-  private async renderReplace(
-    image: HTMLImageElement,
-    translations: Translation[],
-    regions: TextRegion[],
-    options: RenderOptions
-  ): Promise<void> {
-    // For replace mode, render directly onto a canvas that replaces the image
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d')!;
-
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-
-    // Draw original image
-    ctx.drawImage(image, 0, 0);
-
-    // Render translations with scale factor 1 (natural size)
-    for (let i = 0; i < Math.min(translations.length, regions.length); i++) {
-      await this.renderTextRegion(ctx, translations[i], regions[i], options, 1, 1);
-    }
-
-    // Replace image with canvas
-    canvas.style.width = image.style.width || '100%';
-    canvas.style.height = image.style.height || 'auto';
-    canvas.classList.add('paneltranslate-replaced');
-
-    image.parentNode!.replaceChild(canvas, image);
-    this.overlayElements.set(image, canvas);
-  }
+  return panels;
 }
 
 interface FontInfo {
@@ -563,12 +603,7 @@ interface FittedText {
 
 class FontMatcher {
   /** `zoom`: how much larger than its natural size the image is shown. */
-  async matchFont(
-    region: TextRegion,
-    box: { width: number; height: number },
-    zoom: number
-  ): Promise<FontInfo> {
-    // Basic font matching - can be enhanced with ML models
+  matchFont(region: TextRegion, box: { width: number; height: number }, zoom: number): FontInfo {
     const estimatedSize = Math.min(box.height * 0.7, (region.fontSize || 16) * zoom);
 
     // Choose font based on detected language
@@ -587,21 +622,6 @@ class FontMatcher {
       size: estimatedSize,
       weight: 'normal',
       style: 'normal',
-    };
-  }
-}
-
-class BubbleDetector {
-  async detectBubble(region: TextRegion): Promise<{ hasBubble: boolean; bubbleType?: string }> {
-    // Simple bubble detection - can be enhanced with computer vision
-    const area = region.boundingBox.width * region.boundingBox.height;
-
-    // Heuristic: larger regions might be in bubbles
-    const hasBubble = area > 1000;
-
-    return {
-      hasBubble,
-      bubbleType: hasBubble ? 'speech' : undefined,
     };
   }
 }

@@ -1,14 +1,20 @@
 /* Content Script Styles for PanelTranslate */
 
 /* Overlay styles that get injected into pages.
-   No top/left here: the renderer positions the canvas per-image with inline
+   No top/left or z-index here: the renderer sets them per image with inline
    styles, and !important geometry in this file would pin every overlay to the
    page origin (the bug that shipped in 0.1.0). */
 .paneltranslate-overlay {
   position: absolute !important;
   pointer-events: none !important;
-  z-index: 9999 !important;
   user-select: none !important;
+  /* What pages set for everything in a reader, and the measuring does not undo. */
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
 }
 
 /* Translation indicators */
@@ -56,24 +62,6 @@
 .paneltranslate-check {
   font-size: 16px !important;
   font-weight: bold !important;
-}
-
-/* Side-by-side container */
-.paneltranslate-sidebyside {
-  display: flex !important;
-  gap: 10px !important;
-  align-items: flex-start !important;
-}
-
-.paneltranslate-sidebyside img {
-  max-width: 50% !important;
-  height: auto !important;
-}
-
-/* Replaced image */
-.paneltranslate-replaced {
-  max-width: 100% !important;
-  height: auto !important;
 }
 
 /* Notification bar (Chrome Translate style) */

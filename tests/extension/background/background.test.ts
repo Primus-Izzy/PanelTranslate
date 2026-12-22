@@ -235,7 +235,7 @@ describe('SettingsManager', () => {
 
       expect(settings).toMatchObject({
         defaultLanguage: 'en',
-        autoTranslateEnabled: false,
+        autoTranslateSites: [],
         preferredProvider: 'google'
       });
     });
@@ -243,7 +243,7 @@ describe('SettingsManager', () => {
     it('should merge stored settings with defaults', async () => {
       const storedSettings = {
         defaultLanguage: 'ja',
-        autoTranslateEnabled: true
+        autoTranslateSites: ['manga.example.org']
       };
       mockChrome.storage.sync.get.mockResolvedValue({
         paneltranslate_settings: storedSettings
@@ -252,7 +252,7 @@ describe('SettingsManager', () => {
       const settings = await settingsManager.loadSettings();
 
       expect(settings.defaultLanguage).toBe('ja');
-      expect(settings.autoTranslateEnabled).toBe(true);
+      expect(settings.autoTranslateSites).toEqual(['manga.example.org']);
       expect(settings.preferredProvider).toBe('google'); // Default value
     });
 
@@ -262,13 +262,13 @@ describe('SettingsManager', () => {
       await settingsManager.loadSettings();
       await settingsManager.updateSettings({
         defaultLanguage: 'ko',
-        autoTranslateEnabled: true
+        autoTranslateSites: ['manga.example.org']
       });
 
       expect(mockChrome.storage.sync.set).toHaveBeenCalledWith({
         paneltranslate_settings: expect.objectContaining({
           defaultLanguage: 'ko',
-          autoTranslateEnabled: true
+          autoTranslateSites: ['manga.example.org']
         })
       });
     });
@@ -281,7 +281,7 @@ describe('SettingsManager', () => {
       expect(mockChrome.storage.sync.set).toHaveBeenCalledWith({
         paneltranslate_settings: expect.objectContaining({
           defaultLanguage: 'en',
-          autoTranslateEnabled: false,
+          autoTranslateSites: [],
           preferredProvider: 'google'
         })
       });
@@ -297,7 +297,7 @@ describe('SettingsManager', () => {
 
       expect(parsed).toMatchObject({
         defaultLanguage: expect.any(String),
-        autoTranslateEnabled: expect.any(Boolean),
+        autoTranslateSites: expect.any(Array),
         preferredProvider: expect.any(String)
       });
     });
@@ -305,7 +305,7 @@ describe('SettingsManager', () => {
     it('should import valid settings', async () => {
       const settingsToImport = {
         defaultLanguage: 'fr',
-        autoTranslateEnabled: true,
+        autoTranslateSites: ['manga.example.org'],
         preferredProvider: 'deepl'
       };
       const settingsJson = JSON.stringify(settingsToImport);
@@ -315,6 +315,49 @@ describe('SettingsManager', () => {
 
       expect(mockChrome.storage.sync.set).toHaveBeenCalledWith({
         paneltranslate_settings: expect.objectContaining(settingsToImport)
+      });
+    });
+
+    it('brings back every setting that was exported', async () => {
+      const chosen = {
+        defaultLanguage: 'ko',
+        preferredProvider: 'openai',
+        engineMode: 'ai',
+        geminiModel: 'gemini-2.5-pro',
+        openaiModel: 'gpt-4o',
+        anthropicModel: 'claude-haiku-4-5',
+        saveTranslatedImages: true,
+        autoTranslateSites: ['manga.example.org'],
+      } as const;
+      await settingsManager.loadSettings();
+      await settingsManager.updateSettings({
+        ...chosen,
+        autoTranslateSites: [...chosen.autoTranslateSites],
+      });
+      const exported = await settingsManager.exportSettings();
+      await settingsManager.resetSettings();
+      expect((await settingsManager.getSettings()).engineMode).toBe('classic');
+
+      await settingsManager.importSettings(exported);
+
+      expect(await settingsManager.getSettings()).toMatchObject(chosen);
+    });
+
+    it('leaves out values that make no sense', async () => {
+      await settingsManager.loadSettings();
+      await settingsManager.importSettings(
+        JSON.stringify({
+          engineMode: 'magic',
+          openaiModel: '  ',
+          geminiModel: 7,
+          saveTranslatedImages: 'yes',
+        })
+      );
+      expect(await settingsManager.getSettings()).toMatchObject({
+        engineMode: 'classic',
+        openaiModel: 'gpt-4o-mini',
+        geminiModel: 'gemini-2.5-flash',
+        saveTranslatedImages: false,
       });
     });
 

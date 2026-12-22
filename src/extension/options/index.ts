@@ -274,7 +274,6 @@ class OptionsApp {
 
     // General settings
     this.setInputValue('defaultLanguage', this.settings.defaultLanguage);
-    this.setInputValue('autoTranslateEnabled', this.settings.autoTranslateEnabled);
     this.setInputValue('preferredProvider', this.settings.preferredProvider);
     this.setInputValue('engineMode', this.settings.engineMode ?? 'classic');
     this.setInputValue('geminiModel', this.settings.geminiModel ?? DEFAULT_GEMINI_MODEL);
@@ -286,7 +285,6 @@ class OptionsApp {
     if (this.settings.overlaySettings) {
       this.setInputValue('overlayMode', this.settings.overlaySettings.mode);
       this.setInputValue('fontMatching', this.settings.overlaySettings.fontMatching ?? true);
-      this.setInputValue('bubbleDetection', this.settings.overlaySettings.bubbleDetection ?? true);
       this.setInputValue('overlayOpacity', this.settings.overlaySettings.opacity ?? 0.9);
       this.setInputValue(
         'overlayFontScale',
@@ -597,7 +595,6 @@ class OptionsApp {
 
     // General settings
     settings.defaultLanguage = getString('defaultLanguage') as UserSettings['defaultLanguage'];
-    settings.autoTranslateEnabled = formData.has('autoTranslateEnabled');
     settings.preferredProvider = getString(
       'preferredProvider'
     ) as UserSettings['preferredProvider'];
@@ -618,7 +615,6 @@ class OptionsApp {
     settings.overlaySettings = {
       mode: getString('overlayMode') as UserSettings['overlaySettings']['mode'],
       fontMatching: formData.has('fontMatching'),
-      bubbleDetection: formData.has('bubbleDetection'),
       opacity: getNumber('overlayOpacity', 0.9),
       fontScale: getNumber('overlayFontScale', 100) / 100,
       backgroundColor: getString('backgroundColor'),
@@ -941,7 +937,6 @@ class OptionsApp {
   private getDefaultSettings(): UserSettings {
     return {
       defaultLanguage: 'en',
-      autoTranslateEnabled: false,
       preferredProvider: 'google',
       engineMode: 'classic',
       geminiModel: DEFAULT_GEMINI_MODEL,
@@ -951,7 +946,6 @@ class OptionsApp {
       overlaySettings: {
         mode: 'overlay',
         fontMatching: true,
-        bubbleDetection: true,
         opacity: 0.9,
         fontScale: 1,
         backgroundColor: '#ffffff',
