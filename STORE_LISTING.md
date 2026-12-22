@@ -36,11 +36,13 @@ Features:
 **Category:** Productivity (or Accessibility)
 **Language:** English
 
-## Assets needed before submission
+## Images
 
-- Screenshots 1280x800 (use real manga pages with visible overlays; `screenshot-pipeline.png` and `screenshot-local.png` in the repo show the format but should be re-shot on real content)
-- Small promo tile 440x280 (optional but recommended)
-- Icon: already in the package (`icons/icon-128.png`)
+All ready in `store/`. They show the real extension on a short comic drawn for this project, so there are no rights to clear.
+
+- Screenshots, 1280x800, in this order: `1-before-and-after.png`, `2-translated-page.png`, `3-popup.png`, `4-settings.png`, `5-local-file.png`
+- Small promo tile, 440x280: `promo-440x280.png`
+- Store icon, 128x128: `icons/icon-128.png`
 
 ## Privacy tab answers
 
@@ -49,7 +51,6 @@ Features:
   - `declarativeNetRequest`: hotlink-protected images (common on manga sites) refuse a fetch without the page's Referer, so while one image is fetched a temporary session rule sends the page's origin (not its path) as the Referer to that image's host only, and is removed straight afterwards.
   - `storage`: store user settings, API keys (locally), and translation history.
   - `contextMenus`: the right-click "Translate with PanelTranslate" entry.
-  - `notifications`: completion and error notices for long translations.
   - `downloads`: the optional "save translated page" feature writes the composed PNG to Downloads/PanelTranslate, only on user action or with the auto-save setting the user enabled.
   - `offscreen`: MV3 service workers cannot host web workers; OCR (Tesseract wasm) runs in an offscreen document.
   - **Host permissions (`http://*/*`, `https://*/*`):** the extension must fetch the image bytes of whatever page the user translates on; manga CDNs are cross-origin and unpredictable. Fetches happen only on explicit user action or on sites the user added to auto-translate.
@@ -60,11 +61,10 @@ Features:
 ## Submission steps
 
 1. Upload `paneltranslate-v<version>.zip` from the GitHub release, or make it with `npm run build && npm run package`.
-2. Fill listing + privacy tab from this file.
+2. Fill listing + privacy tab from this file, and add the images from `store/`.
 3. Submit for review. Expect questions about the broad host permissions; the justification above answers them.
 
 ## Post-publish checklist
 
-- Replace fixture screenshots with real-content captures.
 - Rotate any API keys ever committed to this repo's docs (the old CHROME_TEST_RESULTS.md contained live keys; they must be revoked).
 - Tag each release to match the manifest version (`v` and the number, such as `v1.1.8`). Pushing the tag builds the store package and attaches it to a GitHub release.
