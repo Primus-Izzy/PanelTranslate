@@ -1,6 +1,6 @@
 # Chrome Web Store Submission Kit
 
-Everything needed to publish v1.0.0. Store account required ($5 one-time developer fee).
+Everything needed to publish PanelTranslate. Store account required ($5 one-time developer fee).
 
 ## Listing copy
 
@@ -28,7 +28,9 @@ Features:
 - Auto-translate mode per site
 - Local file translator with downloadable results
 - Translation history on your device
-- Keyboard shortcuts (Ctrl+Shift+T to translate, Ctrl+Shift+A for auto mode)
+- Switch between the original and the translation at any time
+- Save translated images to your Downloads folder
+- Keyboard shortcuts (Alt+Shift+Y to translate, Alt+Shift+U for auto mode, Alt+Shift+O to show the original)
 - Google Translate, DeepL, Gemini, OpenAI and Claude support
 
 **Category:** Productivity (or Accessibility)
@@ -57,7 +59,7 @@ Features:
 
 ## Submission steps
 
-1. `npm run build && npm run package` → upload the zip from `web-ext-artifacts/` or `dist.zip` output.
+1. Upload `paneltranslate-v<version>.zip` from the GitHub release, or make it with `npm run build && npm run package`.
 2. Fill listing + privacy tab from this file.
 3. Submit for review. Expect questions about the broad host permissions; the justification above answers them.
 
@@ -65,4 +67,4 @@ Features:
 
 - Replace fixture screenshots with real-content captures.
 - Rotate any API keys ever committed to this repo's docs (the old CHROME_TEST_RESULTS.md contained live keys; they must be revoked).
-- Tag the release to match the manifest version: `git tag v1.1.7`.
+- Tag each release to match the manifest version (`v` and the number, such as `v1.1.8`). Pushing the tag builds the store package and attaches it to a GitHub release.

@@ -45,114 +45,73 @@ Project maintainers have the right and responsibility to remove, edit, or reject
 
 ### Prerequisites
 
-- **Node.js** (v18 or higher)
-- **npm** or **yarn**
+- **Node.js** 22 or higher, with **npm**
 - **Git**
-- **Browser** (Chrome, Firefox, or Edge for testing)
-- **Code Editor** (VS Code recommended)
+- **Chrome** 116 or newer
 
 ### Development Environment
 
-1. **Fork the repository**
+1. **Fork the repository** on GitHub, then clone your fork:
+
    ```bash
-   # Fork on GitHub, then clone your fork
-   git clone https://github.com/YOUR_USERNAME/paneltranslate.git
-   cd paneltranslate
+   git clone https://github.com/YOUR_USERNAME/PanelTranslate.git
+   cd PanelTranslate
    ```
 
-2. **Set up upstream remote**
+2. **Set up the upstream remote:**
+
    ```bash
-   git remote add upstream https://github.com/paneltranslate/paneltranslate.git
+   git remote add upstream https://github.com/Primus-Izzy/PanelTranslate.git
    ```
 
-3. **Install dependencies**
+3. **Install dependencies.** This also makes a first build in `dist/`:
+
    ```bash
-   npm install
+   npm ci
    ```
 
-4. **Set up environment variables**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your API keys and configuration
-   ```
+4. **Load the extension:** open `chrome://extensions`, turn on **Developer mode**, click
+   **Load unpacked** and choose `dist/`.
 
-5. **Start development server**
-   ```bash
-   npm run dev
-   ```
+You add API keys on the extension's own settings page. No `.env` file is needed; only
+`npm run build:personal` reads one (see the [README](README.md)).
 
 ## Development Setup
 
 ### Project Structure
 
 ```
-paneltranslate/
-├── src/
-│   ├── core/           # Core functionality
-│   │   ├── ocr/        # OCR engine
-│   │   ├── translation/ # Translation engine
-│   │   └── overlay/    # Overlay renderer
-│   ├── extension/      # Browser extension
-│   │   ├── background/ # Background scripts
-│   │   ├── content/    # Content scripts
-│   │   └── popup/      # Extension popup
-│   ├── api/           # Public API server
-│   ├── web/           # Web interface
-│   └── utils/         # Shared utilities
-├── tests/             # Test files
-├── docs/              # Documentation
-├── scripts/           # Build and deployment scripts
-└── manifest.json      # Extension manifest
-```
-
-### Environment Configuration
-
-Create a `.env` file with required configuration:
-
-```env
-# Translation APIs
-GOOGLE_TRANSLATE_API_KEY=your_google_api_key
-DEEPL_API_KEY=your_deepl_api_key
-
-# OCR Configuration
-TESSERACT_WORKER_PATH=/workers/tesseract-worker.js
-
-# Development
-NODE_ENV=development
-DEBUG=paneltranslate:*
-
-# Testing
-TEST_IMAGE_PATH=./tests/fixtures/images/
+src/core/          OCR, translation providers, overlay, history, cost optimizer
+src/extension/     background service worker, content script, popup, options page,
+                   offscreen OCR host, local-file page
+src/types/         shared type declarations
+tests/             Jest unit tests; Playwright browser tests in tests/e2e/
+docs/              user guide and design documents
+scripts/           build, verify and packaging scripts
+manifest.json      extension manifest
 ```
 
 ### Available Scripts
 
 ```bash
-# Development
-npm run dev              # Start development server with hot reload
-npm run dev:extension    # Build extension in watch mode
-npm run dev:api          # Start API server in development mode
-
 # Building
-npm run build            # Build for production
-npm run build:extension  # Build extension only
-npm run build:api        # Build API server only
+npm run dev              # Rebuild into dist/ on every change
+npm run build            # Production build into dist/
+npm run verify           # Check the finished build
 
 # Testing
-npm test                 # Run all tests
-npm run test:unit        # Run unit tests
-npm run test:integration # Run integration tests
-npm run test:e2e         # Run end-to-end tests
+npm test                 # Unit tests
+npm run test:ci          # Unit tests with the coverage floor
+npm run test:e2e         # Browser tests on dist/ (first run: npx playwright install chromium)
 
-# Linting and Formatting
+# Linting and formatting
+npm run type-check       # Check the types
 npm run lint             # Run ESLint
 npm run lint:fix         # Fix linting issues automatically
 npm run format           # Format code with Prettier
 
-# Extension Development
-npm run package          # Package extension for store submission
-npm run load:chrome      # Load extension in Chrome
-npm run load:firefox     # Load extension in Firefox
+# Packaging
+npm run package          # Check everything, then zip dist/ for the Chrome Web Store
 ```
 
 ## Contributing Guidelines
