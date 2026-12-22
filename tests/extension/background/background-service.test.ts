@@ -718,6 +718,23 @@ describe('background service', () => {
       expect(fetchCalls.filter((c) => c.url.includes('googleapis'))).toHaveLength(0);
     });
 
+    it('TRANSLATE_TEXTS answers with the error, and counts nothing, when every text fails', async () => {
+      setKey('google', 'test-key');
+      fetchHandlers.push({
+        match: (u) => u.includes('googleapis'),
+        reply: () => ({ ok: false, status: 403, json: async () => ({}) }),
+      });
+      const loaded = await load();
+      const reply = await send(loaded, {
+        type: 'TRANSLATE_TEXTS',
+        payload: { texts: ['a', 'b'], sourceLanguage: 'en', targetLanguage: 'ja' },
+      } as never);
+
+      expect(reply).toEqual({ error: 'Translation failed: Google Translate API error: 403' });
+      const stats = await send(loaded, { type: 'GET_USAGE_STATS' });
+      expect(stats.imagesTranslatedToday).toBe(0);
+    });
+
     it('TRANSLATE_TEXTS counts toward the daily total and GET_USAGE_STATS reflects it', async () => {
       setKey('google', 'test-key');
       const loaded = await load();
@@ -1063,7 +1080,7 @@ describe('background service', () => {
       expect(done.payload.regions.map((r: { text: string }) => r.text)).toEqual(['good']);
     });
 
-    it('reports a clear error when every region fails to translate', async () => {
+    it("reports the provider's own error when every region fails to translate", async () => {
       setKey('google', 'test-key');
       ocrReply = ocrRegions('x');
       fetchHandlers.push({
@@ -1076,9 +1093,25 @@ describe('background service', () => {
 
       const [error] = toTab('ERROR');
       expect(error.payload.code).toBe('TRANSLATION_FAILED');
-      expect(error.payload.error).toMatch(/Every text region failed to translate/);
+      expect(error.payload.error).toBe('Translation failed: Google Translate API error: 400');
       expect(error.payload.details).toEqual({ imageId: 'img-1' });
       expect(toTab('TRANSLATION_COMPLETE')).toHaveLength(0);
+    });
+
+    it('asks for a key at once when none is saved, without reading the image', async () => {
+      ocrReply = ocrRegions('x');
+      const loaded = await load();
+      await send(loaded, imagePayload() as never);
+      await flush();
+
+      const [error] = toTab('ERROR');
+      expect(error.payload.error).toBe(
+        'No translation providers configured. Add an API key in Settings.'
+      );
+      const sentTypes = chromeAny.runtime.sendMessage.mock.calls.map(
+        (c: [ExtensionMessage]) => c[0].type
+      );
+      expect(sentTypes).not.toContain('OFFSCREEN_OCR');
     });
 
     it('reports NO_TEXT when OCR finds nothing', async () => {

@@ -289,7 +289,8 @@ export class OpenAIProvider implements TranslationProviderInterface {
 
     const check = await checkOpenAIKey(this.apiKey, this.model);
     this.cachedAvailability = check.ok;
-    this.availabilityChecked = true;
+    // Only a yes is kept: after a network failure the next try must ask again.
+    this.availabilityChecked = check.ok;
     return this.cachedAvailability;
   }
 

@@ -192,15 +192,18 @@ describe('GeminiProvider', () => {
     expect(await new GeminiProvider('test-key').isAvailable()).toBe(true);
   });
 
-  it('checks the key outside tests and caches the verdict', async () => {
+  it('remembers a key that passed the check, and asks again after one that did not', async () => {
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
-      fetchMock.mockResolvedValueOnce(errorReply(400, 'API key not valid'));
+      fetchMock
+        .mockResolvedValueOnce(errorReply(400, 'API key not valid'))
+        .mockResolvedValueOnce(jsonResponse({ models: [{ name: 'models/gemini-2.5-flash' }] }));
       const provider = new GeminiProvider('test-key');
       expect(await provider.isAvailable()).toBe(false);
-      expect(await provider.isAvailable()).toBe(false);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await provider.isAvailable()).toBe(true);
+      expect(await provider.isAvailable()).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
       process.env.NODE_ENV = previous;
     }

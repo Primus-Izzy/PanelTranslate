@@ -284,6 +284,26 @@ describe('DeepLProvider', () => {
   });
 });
 
+describe.each([
+  ['Google', () => new GoogleTranslateProvider('test-key')],
+  ['DeepL', () => new DeepLProvider('test-key')],
+])('%s key check', (_name, makeProvider) => {
+  it('remembers a key that passed, and asks again after a network failure', async () => {
+    await withNodeEnv('production', async () => {
+      mockFetch.mockClear();
+      mockFetch
+        .mockRejectedValueOnce(new Error('Network error'))
+        .mockResolvedValueOnce({ ok: true, status: 200 } as any);
+      const provider = makeProvider();
+
+      expect(await provider.isAvailable()).toBe(false);
+      expect(await provider.isAvailable()).toBe(true);
+      expect(await provider.isAvailable()).toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
 describe('TranslationEngineImpl', () => {
   let engine: TranslationEngineImpl;
   let googleProvider: jest.Mocked<TranslationProviderInterface>;
@@ -580,8 +600,33 @@ describe('Translation Integration Tests', () => {
     googleProvider.isAvailable.mockResolvedValueOnce(false);
 
     await expect(engine.translate('test', 'en', 'ja')).rejects.toThrow(
-      'All translation providers failed',
+      'Your translation provider could not be reached or did not accept the API key. Check the key in Settings.',
     );
+  });
+
+  it('says for each failed text why it failed', async () => {
+    googleProvider.translate.mockRejectedValue(new Error('Google Translate API error: 403'));
+
+    const results = await engine.translateBatch(['a', 'b'], 'en', 'ja');
+
+    expect(results.map(({ failed, error }) => ({ failed, error }))).toEqual([
+      { failed: true, error: 'Google Translate API error: 403' },
+      { failed: true, error: 'Google Translate API error: 403' },
+    ]);
+  });
+
+  it('asks a provider once per batch whether it can be used, and again for the next batch', async () => {
+    googleProvider.isAvailable.mockResolvedValue(false);
+    const texts = ['a', 'b', 'c', 'd', 'e'];
+
+    const offline = await engine.translateBatch(texts, 'en', 'ja');
+    expect(offline.every((result) => result.failed)).toBe(true);
+    expect(googleProvider.isAvailable).toHaveBeenCalledTimes(1);
+
+    googleProvider.isAvailable.mockResolvedValue(true);
+    const online = await engine.translateBatch(texts, 'en', 'ja');
+    expect(online.some((result) => result.failed)).toBe(false);
+    expect(googleProvider.isAvailable).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -68,6 +68,8 @@ export interface Translation {
    * present a total failure as a success.
    */
   failed?: boolean;
+  /** Why it failed, in the provider's words where it gave any. */
+  error?: string;
   provider: TranslationProvider;
   alternatives?: string[];
   detectedLanguage?: string;

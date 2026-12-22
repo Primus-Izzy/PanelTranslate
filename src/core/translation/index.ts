@@ -292,7 +292,8 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
       this.cachedAvailability = false;
     }
 
-    this.availabilityChecked = true;
+    // Only a yes is kept: after a network failure the next try must ask again.
+    this.availabilityChecked = this.cachedAvailability;
     return this.cachedAvailability;
   }
 
@@ -471,7 +472,8 @@ export class DeepLProvider implements TranslationProviderInterface {
       this.cachedAvailability = false;
     }
 
-    this.availabilityChecked = true;
+    // Only a yes is kept: after a network failure the next try must ask again.
+    this.availabilityChecked = this.cachedAvailability;
     return this.cachedAvailability;
   }
 
@@ -540,6 +542,17 @@ export class TranslationEngineImpl implements TranslationEngine {
     to: Language,
     options?: TranslationOptions
   ): Promise<Translation> {
+    return this.translateOne(text, from, to, options, new Map());
+  }
+
+  /** `checks` holds which providers can be used, so that a batch asks each of them once. */
+  private async translateOne(
+    text: string,
+    from: Language,
+    to: Language,
+    options: TranslationOptions | undefined,
+    checks: Map<TranslationProvider, Promise<boolean>>
+  ): Promise<Translation> {
     // Cache lookups come FIRST: a repeated text must return its cached
     // translation, not trip the duplicate-skip guard below.
     const cachedTranslation = costOptimizer.getCachedTranslation(text, from, to);
@@ -565,8 +578,9 @@ export class TranslationEngineImpl implements TranslationEngine {
       }
 
       try {
-        const available = await provider.isAvailable();
-        if (!available) {
+        const check = checks.get(providerType) ?? provider.isAvailable();
+        checks.set(providerType, check);
+        if (!(await check)) {
           continue;
         }
 
@@ -584,7 +598,11 @@ export class TranslationEngineImpl implements TranslationEngine {
       }
     }
 
-    throw lastError instanceof Error ? lastError : new Error('All translation providers failed');
+    throw lastError instanceof Error
+      ? lastError
+      : new Error(
+          'Your translation provider could not be reached or did not accept the API key. Check the key in Settings.'
+        );
   }
 
   async translateBatch(
@@ -598,6 +616,7 @@ export class TranslationEngineImpl implements TranslationEngine {
     }
 
     const results: Translation[] = new Array(texts.length);
+    const checks = new Map<TranslationProvider, Promise<boolean>>();
     const concurrency = Math.max(1, options?.concurrency ?? 3);
     let currentIndex = 0;
 
@@ -614,7 +633,7 @@ export class TranslationEngineImpl implements TranslationEngine {
         const text = texts[index];
 
         try {
-          results[index] = await this.translate(text, from, to, options);
+          results[index] = await this.translateOne(text, from, to, options, checks);
         } catch (error) {
           console.error(`Translation failed for text at index ${index}:`, error);
           results[index] = {
@@ -623,6 +642,7 @@ export class TranslationEngineImpl implements TranslationEngine {
             translatedText: text,
             confidence: 0,
             failed: true,
+            error: error instanceof Error ? error.message : String(error),
             provider: this.currentProvider,
             processingTime: 0,
           };

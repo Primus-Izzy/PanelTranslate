@@ -13,6 +13,7 @@ import {
   OcrRegionResult,
   TextRegion,
   Translation,
+  TranslationOptions,
   HistoryEntry,
   EngineMode,
   UsageSummary,
@@ -345,8 +346,8 @@ class BackgroundService {
 
   /**
    * Which vision provider AI mode should use. The preferred provider wins when
-   * it can read images and has a key; otherwise the first configured one does,
-   * so a dead quota on one provider does not block a working key on another.
+   * it can read images and has a key; otherwise the first one with a key does.
+   * When that provider fails, the image is not sent to another one.
    */
   private async resolveVisionProvider(
     preferred: TranslationProvider
@@ -789,6 +790,11 @@ class BackgroundService {
         translations = result.translations;
         providerUsed = translations[0]?.provider ?? 'gemini';
       } else {
+        // Say so before downloading language data and reading the whole image.
+        if (this.translationEngine.listProviders().length === 0) {
+          throw new Error('No translation providers configured. Add an API key in Settings.');
+        }
+
         const ocr = await this.runOffscreenOcr(source, sourceLanguage, pageUrl);
         if (ocr.regions.length === 0) {
           throw new Error('No text detected in image');
@@ -796,26 +802,13 @@ class BackgroundService {
 
         const texts = ocr.regions.map((region) => region.text);
         await reserveProviderCall();
-        const batch = await this.translationEngine.translateBatch(
-          texts,
-          sourceLanguage,
-          targetLanguage,
-          options
-        );
+        const batch = await this.translateTexts(texts, sourceLanguage, targetLanguage, options);
 
         // A failed item carries the original text back as its "translation".
-        // Rendering it would paint the source language over itself and read as
-        // a successful no-op, so drop those; if nothing survived, fail loudly
-        // rather than reporting success over untranslated text.
+        // Rendering it would paint the source language over itself, so drop it.
         const kept = batch
           .map((translation, index) => ({ translation, region: ocr.regions[index] }))
           .filter((pair) => pair.region && !pair.translation.failed);
-
-        if (kept.length === 0) {
-          throw new Error(
-            'Every text region failed to translate. Check the API key for your selected provider in Settings.'
-          );
-        }
 
         translations = kept.map((pair) => pair.translation);
         regions = kept.map((pair) => pair.region);
@@ -1077,6 +1070,25 @@ class BackgroundService {
     return { base64Data: arrayBufferToBase64(buffer), mimeType };
   }
 
+  /** Translate with the text providers. If not one text could be translated, that is an error. */
+  private async translateTexts(
+    texts: string[],
+    sourceLanguage: string,
+    targetLanguage: string,
+    options: TranslationOptions
+  ): Promise<Translation[]> {
+    const translations = await this.translationEngine.translateBatch(
+      texts,
+      sourceLanguage,
+      targetLanguage,
+      options
+    );
+    if (translations.every((translation) => translation.failed)) {
+      throw new Error(translations[0]?.error || 'Translation failed');
+    }
+    return translations;
+  }
+
   private async handleTranslateTexts(
     message: ExtensionMessage
   ): Promise<{ translations?: Translation[]; error?: string; code?: string }> {
@@ -1093,7 +1105,7 @@ class BackgroundService {
     }
 
     try {
-      const translations = await this.translationEngine.translateBatch(
+      const translations = await this.translateTexts(
         texts,
         sourceLanguage || 'auto',
         targetLanguage,
@@ -1102,6 +1114,8 @@ class BackgroundService {
       // A local-page image counts toward the daily total like any other.
       await this.settingsManager.incrementUsageCounter('translation');
       return { translations };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Translation failed' };
     } finally {
       reservation.release();
     }

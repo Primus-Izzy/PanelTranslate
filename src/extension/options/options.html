@@ -81,13 +81,13 @@
                 <label for="engineMode" class="setting-label">Engine Mode</label>
                 <select id="engineMode" name="engineMode" class="setting-input">
                   <option value="classic">Classic (Tesseract OCR + translation API)</option>
-                  <option value="ai">AI (a vision model reads and translates in one step)</option>
+                  <option value="ai">AI (a vision model reads the image)</option>
                 </select>
-                <p class="setting-description">AI mode gives the best results on manga and stylized text; it needs a Gemini, OpenAI or Claude API key</p>
+                <p class="setting-description">Classic reads the text on your computer and sends only that text to your provider. AI sends the whole image: it is better on manga and stylized text, and needs a Gemini, OpenAI or Claude key</p>
               </div>
 
               <div class="setting-group">
-                <label for="preferredProvider" class="setting-label">Translation Provider (Classic mode)</label>
+                <label for="preferredProvider" class="setting-label">Translation Provider</label>
                 <select id="preferredProvider" name="preferredProvider" class="setting-input">
                   <option value="google">Google Translate</option>
                   <option value="deepl">DeepL</option>
@@ -95,7 +95,7 @@
                   <option value="openai">OpenAI</option>
                   <option value="anthropic">Claude</option>
                 </select>
-                <p class="setting-description">Which service Classic mode uses for detected text. In AI mode this also decides which of Gemini, OpenAI or Claude reads the image, falling back to whichever other key you have saved</p>
+                <p class="setting-description">Classic mode sends the text to this service and, if it fails, to the others you saved a key for. AI mode uses it if it is Gemini, OpenAI or Claude and has a key, and otherwise the first of those three that has one</p>
               </div>
 
               <div class="setting-group span-2">

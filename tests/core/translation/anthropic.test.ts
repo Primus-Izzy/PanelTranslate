@@ -308,15 +308,18 @@ describe('AnthropicProvider', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('checks the key once and caches the verdict outside the test environment', async () => {
+  it('remembers a key that passed the check, and asks again after one that did not', async () => {
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
-      fetchMock.mockResolvedValueOnce(errorReply(401, 'invalid x-api-key'));
+      fetchMock
+        .mockResolvedValueOnce(errorReply(401, 'invalid x-api-key'))
+        .mockResolvedValueOnce(jsonResponse({ data: [{ id: 'claude-haiku-4-5' }] }));
       const provider = new AnthropicProvider('test-key');
       expect(await provider.isAvailable()).toBe(false);
-      expect(await provider.isAvailable()).toBe(false);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await provider.isAvailable()).toBe(true);
+      expect(await provider.isAvailable()).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
       process.env.NODE_ENV = previous;
     }

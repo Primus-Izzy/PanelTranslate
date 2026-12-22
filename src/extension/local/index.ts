@@ -218,9 +218,15 @@ async function classicTranslate(target: string): Promise<void> {
     throw new Error(response?.error || 'Translation failed');
   }
 
-  // Align ids so overlay lookup works.
-  const translations = response.translations.map((t, i) => ({ ...t, id: regions[i]?.id ?? t.id }));
-  showResult(regions, translations);
+  // A text that failed comes back as it was. Painting that would pass a failure off as a success.
+  const translated = response.translations.flatMap((translation, i) =>
+    regions[i] && !translation.failed ? [{ region: regions[i], translation }] : []
+  );
+  showResult(
+    translated.map(({ region }) => region),
+    // Align ids so overlay lookup works.
+    translated.map(({ region, translation }) => ({ ...translation, id: region.id }))
+  );
 }
 
 async function aiTranslate(target: string): Promise<void> {

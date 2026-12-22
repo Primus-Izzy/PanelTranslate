@@ -354,6 +354,22 @@ describe('local file page', () => {
       expect(document.querySelectorAll('#pairs .pair')).toHaveLength(2);
     });
 
+    it('leaves a text alone that could not be translated', async () => {
+      fakeEngine.detectText.mockResolvedValue([region('a', 'x'), region('b', 'y')]);
+      responses.TRANSLATE_TEXTS = {
+        translations: [
+          { id: '1', translatedText: 'x', failed: true },
+          { id: '2', translatedText: 'Y' },
+        ],
+      };
+      await translate();
+      expect($('status').textContent).toBe('Translated 1 text region.');
+      expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(['Y']);
+      const pair = document.querySelector('#pairs .pair')!;
+      expect(pair.querySelector('.orig')!.textContent).toBe('y');
+      expect(pair.querySelector('.trans')!.textContent).toBe('Y');
+    });
+
     it('reports when no text is found and re-enables the button', async () => {
       fakeEngine.detectText.mockResolvedValue([]);
       await translate();
