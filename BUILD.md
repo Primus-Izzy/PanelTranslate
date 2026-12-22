@@ -30,13 +30,12 @@ npm run package
 - `npm run dev` - Start development build with watch mode
 - `npm run build:dev` - Single development build
 - `npm run load:chrome` - Load extension in Chrome for testing
-- `npm run load:firefox` - Load extension in Firefox for testing
 
 ### Production
 - `npm run build` - Production build with optimization
 - `npm run build:full` - Full build with validation pipeline
 - `npm run verify` - Verify build integrity and completeness
-- `npm run package` - Create distribution packages
+- `npm run package` - Check everything and create the store package
 
 ### Testing & Quality
 - `npm run test` - Run test suite
@@ -109,11 +108,7 @@ npm run dev
 
 ### 2. Load Extension in Browser
 ```bash
-# For Chrome
 npm run load:chrome
-
-# For Firefox
-npm run load:firefox
 ```
 
 ### 3. Make Changes
@@ -153,10 +148,8 @@ npm run verify
 npm run package
 ```
 
-Creates:
-- `paneltranslate-v{version}.zip` - Universal package
-- `paneltranslate-chrome-v{version}.zip` - Chrome Web Store
-- `paneltranslate-firefox-v{version}.zip` - Firefox Add-ons
+Creates `paneltranslate-v{version}.zip`, for the Chrome Web Store. Pushing a `v{version}` tag builds the
+same file on GitHub and attaches it to a release.
 
 ## Build Optimization
 
@@ -228,9 +221,8 @@ npm run build
 - Uses chrome.* APIs
 
 ### Firefox
-- Manifest V3 compatible
-- Firefox 109+ supported
-- Uses browser.* APIs with polyfills
+- Not supported. The extension needs a service worker background and offscreen documents, which Firefox
+  does not have. A port is on the [roadmap](ROADMAP.md).
 
 ### Edge
 - Chromium-based Edge supported
@@ -239,15 +231,9 @@ npm run build
 ## Store Submission
 
 ### Chrome Web Store
-1. Use `paneltranslate-chrome-v{version}.zip`
+1. Use `paneltranslate-v{version}.zip`
 2. Upload to Chrome Developer Dashboard
 3. Complete store listing information
-4. Submit for review
-
-### Firefox Add-ons
-1. Use `paneltranslate-firefox-v{version}.zip`
-2. Upload to Firefox Add-on Developer Hub
-3. Complete listing information
 4. Submit for review
 
 ## Continuous Integration

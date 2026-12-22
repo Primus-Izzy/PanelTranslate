@@ -66,27 +66,13 @@ async function main() {
       }
     }
 
-    // Create universal package
-    const universalZip = `${name}-v${version}.zip`;
-    await createZip(universalZip, distDir);
-
-    // Create Chrome-specific package
-    const chromeZip = `${name}-chrome-v${version}.zip`;
-    await createZip(chromeZip, distDir);
-
-    // Create Firefox-specific package (if needed)
-    const firefoxZip = `${name}-firefox-v${version}.zip`;
-    await createZip(firefoxZip, distDir);
+    // One package: Edge takes the same file, and there is no Firefox version
+    // (it has no offscreen documents and no service worker backgrounds).
+    const zip = `${name}-v${version}.zip`;
+    await createZip(zip, distDir);
 
     console.log('\n🎉 Packaging completed!');
-    console.log('\n📦 Created packages:');
-    console.log(`  - ${universalZip} (Universal)`);
-    console.log(`  - ${chromeZip} (Chrome Web Store)`);
-    console.log(`  - ${firefoxZip} (Firefox Add-ons)`);
-    
-    console.log('\n💡 Next steps:');
-    console.log('  - Upload to Chrome Web Store: https://chrome.google.com/webstore/devconsole');
-    console.log('  - Upload to Firefox Add-ons: https://addons.mozilla.org/developers/');
+    console.log(`\n💡 Next step: upload ${zip} to https://chrome.google.com/webstore/devconsole`);
 
   } catch (error) {
     console.error('\n❌ Packaging failed:', error.message);
