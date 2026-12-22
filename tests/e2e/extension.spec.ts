@@ -435,7 +435,7 @@ test('the Test button checks the key and model in the fields, saved or not', asy
     await expect(button).toHaveText('Testing...');
     await expect(button).toBeDisabled();
     await expect(page.locator('#notifications')).toHaveText(
-      'OpenAI API key is valid. model gpt-4.1 is available. Click Save Changes to store it'
+      'OpenAI API key is valid. Model gpt-4.1 is available. Click Save Changes to store it'
     );
     await expect(button).toHaveText('Test OpenAI Key');
     await expect(button).toBeEnabled();

@@ -112,7 +112,7 @@
           <section class="settings-section" id="section-keys">
             <div class="section-header">
               <h2 class="section-title">API Keys</h2>
-              <p class="section-description">Bring your own keys. They live only in this browser's extension storage, never synced or uploaded. Test checks the key currently in the field, even before you save it.</p>
+              <p class="section-description">Bring your own keys. They stay in this browser, are never synced, and go only to the provider they belong to. Test checks the key currently in the field, even before you save it.</p>
             </div>
 
             <div class="settings-grid">
@@ -129,7 +129,7 @@
               <div class="setting-group">
                 <label for="deeplApiKey" class="setting-label">DeepL API Key</label>
                 <input type="password" id="deeplApiKey" name="deeplApiKey" class="setting-input" placeholder="Enter DeepL key (Free ends with :fx)">
-                <div class="setting-description">Supports Free and Pro tokens. Blank removes the stored key. <a class="key-link" href="https://www.deepl.com/en/pro-api" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div class="setting-description">Used by Classic mode. Free and Pro keys both work. Blank removes the stored key. <a class="key-link" href="https://www.deepl.com/en/pro-api" target="_blank" rel="noreferrer">Get a key</a></div>
                 <div id="deeplApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
                 <div class="setting-actions">
                   <button type="button" id="testDeepLApi" class="btn btn-secondary">Test DeepL Key</button>
@@ -139,7 +139,7 @@
               <div class="setting-group">
                 <label for="geminiApiKey" class="setting-label">Gemini API Key</label>
                 <input type="password" id="geminiApiKey" name="geminiApiKey" class="setting-input" placeholder="Enter Gemini key from Google AI Studio">
-                <div class="setting-description">Powers AI mode (best manga accuracy). Blank removes the stored key. <a class="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key</a></div>
+                <div class="setting-description">Used by both modes. Blank removes the stored key. <a class="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key</a></div>
                 <div id="geminiApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
                 <div class="setting-actions">
                   <button type="button" id="testGeminiApi" class="btn btn-secondary">Test Gemini Key</button>
@@ -155,7 +155,7 @@
               <div class="setting-group">
                 <label for="openaiApiKey" class="setting-label">OpenAI API Key</label>
                 <input type="password" id="openaiApiKey" name="openaiApiKey" class="setting-input" placeholder="sk-...">
-                <div class="setting-description">Also powers AI mode, and works as a Classic-mode translator. Blank removes the stored key. <a class="key-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div class="setting-description">Used by both modes. Blank removes the stored key. <a class="key-link" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">Get a key</a></div>
                 <div id="openaiApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
                 <div class="setting-actions">
                   <button type="button" id="testOpenAIApi" class="btn btn-secondary">Test OpenAI Key</button>
@@ -171,7 +171,7 @@
               <div class="setting-group">
                 <label for="anthropicApiKey" class="setting-label">Claude API Key</label>
                 <input type="password" id="anthropicApiKey" name="anthropicApiKey" class="setting-input" placeholder="sk-ant-...">
-                <div class="setting-description">Also powers AI mode, and works as a Classic-mode translator. Blank removes the stored key. <a class="key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Get a key</a></div>
+                <div class="setting-description">Used by both modes. Blank removes the stored key. <a class="key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Get a key</a></div>
                 <div id="anthropicApiKeyStatus" class="setting-status setting-status--loading" role="status" aria-live="polite">Checking stored key…</div>
                 <div class="setting-actions">
                   <button type="button" id="testAnthropicApi" class="btn btn-secondary">Test Claude Key</button>
@@ -210,7 +210,7 @@
                 </label>
                 <input type="range" id="overlayOpacity" name="overlayOpacity"
                        min="0.1" max="1" step="0.1" value="0.9" class="setting-range">
-                <p class="setting-description">Transparency of the translated text overlay</p>
+                <p class="setting-description">1 hides the original text completely. Lower values let it show through</p>
               </div>
 
               <div class="setting-group">
@@ -251,8 +251,8 @@
                 <div class="setting-checkbox-group">
                   <input type="checkbox" id="fontMatching" name="fontMatching" class="setting-checkbox" checked>
                   <label for="fontMatching" class="checkbox-label">
-                    <span class="checkbox-title">Smart Font Matching</span>
-                    <span class="checkbox-description">Try to match the original font style</span>
+                    <span class="checkbox-title">Match the Original Text Size</span>
+                    <span class="checkbox-description">Make the translation as large as the original lettering, where it fits. When off, the text stays small</span>
                   </label>
                 </div>
               </div>
@@ -296,7 +296,7 @@
           <section class="settings-section" id="section-privacy">
             <div class="section-header">
               <h2 class="section-title">Privacy &amp; Data</h2>
-              <p class="section-description">Control what is stored and shared. Everything below stays on this device unless you opt in</p>
+              <p class="section-description">Choose what the extension keeps. Everything below stays on this device</p>
             </div>
 
             <div class="settings-grid">

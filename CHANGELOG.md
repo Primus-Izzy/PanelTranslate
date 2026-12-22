@@ -49,7 +49,7 @@ These came out of checking the privacy policy against what the extension does wh
 - **Without an API key, Classic mode first downloaded its language data and read the image,** and failed only then. It now asks for a key at once.
 - **After one failed connection, a provider stayed switched off** until Chrome restarted the extension or a key was saved. It is now asked again for the next image.
 - **The local-image page showed the untranslated text as a finished translation** when translating failed, and counted the image. It now shows the reason instead.
-- **Settings did not say which service gets what.** Engine Mode and Translation Provider now do, also for when you have saved more than one key.
+- **Several descriptions in Settings were wrong.** Engine Mode and Translation Provider now say which service gets what, also for when you have saved more than one key. "Smart Font Matching" matched no fonts. It makes the translation as large as the original lettering, and is now called "Match the Original Text Size". Privacy & Data no longer says that things stay on your device "unless you opt in". They always do.
 
 These came out of the new unit tests (each one is now a test that fails without its fix):
 

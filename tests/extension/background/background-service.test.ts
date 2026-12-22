@@ -417,7 +417,7 @@ describe('background service', () => {
 
         expect(reply).toEqual({
           success: true,
-          detail: 'model gpt-4o-mini is available',
+          detail: 'Model gpt-4o-mini is available',
           usedOverride: true,
         });
         const call = fetchCalls.find((c) => c.url.includes('/v1/models'))!;
@@ -439,10 +439,10 @@ describe('background service', () => {
         });
 
         const typed = await test(loaded, { provider: 'openai', modelOverride: ' gpt-4.1 ' });
-        expect(typed.detail).toBe('model gpt-4.1 is available');
+        expect(typed.detail).toBe('Model gpt-4.1 is available');
 
         const blank = await test(loaded, { provider: 'openai', modelOverride: ' ' });
-        expect(blank.detail).toBe('model gpt-4o-mini is available');
+        expect(blank.detail).toBe('Model gpt-4o-mini is available');
       });
 
       it('names the substitute model when the preferred one is not on the key', async () => {
@@ -459,7 +459,7 @@ describe('background service', () => {
         const reply = await test(loaded, { provider: 'anthropic' });
         expect(reply.success).toBe(true);
         expect(reply.detail).toBe(
-          'model claude-sonnet-5-5 is not on this key, will use claude-haiku-4-5'
+          'Model claude-sonnet-5-5 is not available to this key, so claude-haiku-4-5 is used instead'
         );
         expect(reply.usedOverride).toBe(false);
       });
@@ -482,14 +482,25 @@ describe('background service', () => {
         });
       });
 
-      it('says "key accepted" when no candidate model can be matched', async () => {
+      it.each([
+        [
+          'the key has none of the models',
+          { models: [{ name: 'models/text-embedding-004' }] },
+          'Neither model gemini-2.5-flash nor its replacements are available to this key',
+        ],
+        [
+          'the provider sent no list of models',
+          {},
+          'The list of models could not be read, so model gemini-2.5-flash was not checked',
+        ],
+      ])('says so when %s', async (_when, body, detail) => {
         const loaded = await load();
         setKey('gemini', 'k');
         fetchHandlers.push({
           match: (u) => u.includes('generativelanguage.googleapis.com'),
-          reply: () => ({ ok: true, status: 200, json: async () => ({ models: [] }) }),
+          reply: () => ({ ok: true, status: 200, json: async () => body }),
         });
-        expect((await test(loaded, { provider: 'gemini' })).detail).toBe('key accepted');
+        expect((await test(loaded, { provider: 'gemini' })).detail).toBe(detail);
       });
 
       it('checks Google and DeepL keys through their providers', async () => {

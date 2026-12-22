@@ -501,9 +501,11 @@ class BackgroundService {
         }
         const detail = check.resolvedModel
           ? check.resolvedModel === preferredModel
-            ? `model ${preferredModel} is available`
-            : `model ${preferredModel} is not on this key, will use ${check.resolvedModel}`
-          : 'key accepted';
+            ? `Model ${preferredModel} is available`
+            : `Model ${preferredModel} is not available to this key, so ${check.resolvedModel} is used instead`
+          : check.modelCount
+            ? `Neither model ${preferredModel} nor its replacements are available to this key`
+            : `The list of models could not be read, so model ${preferredModel} was not checked`;
         return { success: true, detail, usedOverride };
       }
 
