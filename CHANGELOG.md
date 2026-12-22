@@ -18,6 +18,14 @@ These came out of recording the how-to video:
 - **The user guide described things that do not exist,** such as a Pro subscription, a free tier, batch mode and per-site settings. It is now a short guide to what the extension does.
 - **Packaging also made a "Firefox" file that Firefox cannot run.** `npm run package` now makes one file, `paneltranslate-v<version>.zip`, for Chrome and Edge.
 
+These came out of taking the store screenshots, which led to checking what every setting really does:
+
+- **Saved images and the local file translator ignored your overlay colors and opacity.** They always drew white plates with a grey outline and near-black text; of the settings under Overlay, only the text size was used. Both now look like the page.
+- **Cache Translations and Clear Cache did nothing.** A repeated text came back from a second cache that neither of them reached, even right after clearing, and even after a change of provider. There is now one cache, and both control it. It is kept in memory only, so the Cache Duration setting, which nothing read, is gone.
+- **Classic mode stopped translating after 1,000 texts in one sitting,** even with no limits set under Settings > Usage Limits. That hidden cap is gone.
+- **"Share Anonymous Usage Data" and "Enable Telemetry" promised to send data. Nothing is ever sent,** and switching them could have no effect. They are now called Keep Error Details (which includes failed translations) and Keep an Activity Log, say that everything stays on this device, take effect when you save, and delete what they kept when you switch them off. Both are still off by default.
+- **"Preserve Original Text" did nothing** and is gone. To see both versions, set Display Mode to Side by Side, or press Alt+Shift+O to switch between them.
+
 These came out of the new unit tests (each one is now a test that fails without its fix):
 
 - **Clearing a translation in Replace or Side-by-side mode left a hole in the page.** Those modes swap the original image out of the page, and clearing only removed the translation, so neither the translation nor the original was left. Clearing now puts the original image back.

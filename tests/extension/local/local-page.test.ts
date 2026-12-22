@@ -297,6 +297,26 @@ describe('local file page', () => {
       expect($('previewImage').parentElement!.style.position).toBe('relative');
     });
 
+    it('follows the overlay settings, on the page and in the downloaded image', async () => {
+      settingsReply = {
+        ...(settingsReply as object),
+        overlaySettings: { backgroundColor: '#112233', textColor: '#ffeedd', opacity: 0.5 },
+      };
+      const painted: unknown[] = [];
+      const record = () => painted.push([ctx.fillStyle, ctx.globalAlpha]);
+      ctx.fill.mockImplementation(record);
+      ctx.fillText.mockImplementation(record);
+      const once = [
+        ['#112233', 0.5],
+        ['#ffeedd', 1],
+      ];
+
+      await translate();
+      expect(painted).toEqual(once);
+      $('downloadBtn').click();
+      expect(painted).toEqual([...once, ...once]);
+    });
+
     it('replaces the overlay rather than stacking when translated again', async () => {
       await translate();
       await translate();

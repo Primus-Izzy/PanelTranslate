@@ -2,6 +2,7 @@ import {
   ExtensionMessage,
   ImageSource,
   OcrRegionResult,
+  RenderOptions,
   TextRegion,
   Translation,
 } from '@core/types';
@@ -111,7 +112,7 @@ function asOcrRequest(message: ExtensionMessage): OcrRequest {
 
 /** The OFFSCREEN_COMPOSE payload, checked the same way. */
 function asComposeRequest(message: ExtensionMessage): ComposeRequest {
-  const { source, regions, translations, fontScale } = payloadRecord(message);
+  const { source, regions, translations, overlay } = payloadRecord(message);
   if (!isImageSource(source) || !Array.isArray(regions) || !Array.isArray(translations)) {
     throw new Error('Invalid compose request');
   }
@@ -119,7 +120,7 @@ function asComposeRequest(message: ExtensionMessage): ComposeRequest {
     source,
     regions: regions as TextRegion[],
     translations: translations as Translation[],
-    fontScale: typeof fontScale === 'number' ? fontScale : undefined,
+    overlay: overlay && typeof overlay === 'object' ? (overlay as RenderOptions) : undefined,
   };
 }
 
@@ -164,7 +165,7 @@ async function composeImage(payload: {
   source: ImageSource;
   regions: TextRegion[];
   translations: Translation[];
-  fontScale?: number;
+  overlay?: RenderOptions;
 }): Promise<string> {
   const url = payload.source.kind === 'url' ? payload.source.url : payload.source.dataUrl;
   const response = await fetch(url, { credentials: 'omit' });
@@ -178,9 +179,7 @@ async function composeImage(payload: {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Failed to acquire 2d context');
     ctx.drawImage(bitmap, 0, 0);
-    drawTranslationsOnCanvas(canvas, payload.regions, payload.translations, {
-      fontScale: payload.fontScale,
-    });
+    drawTranslationsOnCanvas(canvas, payload.regions, payload.translations, payload.overlay);
 
     const blob = await canvas.convertToBlob({ type: 'image/png' });
     return await new Promise<string>((resolve, reject) => {

@@ -400,5 +400,10 @@ describe('module-level helpers', () => {
     expect(await mod.reportError(new Error('x'), 'c', 'a')).toMatch(/^error_/);
     expect(await mod.reportIssue('d', ['s'])).toMatch(/^error_/);
     expect(reporter.getReports()).toHaveLength(2);
+
+    // initialising again changes the settings of the reporter that is there
+    mod.initializeErrorReporter({ enabled: false });
+    expect(await mod.reportError(new Error('later'), 'elsewhere', 'a')).toBe('');
+    expect(reporter.getReports()).toHaveLength(2);
   });
 });

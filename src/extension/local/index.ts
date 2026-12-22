@@ -126,9 +126,7 @@ function drawTranslations(
   regions: TextRegion[],
   translations: Translation[]
 ): void {
-  drawTranslationsOnCanvas(canvas, regions, translations, {
-    fontScale: settings?.overlaySettings?.fontScale ?? 1,
-  });
+  drawTranslationsOnCanvas(canvas, regions, translations, settings?.overlaySettings);
 }
 
 function renderPairs(regions: TextRegion[], translations: Translation[]): void {

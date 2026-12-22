@@ -1,4 +1,4 @@
-import { CostOptimizer } from '@core/cost-optimizer';
+import { CostOptimizer, costOptimizer } from '@core/cost-optimizer';
 import type { Translation } from '@core/types';
 
 const METRICS_KEY = 'paneltranslate_cost_metrics';
@@ -53,6 +53,11 @@ describe('CostOptimizer', () => {
       expect(optimizer.shouldTranslate('x', 'en', 'ja')).toBe(false);
     });
 
+    it('has no daily cap of its own in the extension: Usage Limits is the only one', () => {
+      for (let i = 0; i < 1500; i++) costOptimizer.trackUsage('a', 'google');
+      expect(costOptimizer.shouldTranslate('x', 'en', 'ja')).toBe(true);
+    });
+
     it('stops when the text would exceed the daily character budget', () => {
       const optimizer = new CostOptimizer({
         maxDailyTranslations: 10,
@@ -95,6 +100,18 @@ describe('CostOptimizer', () => {
       optimizer.cacheTranslation('a', translation('b'), 'en', 'ja');
       expect(optimizer.isTextCached('a', 'en', 'ja')).toBe(false);
       expect(optimizer.getCachedTranslation('a', 'en', 'ja')).toBeNull();
+    });
+
+    it('forgets what it holds when it is switched off, and caches again once back on', () => {
+      const optimizer = new CostOptimizer();
+      optimizer.cacheTranslation('a', translation('b'), 'en', 'ja');
+      optimizer.setCacheEnabled(false);
+      expect(optimizer.getCacheSize()).toBe(0);
+
+      optimizer.setCacheEnabled(true);
+      expect(optimizer.getCachedTranslation('a', 'en', 'ja')).toBeNull();
+      optimizer.cacheTranslation('a', translation('b'), 'en', 'ja');
+      expect(optimizer.getCachedTranslation('a', 'en', 'ja')?.translatedText).toBe('b');
     });
 
     it('expires entries after the configured number of days', () => {

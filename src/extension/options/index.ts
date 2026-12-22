@@ -285,10 +285,6 @@ class OptionsApp {
     // Overlay settings
     if (this.settings.overlaySettings) {
       this.setInputValue('overlayMode', this.settings.overlaySettings.mode);
-      this.setInputValue(
-        'preserveOriginal',
-        this.settings.overlaySettings.preserveOriginal ?? false
-      );
       this.setInputValue('fontMatching', this.settings.overlaySettings.fontMatching ?? true);
       this.setInputValue('bubbleDetection', this.settings.overlaySettings.bubbleDetection ?? true);
       this.setInputValue('overlayOpacity', this.settings.overlaySettings.opacity ?? 0.9);
@@ -320,7 +316,6 @@ class OptionsApp {
       this.setInputValue('shareUsageData', this.settings.privacySettings.shareUsageData);
       this.setInputValue('enableTelemetry', this.settings.privacySettings.enableTelemetry);
       this.setInputValue('cacheTranslations', this.settings.privacySettings.cacheTranslations);
-      this.setInputValue('cacheDuration', this.settings.privacySettings.cacheDuration);
     }
 
     // Auto-translate sites
@@ -622,7 +617,6 @@ class OptionsApp {
     // Overlay settings
     settings.overlaySettings = {
       mode: getString('overlayMode') as UserSettings['overlaySettings']['mode'],
-      preserveOriginal: formData.has('preserveOriginal'),
       fontMatching: formData.has('fontMatching'),
       bubbleDetection: formData.has('bubbleDetection'),
       opacity: getNumber('overlayOpacity', 0.9),
@@ -645,7 +639,6 @@ class OptionsApp {
       shareUsageData: formData.has('shareUsageData'),
       enableTelemetry: formData.has('enableTelemetry'),
       cacheTranslations: formData.has('cacheTranslations'),
-      cacheDuration: getNumber('cacheDuration', 7),
     };
 
     // Auto-translate sites
@@ -957,7 +950,6 @@ class OptionsApp {
       saveTranslatedImages: false,
       overlaySettings: {
         mode: 'overlay',
-        preserveOriginal: false,
         fontMatching: true,
         bubbleDetection: true,
         opacity: 0.9,
@@ -972,11 +964,10 @@ class OptionsApp {
         charactersPerDay: 50000,
       },
       privacySettings: {
-        saveTranslationHistory: true,
+        saveTranslationHistory: false,
         shareUsageData: false,
         enableTelemetry: false,
         cacheTranslations: true,
-        cacheDuration: 7,
       },
     } as UserSettings;
   }

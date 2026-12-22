@@ -100,7 +100,6 @@ describe('CanvasOverlayRenderer', () => {
 
       await renderer.renderOverlay(image, [translation('Hello')], [region()], {
         mode: 'overlay',
-        preserveOriginal: false,
         fontMatching: false,
         bubbleDetection: true,
         opacity: 0.5,
@@ -130,7 +129,6 @@ describe('CanvasOverlayRenderer', () => {
       const { image } = makeImage();
       await renderer.renderOverlay(image, [translation('Hi')], [region()], {
         mode: 'overlay',
-        preserveOriginal: false,
         fontMatching: true,
         bubbleDetection: false,
         opacity: 1,
@@ -271,7 +269,6 @@ describe('CanvasOverlayRenderer', () => {
           [region({ boundingBox: { x: 0, y: 0, width: 300, height: 100 } })],
           {
             mode: 'overlay',
-            preserveOriginal: false,
             fontMatching: false,
             bubbleDetection: false,
             opacity: 1,
@@ -387,7 +384,6 @@ describe('CanvasOverlayRenderer', () => {
 
       await renderer.renderOverlay(image, [translation('Hi')], [region()], {
         mode: 'side-by-side',
-        preserveOriginal: true,
         fontMatching: false,
         bubbleDetection: false,
         opacity: 1,
@@ -411,7 +407,6 @@ describe('CanvasOverlayRenderer', () => {
 
       await renderer.renderOverlay(image, [translation('Hi')], [region()], {
         mode: 'replace',
-        preserveOriginal: false,
         fontMatching: false,
         bubbleDetection: false,
         opacity: 1,
@@ -451,7 +446,6 @@ describe('CanvasOverlayRenderer', () => {
       const { parent, image } = makeImage();
       await renderer.renderOverlay(image, [translation('Hi')], [region()], {
         mode: 'replace',
-        preserveOriginal: false,
         fontMatching: false,
         bubbleDetection: false,
         opacity: 1,

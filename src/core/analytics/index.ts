@@ -127,7 +127,7 @@ export class AnalyticsManager {
     unit: PerformanceMetric['unit'],
     metadata?: Record<string, unknown>
   ): void {
-    if (!this.config.collectPerformanceMetrics) return;
+    if (!this.config.enabled || !this.config.collectPerformanceMetrics) return;
 
     const metric: PerformanceMetric = {
       name,
@@ -152,6 +152,8 @@ export class AnalyticsManager {
     success: boolean;
     error?: string;
   }): void {
+    if (!this.config.enabled) return;
+
     const languagePair = `${options.sourceLanguage}-${options.targetLanguage}`;
 
     // Track event
@@ -195,6 +197,8 @@ export class AnalyticsManager {
     success: boolean;
     error?: string;
   }): void {
+    if (!this.config.enabled) return;
+
     this.trackEvent('ocr', 'ocr', options.success ? 'complete' : 'error', {
       value: options.duration,
       metadata: {
@@ -215,7 +219,7 @@ export class AnalyticsManager {
 
   // Error tracking
   trackError(error: Error, context?: string, metadata?: Record<string, unknown>): void {
-    if (!this.config.collectErrorReports) return;
+    if (!this.config.enabled || !this.config.collectErrorReports) return;
 
     this.trackEvent('error', 'error', error.name, {
       label: context,
@@ -301,7 +305,6 @@ export class AnalyticsManager {
   // Configuration
   updateConfig(config: Partial<AnalyticsConfig>): void {
     this.config = { ...this.config, ...config };
-    this.persistData();
   }
 
   getUsageStats(): UsageStats {
@@ -352,7 +355,6 @@ export class AnalyticsManager {
           paneltranslate_analytics: {
             events: this.events.slice(-100), // Keep last 100 events
             usageStats: this.usageStats,
-            config: this.config,
             lastUpdated: Date.now(),
           },
         });
@@ -371,10 +373,9 @@ export class AnalyticsManager {
         const data = result.paneltranslate_analytics;
 
         if (data) {
+          // Older versions saved the configuration too. It is not read back:
+          // it would undo a change made in Settings since.
           this.usageStats = { ...this.usageStats, ...data.usageStats };
-          if (data.config) {
-            this.config = { ...this.config, ...data.config };
-          }
         }
       }
     } catch (error) {
@@ -386,9 +387,12 @@ export class AnalyticsManager {
 // Global analytics instance
 let analyticsInstance: AnalyticsManager | null = null;
 
+/** Creates the shared instance, or applies `config` to the one that exists. */
 export function initializeAnalytics(config?: Partial<AnalyticsConfig>): AnalyticsManager {
   if (!analyticsInstance) {
     analyticsInstance = new AnalyticsManager(config);
+  } else if (config) {
+    analyticsInstance.updateConfig(config);
   }
   return analyticsInstance;
 }

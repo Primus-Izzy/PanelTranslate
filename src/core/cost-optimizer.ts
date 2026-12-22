@@ -203,6 +203,20 @@ export class CostOptimizer {
     return null;
   }
 
+  /** Follow the Cache Translations setting. Turning it off forgets what is held. */
+  setCacheEnabled(enabled: boolean): void {
+    this.config.enableCache = enabled;
+    if (!enabled) this.clearCache();
+  }
+
+  clearCache(): void {
+    this.textCache.clear();
+  }
+
+  getCacheSize(): number {
+    return this.textCache.size;
+  }
+
   // Cache translation result
   cacheTranslation(text: string, translation: Translation, from: Language, to: Language): void {
     if (!this.config.enableCache) return;
@@ -423,7 +437,9 @@ export class CostOptimizer {
 export const costOptimizer = new CostOptimizer({
   enableCache: true,
   cacheDurationDays: 30,
-  maxDailyTranslations: 1000,
+  // No cap of its own: Settings > Usage Limits is the only daily limit, and
+  // choosing "no limit" there has to mean it.
+  maxDailyTranslations: Infinity,
   maxCharactersPerRequest: 5000,
   preferredProvider: 'google',
   fallbackProvider: 'deepl',

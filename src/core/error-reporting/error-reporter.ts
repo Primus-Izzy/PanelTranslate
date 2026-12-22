@@ -300,24 +300,7 @@ export class ErrorReporter {
     );
   }
 
-  private getUserFriendlyMessage(errorMessage: string): string {
-    const friendlyMessages: Record<string, string> = {
-      fetch: 'Network connection issue. Please check your internet connection.',
-      translate: 'Translation service is temporarily unavailable.',
-      tesseract: 'Text recognition failed. The image may be unclear or in an unsupported format.',
-      storage: 'Unable to save settings. Please try again.',
-      'context invalidated': 'Extension was updated. Please refresh the page.',
-    };
-
-    for (const [key, message] of Object.entries(friendlyMessages)) {
-      if (errorMessage.toLowerCase().includes(key)) {
-        return message;
-      }
-    }
-
-    return 'An unexpected error occurred. Our team has been notified.';
-  }
-
+  /** Keep a report on this device. There is no server to send it to. */
   public async submitReport(reportId: string): Promise<boolean> {
     const report = this.reports.get(reportId);
     if (!report) {
@@ -325,9 +308,6 @@ export class ErrorReporter {
     }
 
     try {
-      // In a real implementation, this would send to your error reporting service
-      // For now, we'll store it locally and log it
-
       await this.storeReportLocally(report);
 
       // Mark as submitted
@@ -418,9 +398,12 @@ export class ErrorReporter {
 // Global error reporter instance
 let errorReporter: ErrorReporter | null = null;
 
+/** Creates the shared instance, or applies `config` to the one that exists. */
 export function initializeErrorReporter(config?: Partial<ErrorReportingConfig>): ErrorReporter {
   if (!errorReporter) {
     errorReporter = new ErrorReporter(config);
+  } else if (config) {
+    errorReporter.updateConfig(config);
   }
   return errorReporter;
 }

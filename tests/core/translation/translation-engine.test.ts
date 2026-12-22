@@ -467,6 +467,21 @@ describe('TranslationEngineImpl', () => {
       engine.clearCache();
 
       expect(engine.getCacheSize()).toBe(0);
+
+      // and the provider is asked again, rather than some other copy answering
+      await engine.translate('cache', 'en', 'ja');
+      expect(googleProvider.translate).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks the provider every time while the cache is off', async () => {
+      engine.setCacheEnabled(false);
+      try {
+        await engine.translate('again', 'en', 'ja');
+        await engine.translate('again', 'en', 'ja');
+        expect(googleProvider.translate).toHaveBeenCalledTimes(2);
+      } finally {
+        engine.setCacheEnabled(true);
+      }
     });
 
     it('should limit cache size', async () => {

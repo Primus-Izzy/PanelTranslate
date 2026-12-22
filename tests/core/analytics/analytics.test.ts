@@ -52,6 +52,37 @@ describe('AnalyticsManager', () => {
       expect(analytics.exportAnalytics().events).toHaveLength(0);
     });
 
+    it('counts, times and stores nothing when disabled', async () => {
+      const analytics = new AnalyticsManager({ enabled: false });
+      analytics.trackTranslation({
+        sourceLanguage: 'ja',
+        targetLanguage: 'en',
+        provider: 'google',
+        duration: 5,
+        textLength: 1,
+        success: true,
+      });
+      analytics.trackOCR({
+        duration: 5,
+        textRegionsFound: 1,
+        confidence: 90,
+        imageSize: { width: 1, height: 1 },
+        success: true,
+      });
+      analytics.recordMetric('m', 1, 'count');
+      analytics.trackError(new Error('x'));
+      await flush();
+
+      expect(analytics.getUsageStats()).toMatchObject({
+        totalTranslations: 0,
+        totalOCRProcessed: 0,
+        popularLanguagePairs: {},
+        dailyUsage: {},
+      });
+      expect(analytics.exportAnalytics().metrics).toHaveLength(0);
+      expect(chromeMock.storage.local.set).not.toHaveBeenCalled();
+    });
+
     it('keeps only the newest events past maxEventsPerSession', () => {
       const analytics = new AnalyticsManager({ maxEventsPerSession: 3 });
       for (let i = 0; i < 5; i++) analytics.trackEvent(`e${i}`, 'ui', 'a');
@@ -311,7 +342,7 @@ describe('AnalyticsManager', () => {
   });
 
   describe('persistence', () => {
-    it('writes the last 100 events plus stats and config to chrome.storage.local', async () => {
+    it('writes the last 100 events plus stats to chrome.storage.local', async () => {
       const analytics = new AnalyticsManager();
       for (let i = 0; i < 105; i++) analytics.trackEvent(`e${i}`, 'ui', 'a');
       await flush();
@@ -319,7 +350,7 @@ describe('AnalyticsManager', () => {
       const saved = chromeMock.storage.local.set.mock.calls.at(-1)![0].paneltranslate_analytics;
       expect(saved.events).toHaveLength(100);
       expect(saved.events[99].name).toBe('e104');
-      expect(saved.config.enabled).toBe(true);
+      expect(saved.usageStats).toMatchObject({ totalTranslations: 0 });
       expect(typeof saved.lastUpdated).toBe('number');
     });
 
@@ -331,19 +362,20 @@ describe('AnalyticsManager', () => {
       expect(chromeMock.storage.local.set).not.toHaveBeenCalled();
     });
 
-    it('restores stats and config saved by an earlier session', async () => {
+    it('restores the stats of an earlier session, but not the choices saved with them', async () => {
       chromeMock.storage.local.get.mockResolvedValue({
         paneltranslate_analytics: {
           usageStats: { totalTranslations: 7, popularLanguagePairs: { 'ja-en': 7 } },
-          config: { maxEventsPerSession: 5 },
+          // versions before 1.1.8 saved this, and it overruled the setting
+          config: { enabled: false },
         },
       });
-      const analytics = new AnalyticsManager();
+      const analytics = new AnalyticsManager({ enabled: true });
       await flush();
 
       expect(analytics.getUsageStats().totalTranslations).toBe(7);
-      for (let i = 0; i < 8; i++) analytics.trackEvent(`e${i}`, 'ui', 'a');
-      expect(analytics.exportAnalytics().events).toHaveLength(5);
+      analytics.trackEvent('e', 'ui', 'a');
+      expect(analytics.exportAnalytics().events).toHaveLength(1);
     });
 
     it('survives storage failures on load and save', async () => {
@@ -389,6 +421,11 @@ describe('module-level analytics helpers', () => {
     const data = instance.exportAnalytics();
     expect(data.events.map((e) => e.name)).toEqual(['a', 'error']);
     expect(data.metrics.map((m) => m.name)).toEqual(['m']);
+
+    // initialising again changes the settings of the instance that is there
+    mod.initializeAnalytics({ enabled: false });
+    mod.trackEvent('later', 'ui', 'b');
+    expect(instance.exportAnalytics().events).toHaveLength(2);
   });
 
   it('imported helpers exist on the shared module', () => {

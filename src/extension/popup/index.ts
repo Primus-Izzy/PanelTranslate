@@ -586,7 +586,6 @@ class PopupApp {
       preferredProvider: 'google',
       overlaySettings: {
         mode: 'overlay',
-        preserveOriginal: false,
         fontMatching: true,
         bubbleDetection: true,
         opacity: 0.9,
@@ -600,11 +599,10 @@ class PopupApp {
         charactersPerDay: 50000,
       },
       privacySettings: {
-        saveTranslationHistory: true,
+        saveTranslationHistory: false,
         shareUsageData: false,
         enableTelemetry: false,
         cacheTranslations: true,
-        cacheDuration: 7,
       },
     } as UserSettings;
   }

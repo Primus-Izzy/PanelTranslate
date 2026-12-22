@@ -101,20 +101,7 @@ class BackgroundService {
   private async initialize(): Promise<void> {
     const settings = await this.settingsManager.loadSettings();
 
-    initializeAnalytics({
-      enabled: settings.privacySettings.enableTelemetry ?? false,
-      collectPerformanceMetrics: true,
-      collectUsageStats: true,
-      collectErrorReports: settings.privacySettings.shareUsageData ?? false,
-    });
-
-    initializeErrorReporter({
-      enabled: true,
-      autoReport: settings.privacySettings.shareUsageData ?? false,
-      includeUserData: false,
-      includeSystemInfo: true,
-    });
-
+    await this.applyPrivacySettings(settings);
     trackEvent('extension_startup', 'performance', 'initialize');
 
     await this.clearStaleRefererRules();
@@ -123,6 +110,37 @@ class BackgroundService {
     await this.contextMenuManager.install();
 
     console.log('PanelTranslate background service initialized');
+  }
+
+  /**
+   * Apply the Privacy & Data settings, at startup and again whenever they
+   * change. Switching something off also deletes what it kept.
+   */
+  private async applyPrivacySettings({ privacySettings }: UserSettings): Promise<void> {
+    const keepStatistics = privacySettings.enableTelemetry ?? false;
+    const keepErrors = privacySettings.shareUsageData ?? false;
+
+    this.translationEngine.setCacheEnabled(privacySettings.cacheTranslations !== false);
+    initializeAnalytics({
+      enabled: keepStatistics,
+      collectPerformanceMetrics: true,
+      collectUsageStats: true,
+      collectErrorReports: keepErrors,
+    });
+    initializeErrorReporter({
+      enabled: true,
+      autoReport: keepErrors,
+      includeUserData: false,
+      includeSystemInfo: true,
+    });
+
+    const unwanted = [
+      ...(keepStatistics ? [] : ['paneltranslate_analytics']),
+      ...(keepErrors ? [] : ['error_reports']),
+    ];
+    if (unwanted.length > 0) {
+      await chrome.storage.local.remove(unwanted);
+    }
   }
 
   private setupMessageHandlers(): void {
@@ -380,6 +398,7 @@ class BackgroundService {
    */
   private async handleResetSettings(): Promise<{ success: true }> {
     await this.settingsManager.resetSettings();
+    await this.applyPrivacySettings(await this.settingsManager.getSettings());
     // Keys and provider choice may have changed, so rebuild the engine.
     await this.setupTranslationProviders();
     return { success: true };
@@ -394,6 +413,7 @@ class BackgroundService {
     }
 
     await this.settingsManager.importSettings(settingsJson);
+    await this.applyPrivacySettings(await this.settingsManager.getSettings());
     await this.setupTranslationProviders();
     return { success: true };
   }
@@ -881,6 +901,15 @@ class BackgroundService {
 
       await this.deliverToRequester(sender, errorResponse);
       // Errors surface as the on-page toast (with Retry); no OS notification.
+
+      // Keep Error Details, when it is on. A limit or an image without text is not an error.
+      if (settings.privacySettings.shareUsageData && !limitError && !isNoText) {
+        await reportError(
+          error instanceof Error ? error : new Error(rawMessage),
+          'translation',
+          engineMode
+        );
+      }
     } finally {
       reservation.current?.release();
     }
@@ -1093,9 +1122,13 @@ class BackgroundService {
       await this.setupTranslationProviders();
     }
 
+    const fullSettings = await this.settingsManager.getSettings();
+    if (changed.privacySettings) {
+      await this.applyPrivacySettings(fullSettings);
+    }
+
     // runtime broadcasts do not reach content scripts; push the change to
     // every tab so open pages pick up overlay preferences immediately.
-    const fullSettings = await this.settingsManager.getSettings();
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
       if (tab.id) {
@@ -1144,7 +1177,7 @@ class BackgroundService {
               source,
               regions,
               translations,
-              fontScale: settings.overlaySettings?.fontScale ?? 1,
+              overlay: settings.overlaySettings,
             },
           })
       )) as { success: boolean; dataUrl?: string; error?: string };

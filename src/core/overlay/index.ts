@@ -74,7 +74,6 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
   private renderMode: RenderOptions['mode'] = 'overlay';
   private defaultOptions: RenderOptions = {
     mode: 'overlay',
-    preserveOriginal: false,
     fontMatching: true,
     bubbleDetection: true,
     opacity: 0.9,

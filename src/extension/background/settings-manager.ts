@@ -212,7 +212,6 @@ export class SettingsManager {
       shareUsageData: false,
       enableTelemetry: false,
       cacheTranslations: true,
-      cacheDuration: 7, // days
     };
 
     return {
@@ -226,7 +225,6 @@ export class SettingsManager {
       saveTranslatedImages: false,
       overlaySettings: {
         mode: 'overlay',
-        preserveOriginal: false,
         fontMatching: true,
         bubbleDetection: true,
         opacity: 0.9,
@@ -313,8 +311,7 @@ export class SettingsManager {
         saveTranslationHistory: Boolean(settings.privacySettings.saveTranslationHistory),
         shareUsageData: Boolean(settings.privacySettings.shareUsageData),
         enableTelemetry: Boolean(settings.privacySettings.enableTelemetry),
-        cacheTranslations: Boolean(settings.privacySettings.cacheTranslations),
-        cacheDuration: Math.max(1, settings.privacySettings.cacheDuration || 7),
+        cacheTranslations: Boolean(settings.privacySettings.cacheTranslations ?? true),
       };
     }
 

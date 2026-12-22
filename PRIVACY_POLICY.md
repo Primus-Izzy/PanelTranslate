@@ -1,6 +1,6 @@
 # PanelTranslate Privacy Policy
 
-Last updated: 25 August 2026
+Last updated: 22 December 2026
 
 PanelTranslate is a browser extension that translates text found inside images. It is built so that your data stays with you.
 
@@ -22,19 +22,23 @@ Only the providers you have given a key to are ever contacted.
 
 ## What is stored, and where
 
-Storage is split in two, and the difference matters:
+Where something is kept matters, so here is all of it:
 
-**Stays on this device** (`chrome.storage.local`): your API keys, the cache of recent translations, your translation history, and usage counters. None of this is synchronised anywhere.
+**Stays on this device** (`chrome.storage.local`): your API keys, your translation history, and usage counters. None of this is synchronised anywhere.
+
+**Kept in memory only:** in Classic mode, the translations of recent texts, so that a repeated line is not sent twice. They are gone as soon as Chrome puts the extension to sleep. **Cache Translations** in Settings turns this off, and **Clear Cache** empties it.
 
 **Synchronised by Chrome** (`chrome.storage.sync`): your settings, which include your auto-translate site list, chosen provider and models, overlay preferences and privacy toggles. Chrome uploads this to your Google account and mirrors it onto your other signed-in Chrome installations. That means your auto-translate site list leaves this device. Your API keys do not.
 
 If you would rather nothing synchronised, sign out of Chrome Sync or disable extension syncing in Chrome's settings.
 
-History can be cleared or disabled entirely in Settings (Privacy section). Keys can be removed at any time by blanking the field and saving.
+History is off until you turn it on in Settings (Privacy & Data section), and the History section clears it. Keys can be removed at any time by blanking the field and saving.
 
 ## What is collected by the developer
 
 Nothing. The extension has no analytics server, no accounts, and no telemetry endpoint. Error and usage counters shown in the extension are computed and stored locally.
+
+Two switches in Settings (Privacy & Data section), **Keep Error Details** and **Keep an Activity Log**, help with troubleshooting. Both are off by default, both store what they keep on this device only, and switching one off deletes what it kept.
 
 ## Third parties
 

@@ -3,7 +3,7 @@
  * through the listeners it registers on the chrome mocks: runtime messages,
  * commands, context menus, tab updates and storage changes.
  */
-import type { ExtensionMessage } from '@core/types';
+import type { ExtensionMessage, PrivacySettings } from '@core/types';
 
 type Sender = chrome.runtime.MessageSender;
 type MessageListener = (
@@ -190,6 +190,33 @@ describe('background service', () => {
   const setKey = (provider: string, value: string) => {
     local[`${provider}_api_key`] = value;
   };
+
+  const imagePayload = (extra: Record<string, unknown> = {}) => ({
+    type: 'TRANSLATE_IMAGE',
+    payload: {
+      imageId: 'img-1',
+      source: { kind: 'url', url: 'https://cdn.example.net/p/1.png' },
+      naturalWidth: 800,
+      naturalHeight: 1200,
+      options: { targetLanguage: 'en', sourceLanguage: 'ja' },
+      ...extra,
+    },
+  });
+
+  const ocrRegions = (...texts: string[]) => ({
+    success: true,
+    result: {
+      regions: texts.map((text, i) => ({
+        id: `r${i}`,
+        text,
+        boundingBox: { x: i * 10, y: 0, width: 50, height: 20 },
+        confidence: 0.9,
+        orientation: 'horizontal',
+        fontSize: 16,
+        language: 'ja',
+      })),
+    },
+  });
 
   describe('startup', () => {
     it('registers every message type and declares the context menus', async () => {
@@ -695,10 +722,112 @@ describe('background service', () => {
       expect(stats.imagesTranslatedToday).toBe(1);
       expect(stats).toMatchObject({ sessionsToday: 0, translationsToday: 0, processingQueue: 0 });
     });
+  });
 
-    it('CLEAR_CACHE succeeds', async () => {
+  describe('Privacy & Data settings', () => {
+    const savePrivacy = (loaded: Loaded, changes: Partial<PrivacySettings>) =>
+      send(loaded, {
+        type: 'SETTINGS_UPDATE',
+        payload: {
+          settings: {
+            privacySettings: {
+              saveTranslationHistory: false,
+              shareUsageData: false,
+              enableTelemetry: false,
+              cacheTranslations: true,
+              ...changes,
+            },
+          },
+        },
+      } as never);
+
+    /** Translate the same text and return how often Google was asked so far. */
+    const translateSameText = async (loaded: Loaded) => {
+      await send(loaded, {
+        type: 'TRANSLATE_TEXTS',
+        payload: { texts: ['same'], sourceLanguage: 'en', targetLanguage: 'ja' },
+      } as never);
+      return fetchCalls.filter((c) => c.url.includes('translation.googleapis.com')).length;
+    };
+
+    it('reuses a translation until the cache is cleared', async () => {
+      setKey('google', 'test-key');
       const loaded = await load();
+      const first = await translateSameText(loaded);
+      expect(await translateSameText(loaded)).toBe(first);
+
       expect(await send(loaded, { type: 'CLEAR_CACHE' })).toEqual({ success: true });
+      expect(await translateSameText(loaded)).toBeGreaterThan(first);
+    });
+
+    it('does not reuse one while Cache Translations is off', async () => {
+      setKey('google', 'test-key');
+      const loaded = await load();
+      await savePrivacy(loaded, { cacheTranslations: false });
+      const first = await translateSameText(loaded);
+      const second = await translateSameText(loaded);
+      expect(second).toBeGreaterThan(first);
+
+      await savePrivacy(loaded, { cacheTranslations: true });
+      const third = await translateSameText(loaded);
+      expect(await translateSameText(loaded)).toBe(third);
+    });
+
+    it('keeps no log or errors by default, and drops what older versions kept', async () => {
+      setKey('google', 'test-key');
+      local.paneltranslate_analytics = { usageStats: { totalTranslations: 7 } };
+      local.error_reports = [{ id: 'old' }];
+      ocrReply = ocrRegions('a');
+      const loaded = await load();
+      await send(loaded, imagePayload() as never);
+      await flush();
+
+      expect(local).not.toHaveProperty('paneltranslate_analytics');
+      expect(local).not.toHaveProperty('error_reports');
+    });
+
+    it('keeps a log from the moment it is switched on until it is switched off', async () => {
+      setKey('google', 'test-key');
+      ocrReply = ocrRegions('a');
+      const loaded = await load();
+      await savePrivacy(loaded, { enableTelemetry: true });
+      await send(loaded, imagePayload() as never);
+      await flush();
+      expect(local.paneltranslate_analytics).toMatchObject({
+        events: [{ name: 'image_translated', action: 'classic', value: 1 }],
+      });
+
+      await savePrivacy(loaded, { enableTelemetry: false });
+      expect(local).not.toHaveProperty('paneltranslate_analytics');
+    });
+
+    it('keeps error details only once that is switched on', async () => {
+      setKey('google', 'test-key');
+      ocrReply = { success: false, error: 'ocr exploded' };
+      const loaded = await load();
+      await send(loaded, imagePayload() as never);
+      await flush();
+      expect(local).not.toHaveProperty('error_reports');
+
+      await savePrivacy(loaded, { shareUsageData: true });
+      await send(loaded, imagePayload() as never);
+      await flush();
+      expect(local.error_reports).toEqual([
+        expect.objectContaining({
+          error: expect.objectContaining({ message: expect.stringContaining('ocr exploded') }),
+        }),
+      ]);
+    });
+
+    it('does not count an image without text as an error', async () => {
+      setKey('google', 'test-key');
+      ocrReply = ocrRegions();
+      const loaded = await load();
+      await savePrivacy(loaded, { shareUsageData: true });
+      await send(loaded, imagePayload() as never);
+      await flush();
+      expect(toTab('ERROR')).toHaveLength(1);
+      expect(local).not.toHaveProperty('error_reports');
     });
   });
 
@@ -784,33 +913,6 @@ describe('background service', () => {
   });
 
   describe('classic image pipeline', () => {
-    const imagePayload = (extra: Record<string, unknown> = {}) => ({
-      type: 'TRANSLATE_IMAGE',
-      payload: {
-        imageId: 'img-1',
-        source: { kind: 'url', url: 'https://cdn.example.net/p/1.png' },
-        naturalWidth: 800,
-        naturalHeight: 1200,
-        options: { targetLanguage: 'en', sourceLanguage: 'ja' },
-        ...extra,
-      },
-    });
-
-    const ocrRegions = (...texts: string[]) => ({
-      success: true,
-      result: {
-        regions: texts.map((text, i) => ({
-          id: `r${i}`,
-          text,
-          boundingBox: { x: i * 10, y: 0, width: 50, height: 20 },
-          confidence: 0.9,
-          orientation: 'horizontal',
-          fontSize: 16,
-          language: 'ja',
-        })),
-      },
-    });
-
     it('acknowledges immediately, then pushes TRANSLATION_COMPLETE to the requesting tab', async () => {
       setKey('google', 'test-key');
       ocrReply = ocrRegions('こんにちは', 'さようなら');
@@ -894,7 +996,6 @@ describe('background service', () => {
               shareUsageData: false,
               enableTelemetry: false,
               cacheTranslations: true,
-              cacheDuration: 7,
             },
           },
         },
@@ -1369,7 +1470,6 @@ describe('background service', () => {
           shareUsageData: false,
           enableTelemetry: false,
           cacheTranslations: true,
-          cacheDuration: 7,
         },
       });
       await send(loaded, aiPayload as never);
@@ -1409,12 +1509,33 @@ describe('background service', () => {
       const compose = chromeAny.runtime.sendMessage.mock.calls
         .map((c: [ExtensionMessage]) => c[0])
         .find((m: ExtensionMessage) => m.type === 'OFFSCREEN_COMPOSE');
-      expect(compose.payload).toMatchObject({ source: base.source, fontScale: 1 });
+      expect(compose.payload).toMatchObject({ source: base.source, overlay: { fontScale: 1 } });
       expect(chromeAny.downloads.download).toHaveBeenCalledWith({
         url: 'data:image/png;base64,QUJD',
         filename: expect.stringMatching(/^PanelTranslate\/reader\.example\.com-.*\.png$/),
         saveAs: false,
       });
+    });
+
+    it('sends the overlay settings along, so the saved image looks like the page', async () => {
+      const loaded = await load();
+      const overlaySettings = {
+        mode: 'overlay',
+        backgroundColor: '#112233',
+        textColor: '#ffeedd',
+        opacity: 0.5,
+        fontScale: 1.2,
+      };
+      await send(loaded, {
+        type: 'SETTINGS_UPDATE',
+        payload: { settings: { overlaySettings } },
+      } as never);
+      await send(loaded, { type: 'SAVE_TRANSLATED_IMAGE', payload: base } as never);
+
+      const compose = chromeAny.runtime.sendMessage.mock.calls
+        .map((c: [ExtensionMessage]) => c[0])
+        .find((m: ExtensionMessage) => m.type === 'OFFSCREEN_COMPOSE');
+      expect(compose.payload.overlay).toMatchObject(overlaySettings);
     });
 
     it('reports a compose failure and does not download', async () => {

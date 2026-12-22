@@ -26,7 +26,6 @@ export class SessionManager {
       targetLanguage: 'en',
       provider: 'google',
       renderMode: 'overlay',
-      preserveOriginal: false,
     };
 
     const session: TranslationSession = {

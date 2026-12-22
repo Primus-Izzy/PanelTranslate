@@ -299,7 +299,7 @@ describe('offscreen document', () => {
       } as never);
 
     it('draws the translations over the image and returns a PNG data URL', async () => {
-      const reply = await compose({ fontScale: 1.2 });
+      const reply = await compose({ overlay: { fontScale: 1.2 } });
 
       expect(reply).toEqual({ success: true, dataUrl: 'data:image/png;base64,RESULT' });
       expect(canvasSizes).toEqual([[300, 200]]);
@@ -317,10 +317,25 @@ describe('offscreen document', () => {
           set: (v: string) => fonts.push(v),
           get: () => '',
         });
-        await compose({ fontScale });
+        await compose({ overlay: { fontScale } });
         return Number(/(\d+)px/.exec(fonts[fonts.length - 1])?.[1]);
       };
       expect(await sizeFor(1.5)).toBeGreaterThan(await sizeFor(1));
+    });
+
+    it('uses the overlay colors and opacity it is given', async () => {
+      const painted: unknown[] = [];
+      const record = () => painted.push([ctx.fillStyle, ctx.globalAlpha]);
+      ctx.fill.mockImplementation(record);
+      ctx.fillText.mockImplementation(record);
+
+      await compose({
+        overlay: { backgroundColor: '#112233', textColor: '#ffeedd', opacity: 0.5 },
+      });
+      expect(painted).toEqual([
+        ['#112233', 0.5],
+        ['#ffeedd', 1],
+      ]);
     });
 
     it.each([

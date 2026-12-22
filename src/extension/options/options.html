@@ -259,16 +259,6 @@
 
               <div class="setting-group">
                 <div class="setting-checkbox-group">
-                  <input type="checkbox" id="preserveOriginal" name="preserveOriginal" class="setting-checkbox">
-                  <label for="preserveOriginal" class="checkbox-label">
-                    <span class="checkbox-title">Preserve Original Text</span>
-                    <span class="checkbox-description">Keep the original text visible alongside the translation</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="setting-group">
-                <div class="setting-checkbox-group">
                   <input type="checkbox" id="fontMatching" name="fontMatching" class="setting-checkbox" checked>
                   <label for="fontMatching" class="checkbox-label">
                     <span class="checkbox-title">Smart Font Matching</span>
@@ -347,24 +337,17 @@
                          class="setting-checkbox" checked>
                   <label for="cacheTranslations" class="checkbox-label">
                     <span class="checkbox-title">Cache Translations</span>
-                    <span class="checkbox-description">Avoid re-translating text that was already translated</span>
+                    <span class="checkbox-description">In Classic mode, reuse the translation of a text that comes up again. Kept in memory only, until Chrome puts the extension to sleep</span>
                   </label>
                 </div>
-              </div>
-
-              <div class="setting-group">
-                <label for="cacheDuration" class="setting-label">Cache Duration (days)</label>
-                <input type="number" id="cacheDuration" name="cacheDuration"
-                       min="1" max="365" value="7" class="setting-input">
-                <p class="setting-description">How long cached translations are kept</p>
               </div>
 
               <div class="setting-group">
                 <div class="setting-checkbox-group">
                   <input type="checkbox" id="shareUsageData" name="shareUsageData" class="setting-checkbox">
                   <label for="shareUsageData" class="checkbox-label">
-                    <span class="checkbox-title">Share Anonymous Usage Data</span>
-                    <span class="checkbox-description">Help improve PanelTranslate with anonymous usage statistics</span>
+                    <span class="checkbox-title">Keep Error Details</span>
+                    <span class="checkbox-description">Off by default. Keeps the last 50 errors on this device, for troubleshooting. Nothing is sent anywhere</span>
                   </label>
                 </div>
               </div>
@@ -373,8 +356,8 @@
                 <div class="setting-checkbox-group">
                   <input type="checkbox" id="enableTelemetry" name="enableTelemetry" class="setting-checkbox">
                   <label for="enableTelemetry" class="checkbox-label">
-                    <span class="checkbox-title">Enable Telemetry</span>
-                    <span class="checkbox-description">Send technical data to help diagnose issues</span>
+                    <span class="checkbox-title">Keep an Activity Log</span>
+                    <span class="checkbox-description">Off by default. Notes translations, popup clicks and memory use on this device, for troubleshooting. Nothing is sent anywhere</span>
                   </label>
                 </div>
               </div>

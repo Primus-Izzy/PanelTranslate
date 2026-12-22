@@ -1,5 +1,5 @@
-import { drawTranslationsOnCanvas, roundRectPath } from '@core/render-utils';
-import type { TextRegion, Translation } from '@core/types';
+import { drawTranslationsOnCanvas, roundRectPath, type DrawOptions } from '@core/render-utils';
+import type { RenderOptions, TextRegion, Translation } from '@core/types';
 
 function makeCtx() {
   return {
@@ -12,8 +12,7 @@ function makeCtx() {
     fillText: jest.fn(),
     measureText: jest.fn((text: string) => ({ width: text.length * 6 })),
     fillStyle: '' as string,
-    strokeStyle: '' as string,
-    lineWidth: 0,
+    globalAlpha: 1,
     font: '',
     textBaseline: '',
   };
@@ -77,7 +76,8 @@ describe('drawTranslationsOnCanvas', () => {
     drawTranslationsOnCanvas(canvasWith(ctx), [region('a')], [translation('a', 'Hello')]);
 
     expect(ctx.fill).toHaveBeenCalledTimes(1);
-    expect(ctx.stroke).toHaveBeenCalledTimes(1);
+    // no outline: there is none on the page either
+    expect(ctx.stroke).not.toHaveBeenCalled();
     expect(ctx.fillText).toHaveBeenCalledTimes(1);
     const [text, x, y] = ctx.fillText.mock.calls[0];
     expect(text).toBe('Hello');
@@ -89,22 +89,28 @@ describe('drawTranslationsOnCanvas', () => {
     expect(ctx.textBaseline).toBe('top');
   });
 
-  it('uses the default colours, and honours overrides', () => {
-    const defaults = makeCtx();
-    drawTranslationsOnCanvas(canvasWith(defaults), [region('a')], [translation('a', 'x')]);
-    expect(defaults.fillStyle).toBe('#111');
+  /** Color and opacity at the moment the plate, and then the text, is painted. */
+  function paintedWith(options?: DrawOptions) {
+    const ctx = makeCtx();
+    const painted: Record<string, [string, number]> = {};
+    ctx.fill.mockImplementation(() => (painted.plate = [ctx.fillStyle, ctx.globalAlpha]));
+    ctx.fillText.mockImplementation(() => (painted.text = [ctx.fillStyle, ctx.globalAlpha]));
+    drawTranslationsOnCanvas(canvasWith(ctx), [region('a')], [translation('a', 'x')], options);
+    return painted;
+  }
 
-    const custom = makeCtx();
-    const fills: string[] = [];
-    Object.defineProperty(custom, 'fillStyle', {
-      set: (v: string) => fills.push(v),
-      get: () => fills[fills.length - 1] ?? '',
-    });
-    drawTranslationsOnCanvas(canvasWith(custom), [region('a')], [translation('a', 'x')], {
+  it('paints black on white unless told otherwise', () => {
+    expect(paintedWith()).toEqual({ plate: ['#ffffff', 1], text: ['#000000', 1] });
+  });
+
+  it('follows the overlay settings, and only the plate is see-through', () => {
+    const settings: RenderOptions = {
+      mode: 'overlay',
+      opacity: 0.4,
       backgroundColor: '#ff0000',
       textColor: '#00ff00',
-    });
-    expect(fills).toEqual(['#ff0000', '#00ff00']);
+    };
+    expect(paintedWith(settings)).toEqual({ plate: ['#ff0000', 0.4], text: ['#00ff00', 1] });
   });
 
   it('matches translations to regions by id, not just by position', () => {

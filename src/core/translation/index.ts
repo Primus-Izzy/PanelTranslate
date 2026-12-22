@@ -23,6 +23,7 @@ export interface TranslationEngine {
   listProviders(): TranslationProvider[];
   clearProviders(): void;
   clearCache(): void;
+  setCacheEnabled(enabled: boolean): void;
 }
 
 export interface TranslationProviderInterface {
@@ -488,7 +489,6 @@ export class TranslationEngineImpl implements TranslationEngine {
   private providers = new Map<TranslationProvider, TranslationProviderInterface>();
   private currentProvider: TranslationProvider = 'google';
   private fallbackOrder: TranslationProvider[] = [];
-  private cache = new Map<string, Translation>();
 
   addProvider(type: TranslationProvider, provider: TranslationProviderInterface): void {
     this.providers.set(type, provider);
@@ -527,7 +527,11 @@ export class TranslationEngineImpl implements TranslationEngine {
   }
 
   clearCache(): void {
-    this.cache.clear();
+    costOptimizer.clearCache();
+  }
+
+  setCacheEnabled(enabled: boolean): void {
+    costOptimizer.setCacheEnabled(enabled);
   }
 
   async translate(
@@ -541,11 +545,6 @@ export class TranslationEngineImpl implements TranslationEngine {
     const cachedTranslation = costOptimizer.getCachedTranslation(text, from, to);
     if (cachedTranslation) {
       return cachedTranslation;
-    }
-
-    const cacheKey = `${from}-${to}-${text}`;
-    if (this.cache.has(cacheKey)) {
-      return this.cache.get(cacheKey)!;
     }
 
     if (!costOptimizer.shouldTranslate(text, from, to)) {
@@ -577,16 +576,7 @@ export class TranslationEngineImpl implements TranslationEngine {
           costOptimizer.trackUsage(text, providerType);
         }
 
-        this.cache.set(cacheKey, translation);
         costOptimizer.cacheTranslation(text, translation, from, to);
-
-        if (this.cache.size > 1000) {
-          const firstKey = this.cache.keys().next().value;
-          if (firstKey) {
-            this.cache.delete(firstKey);
-          }
-        }
-
         return translation;
       } catch (error) {
         lastError = error;
@@ -703,7 +693,7 @@ export class TranslationEngineImpl implements TranslationEngine {
   }
 
   getCacheSize(): number {
-    return this.cache.size;
+    return costOptimizer.getCacheSize();
   }
 }
 

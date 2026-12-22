@@ -1,17 +1,17 @@
-import { TextRegion, Translation } from './types';
+import { RenderOptions, TextRegion, Translation } from './types';
 
 /**
  * Shared translated-text drawing used by the local-file page, the offscreen
  * compositor (save-translated-page feature), and any future export surface.
- * Draws white rounded plates over each region and fits the translated text
- * inside, honoring the user's font scale preference.
+ * Draws a rounded plate over each region and fits the translated text inside,
+ * in the colors, opacity and text size of the user's overlay settings, so an
+ * image looks the same saved as it does on the page.
  */
 
-export interface DrawOptions {
-  fontScale?: number; // 1 = automatic fit; 1.2 = 20% larger, etc.
-  backgroundColor?: string;
-  textColor?: string;
-}
+/** The overlay settings that apply here. Settings can be passed as they are. */
+export type DrawOptions = Partial<
+  Pick<RenderOptions, 'opacity' | 'backgroundColor' | 'textColor' | 'fontScale'>
+>;
 
 export function drawTranslationsOnCanvas(
   canvas: HTMLCanvasElement | OffscreenCanvas,
@@ -32,14 +32,14 @@ export function drawTranslationsOnCanvas(
 
     const { x, y, width, height } = region.boundingBox;
 
-    ctx.fillStyle = options.backgroundColor ?? 'rgba(255, 255, 255, 0.92)';
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.lineWidth = 1;
+    // Only the plate is see-through; the text on it stays solid.
+    ctx.globalAlpha = options.opacity || 1;
+    ctx.fillStyle = options.backgroundColor ?? '#ffffff';
     roundRectPath(ctx, x, y, width, height, 6);
     ctx.fill();
-    ctx.stroke();
+    ctx.globalAlpha = 1;
 
-    ctx.fillStyle = options.textColor ?? '#111';
+    ctx.fillStyle = options.textColor ?? '#000000';
     drawWrappedText(ctx, translation.translatedText, x, y, width, height, fontScale);
   });
 }

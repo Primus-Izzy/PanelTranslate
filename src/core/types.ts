@@ -97,7 +97,6 @@ export interface TranslationOptions {
 
 export interface RenderOptions {
   mode: 'overlay' | 'side-by-side' | 'replace';
-  preserveOriginal?: boolean;
   fontMatching?: boolean;
   bubbleDetection?: boolean;
   opacity?: number;
@@ -156,7 +155,6 @@ export interface SessionSettings {
   targetLanguage: Language;
   provider: TranslationProvider;
   renderMode: RenderOptions['mode'];
-  preserveOriginal: boolean;
 }
 
 export interface UserSettings {
@@ -192,8 +190,8 @@ export interface PrivacySettings {
   saveTranslationHistory: boolean;
   shareUsageData: boolean;
   enableTelemetry: boolean;
+  /** Reuse the translation of a repeated text. The cache lives in memory only. */
   cacheTranslations: boolean;
-  cacheDuration: number; // days
 }
 
 export interface ExtensionMessage {
@@ -292,7 +290,7 @@ export interface OffscreenComposeRequest extends ExtensionMessage {
     source: ImageSource;
     regions: TextRegion[];
     translations: Translation[];
-    fontScale?: number;
+    overlay?: RenderOptions;
   };
 }
 
