@@ -375,6 +375,17 @@ test('the Save button actually saves', async () => {
   await evaluateInWorker(async () => chrome.storage.local.remove('gemini_api_key'), undefined);
 });
 
+test('the numbers beside the sliders follow them', async () => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  await expect(page.locator('#overlayOpacityDisplay')).toHaveText('0.9');
+
+  await page.locator('#overlayOpacity').press('ArrowRight');
+  await expect(page.locator('#overlayOpacityDisplay')).toHaveText('1');
+  await page.locator('#overlayFontScale').press('ArrowLeft');
+  await expect(page.locator('#overlayFontScaleDisplay')).toHaveText('90');
+});
+
 test('the Test button checks the key and model in the fields, saved or not', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);

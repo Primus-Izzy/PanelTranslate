@@ -13,6 +13,7 @@ These came out of recording the how-to video:
 - **Translations in wide bubbles were tiny.** AI mode took a fifth of the box's height as the text size. It now starts from the size of the original lettering.
 - **Testing a key in Settings checked the saved model, not the one in the field.** It now checks the model you typed, and says when it still has to be saved. OpenAI's Test button also shows "Testing..." and cannot be clicked twice, like the others.
 - **The "translated" note hid the translation.** It sat in the middle of the image for up to six seconds. It now sits along the bottom edge. On an image taller than the window, such as a webtoon strip, that note and the "Translating..." one stay on the part you can see.
+- **The numbers beside the opacity and text size sliders in Settings did not move with them.** They showed the saved value until the page was reloaded.
 
 These came out of the new unit tests (each one is now a test that fails without its fix):
 

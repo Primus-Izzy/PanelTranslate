@@ -134,6 +134,11 @@ class OptionsApp {
     // Track changes for dirty state
     this.setupChangeTracking();
 
+    // The number beside a slider follows it while it is dragged
+    document.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach((slider) => {
+      slider.addEventListener('input', () => this.showSliderValue(slider));
+    });
+
     this.apiProviders.forEach((provider) => {
       const input = this.getApiKeyInput(provider);
       if (input) {
@@ -341,13 +346,16 @@ class OptionsApp {
       (element as HTMLInputElement).checked = Boolean(value);
     } else if (element.type === 'range') {
       element.value = String(value);
-      // Update range display
-      const display = document.getElementById(`${id}Display`);
-      if (display) {
-        display.textContent = String(value);
-      }
+      this.showSliderValue(element as HTMLInputElement);
     } else {
       element.value = String(value);
+    }
+  }
+
+  private showSliderValue(slider: HTMLInputElement): void {
+    const display = document.getElementById(`${slider.id}Display`);
+    if (display) {
+      display.textContent = slider.value;
     }
   }
 
