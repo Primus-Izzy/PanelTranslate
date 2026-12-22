@@ -410,7 +410,7 @@ class OptionsApp {
       }
 
       const rawValue = (formData.get(`${provider}ApiKey`) as string | null) ?? '';
-      const sanitized = sanitizeApiKey(provider, rawValue);
+      const sanitized = sanitizeApiKey(rawValue);
 
       if (sanitized.length === 0) {
         if (this.apiKeyState[provider].present) {
@@ -471,7 +471,7 @@ class OptionsApp {
     }
 
     const touched = this.apiKeyTouched[provider];
-    const sanitized = sanitizeApiKey(provider, input.value);
+    const sanitized = sanitizeApiKey(input.value);
     const providerLabel = this.getProviderLabel(provider);
 
     if (touched) {
@@ -551,7 +551,7 @@ class OptionsApp {
     provider: ProviderKey,
     value: string
   ): { present: boolean; lastFour?: string } {
-    const sanitized = sanitizeApiKey(provider, value);
+    const sanitized = sanitizeApiKey(value);
     if (!sanitized) {
       return { present: false };
     }
@@ -728,8 +728,7 @@ class OptionsApp {
     // Test the value sitting in the field when the user has typed one, so an
     // unsaved key can be validated before saving. Falls back to the stored key.
     const input = this.getApiKeyInput(provider);
-    const pendingValue =
-      input && this.apiKeyTouched[provider] ? sanitizeApiKey(provider, input.value) : '';
+    const pendingValue = input && this.apiKeyTouched[provider] ? sanitizeApiKey(input.value) : '';
     const model = this.getModelInField(provider);
 
     try {

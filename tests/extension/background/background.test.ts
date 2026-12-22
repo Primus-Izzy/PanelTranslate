@@ -71,36 +71,6 @@ describe('MessageRouter', () => {
       });
     });
   });
-
-  describe('unregister', () => {
-    it('should unregister handlers', () => {
-      const handler = jest.fn();
-      
-      router.register('TEST_MESSAGE', handler);
-      expect(router.hasHandler('TEST_MESSAGE')).toBe(true);
-      
-      router.unregister('TEST_MESSAGE', handler);
-      expect(router.hasHandler('TEST_MESSAGE')).toBe(false);
-    });
-  });
-
-  describe('utility methods', () => {
-    it('should return registered message types', () => {
-      router.register('TYPE1', jest.fn());
-      router.register('TYPE2', jest.fn());
-
-      const types = router.getRegisteredTypes();
-      expect(types).toContain('TYPE1');
-      expect(types).toContain('TYPE2');
-    });
-
-    it('should check if handler exists', () => {
-      expect(router.hasHandler('NON_EXISTENT')).toBe(false);
-      
-      router.register('EXISTS', jest.fn());
-      expect(router.hasHandler('EXISTS')).toBe(true);
-    });
-  });
 });
 
 describe('SettingsManager', () => {
@@ -156,6 +126,15 @@ describe('SettingsManager', () => {
           autoTranslateSites: ['manga.example.org']
         })
       });
+    });
+
+    // Chrome turns a message that no page listens to into an error, one for every change.
+    it('should not announce a change to pages that do not listen for it', async () => {
+      mockChrome.runtime.sendMessage.mockClear();
+
+      await settingsManager.updateSettings({ defaultLanguage: 'ko' });
+
+      expect(mockChrome.runtime.sendMessage).not.toHaveBeenCalled();
     });
 
     it('should reset settings to defaults', async () => {
@@ -324,10 +303,23 @@ describe('SettingsManager', () => {
       mockChrome.storage.local.get.mockResolvedValue({});
       mockChrome.storage.local.set.mockResolvedValue(undefined);
 
-      await settingsManager.incrementUsageCounter('translation');
+      await settingsManager.incrementUsageCounter();
 
       expect(mockChrome.storage.local.set).toHaveBeenCalledWith({
-        [`usage_${today}`]: { translations: 1, ocr: 0, api_calls: 0 }
+        [`usage_${today}`]: { translations: 1 }
+      });
+    });
+
+    it('should count on from what an earlier version stored the same day', async () => {
+      const today = new Date().toISOString().split('T')[0];
+      mockChrome.storage.local.get.mockResolvedValue({
+        [`usage_${today}`]: { translations: 41, ocr: 0, api_calls: 0 }
+      });
+
+      await settingsManager.incrementUsageCounter();
+
+      expect(mockChrome.storage.local.set).toHaveBeenCalledWith({
+        [`usage_${today}`]: { translations: 42 }
       });
     });
 
@@ -341,14 +333,14 @@ describe('SettingsManager', () => {
         Object.assign(store, items);
       });
 
-      await Promise.all([1, 2, 3, 4, 5].map(() => settingsManager.incrementUsageCounter('translation')));
+      await Promise.all([1, 2, 3, 4, 5].map(() => settingsManager.incrementUsageCounter()));
 
-      expect(store[`usage_${today}`]).toEqual({ translations: 5, ocr: 0, api_calls: 0 });
+      expect(store[`usage_${today}`]).toEqual({ translations: 5 });
     });
 
     it('should get usage statistics', async () => {
       const today = new Date().toISOString().split('T')[0];
-      const mockUsage = { translations: 5, ocr: 3, api_calls: 8 };
+      const mockUsage = { translations: 5 };
       mockChrome.storage.local.get.mockResolvedValue({
         [`usage_${today}`]: mockUsage
       });

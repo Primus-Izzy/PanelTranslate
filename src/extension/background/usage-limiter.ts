@@ -1,4 +1,4 @@
-import { RateLimitSettings, LIMIT_REACHED_CODE } from '@core/types';
+import { RateLimitSettings } from '@core/types';
 
 const MINUTE_MS = 60_000;
 
@@ -16,8 +16,6 @@ export interface LimitCheck {
 
 /** Thrown before a provider call when the daily or per-minute limit is reached. Never retried. */
 export class LimitReachedError extends Error {
-  readonly code = LIMIT_REACHED_CODE;
-
   constructor(
     message: string,
     readonly kind: LimitKind,

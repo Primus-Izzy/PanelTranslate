@@ -92,7 +92,6 @@ describe('UsageLimiter', () => {
       throw new Error('expected a limit error');
     } catch (error) {
       expect(error).toBeInstanceOf(LimitReachedError);
-      expect((error as LimitReachedError).code).toBe('LIMIT_REACHED');
     }
   });
 });

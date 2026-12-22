@@ -23,7 +23,6 @@
     "removeComments": true,
     "baseUrl": "./",
     "paths": {
-      "@/*": ["src/*"],
       "@core/*": ["src/core/*"],
       "@extension/*": ["src/extension/*"]
     }

@@ -9,9 +9,9 @@ import {
 
 describe('api key helpers', () => {
   it('sanitizes whitespace and pasting artifacts', () => {
-    expect(sanitizeApiKey('google', '  AIza abc\n')).toBe('AIzaabc');
-    expect(sanitizeApiKey('deepl', null)).toBe('');
-    expect(sanitizeApiKey('gemini', '   ')).toBe('');
+    expect(sanitizeApiKey('  AIza abc\n')).toBe('AIzaabc');
+    expect(sanitizeApiKey(null)).toBe('');
+    expect(sanitizeApiKey('   ')).toBe('');
   });
 
   it('validates google-style keys', () => {

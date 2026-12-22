@@ -1,5 +1,4 @@
 import { TesseractOCREngine, ImagePreprocessor } from '@core/ocr';
-import { TextRegion } from '@core/types';
 
 // Mock Tesseract
 const line = (text, confidence, bbox) => ({
@@ -171,84 +170,24 @@ describe('TesseractOCREngine', () => {
     });
   });
 
-  describe('detectLanguage', () => {
-    it('should detect Japanese text', async () => {
-      const language = await ocrEngine.detectLanguage('こんにちは');
-      expect(language).toBe('ja');
-    });
-
-    it('should detect Korean text', async () => {
-      const language = await ocrEngine.detectLanguage('안녕하세요');
-      expect(language).toBe('ko');
-    });
-
-    it('should detect Chinese text', async () => {
-      const language = await ocrEngine.detectLanguage('你好');
-      expect(language).toBe('zh');
-    });
-
-    it('should detect English text', async () => {
-      const language = await ocrEngine.detectLanguage('Hello');
-      expect(language).toBe('en');
-    });
-
-    it('should default to auto when there is no script to go on', async () => {
-      // The old fixture here was 'xyz123!@#', which contains Latin letters, so
-      // 'en' was the right answer and the expectation was simply wrong.
-      const language = await ocrEngine.detectLanguage('123 !@# ...');
-      expect(language).toBe('auto');
-    });
-
-    it('treats latin letters as english even among punctuation', async () => {
-      expect(await ocrEngine.detectLanguage('xyz123!@#')).toBe('en');
-    });
-  });
-
-  describe('analyzeLayout', () => {
-    it('should analyze empty regions', () => {
-      const layout = ocrEngine.analyzeLayout([]);
-      
-      expect(layout).toMatchObject({
-        regions: [],
-        readingDirection: 'ltr',
-        bubbleType: 'speech',
-        layoutComplexity: 'simple'
-      });
-    });
-
-    it('should detect vertical text layout', () => {
-      const verticalRegions: TextRegion[] = [
-        global.TestUtils.createMockTextRegion('縦', 10, 10, 20, 100),
-        global.TestUtils.createMockTextRegion('書', 10, 120, 20, 100)
-      ];
-      
-      verticalRegions.forEach(region => {
-        region.orientation = 'vertical';
+  describe('language of a region', () => {
+    // The last two: no letters means nothing to go on, and Latin letters mean
+    // English even among punctuation.
+    it.each([
+      ['こんにちは', 'ja'],
+      ['안녕하세요', 'ko'],
+      ['你好', 'zh'],
+      ['Hello', 'en'],
+      ['123 !@# ...', 'auto'],
+      ['xyz123!@#', 'en'],
+    ])('reads %s as %s', async (text, language) => {
+      mockWorker.recognize.mockResolvedValue({
+        data: { lines: [line(text, 90, { x0: 10, y0: 10, x1: 100, y1: 30 })] },
       });
 
-      const layout = ocrEngine.analyzeLayout(verticalRegions);
-      expect(layout.readingDirection).toBe('ttb');
-    });
+      const regions = await ocrEngine.detectText(mockImageData);
 
-    it('should assess layout complexity', () => {
-      // Simple layout (1-2 regions)
-      const simpleRegions = [global.TestUtils.createMockTextRegion()];
-      const simpleLayout = ocrEngine.analyzeLayout(simpleRegions);
-      expect(simpleLayout.layoutComplexity).toBe('simple');
-
-      // Medium layout (3-5 regions)
-      const mediumRegions = Array(4).fill(null).map(() => 
-        global.TestUtils.createMockTextRegion()
-      );
-      const mediumLayout = ocrEngine.analyzeLayout(mediumRegions);
-      expect(mediumLayout.layoutComplexity).toBe('medium');
-
-      // Complex layout (6+ regions)
-      const complexRegions = Array(7).fill(null).map(() => 
-        global.TestUtils.createMockTextRegion()
-      );
-      const complexLayout = ocrEngine.analyzeLayout(complexRegions);
-      expect(complexLayout.layoutComplexity).toBe('complex');
+      expect(regions).toMatchObject([{ text, language }]);
     });
   });
 
@@ -310,16 +249,6 @@ describe('OCR Integration Tests', () => {
     
     expect(regions).toBeDefined();
     expect(Array.isArray(regions)).toBe(true);
-    
-    if (regions.length > 0) {
-      const layout = ocrEngine.analyzeLayout(regions);
-      expect(layout).toMatchObject({
-        regions: expect.any(Array),
-        readingDirection: expect.any(String),
-        bubbleType: expect.any(String),
-        layoutComplexity: expect.any(String)
-      });
-    }
   });
 
   it('should handle OCR errors gracefully', async () => {

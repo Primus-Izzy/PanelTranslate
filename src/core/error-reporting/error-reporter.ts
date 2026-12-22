@@ -1,6 +1,5 @@
 // Error reporting system for PanelTranslate
 import { trackError } from '../analytics';
-import { UserSettings } from '../types';
 // Typed storage reads: @types/chrome 0.3 infers an empty object type for a bare string key.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StorageItems = Record<string, any>;
@@ -19,7 +18,6 @@ export interface ErrorReport {
     userAgent: string;
     extensionVersion: string;
     url?: string;
-    settings?: Partial<UserSettings>;
   };
   metadata: {
     sessionId: string;
@@ -31,10 +29,8 @@ export interface ErrorReport {
 }
 
 export interface ErrorReportingConfig {
-  enabled: boolean;
+  /** Whether reports are kept on this device. Off until the reader switches it on. */
   autoReport: boolean;
-  includeUserData: boolean;
-  includeSystemInfo: boolean;
   maxReportsPerSession: number;
   rateLimitWindow: number; // milliseconds
 }
@@ -47,10 +43,7 @@ export class ErrorReporter {
 
   constructor(config: Partial<ErrorReportingConfig> = {}) {
     this.config = {
-      enabled: true,
-      autoReport: false, // Require user consent
-      includeUserData: false,
-      includeSystemInfo: true,
+      autoReport: false,
       maxReportsPerSession: 10,
       rateLimitWindow: 60000, // 1 minute
       ...config,
@@ -90,10 +83,6 @@ export class ErrorReporter {
     action: string,
     additionalInfo?: Record<string, unknown>
   ): Promise<string> {
-    if (!this.config.enabled) {
-      return '';
-    }
-
     // Rate limiting
     const errorKey = `${error.name}:${component}:${action}`;
     const now = Date.now();
@@ -124,10 +113,9 @@ export class ErrorReporter {
       context: {
         component,
         action,
-        userAgent: this.config.includeSystemInfo ? navigator.userAgent : '[withheld]',
-        extensionVersion: this.config.includeSystemInfo ? this.getExtensionVersion() : '[withheld]',
-        url: this.config.includeSystemInfo ? globalThis.location?.href : undefined,
-        settings: this.config.includeUserData ? await this.getSanitizedSettings() : undefined,
+        userAgent: navigator.userAgent,
+        extensionVersion: this.getExtensionVersion(),
+        url: globalThis.location?.href,
       },
       metadata: {
         sessionId: this.sessionId,
@@ -221,23 +209,6 @@ export class ErrorReporter {
     }
   }
 
-  private async getSanitizedSettings(): Promise<Partial<UserSettings>> {
-    try {
-      const result = await chrome.storage.sync.get<StorageItems>('userSettings');
-      const settings = result.userSettings || {};
-
-      // Remove sensitive data
-      const sanitized = { ...settings };
-      delete sanitized.googleApiKey;
-      delete sanitized.deeplApiKey;
-      delete sanitized.userId;
-
-      return sanitized;
-    } catch {
-      return {};
-    }
-  }
-
   /** Keep a report on this device. There is no server to send it to. */
   private async storeReport(report: ErrorReport): Promise<void> {
     try {
@@ -274,17 +245,14 @@ export function initializeErrorReporter(config?: Partial<ErrorReportingConfig>):
   return errorReporter;
 }
 
-export function getErrorReporter(): ErrorReporter | null {
-  return errorReporter;
-}
-
-// Convenience functions
+/** Does nothing until `initializeErrorReporter` has been called. */
 export async function reportError(
   error: Error,
   component: string,
   action: string,
   additionalInfo?: Record<string, unknown>
 ): Promise<string> {
-  const reporter = getErrorReporter();
-  return reporter ? await reporter.captureError(error, component, action, additionalInfo) : '';
+  return errorReporter
+    ? await errorReporter.captureError(error, component, action, additionalInfo)
+    : '';
 }

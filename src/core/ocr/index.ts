@@ -1,5 +1,5 @@
 import { createWorker, Worker as TesseractWorker, PSM } from 'tesseract.js';
-import { TextRegion, BoundingBox, LayoutInfo, OCROptions, Language } from '../types';
+import { TextRegion, BoundingBox, OCROptions, Language } from '../types';
 
 interface OcrWord {
   bbox: { x0: number; y0: number; x1: number; y1: number };
@@ -21,8 +21,6 @@ export interface OCREngineConfig {
 export interface OCREngine {
   initialize(config?: OCREngineConfig): Promise<void>;
   detectText(imageData: ImageData, options?: OCROptions): Promise<TextRegion[]>;
-  detectLanguage(text: string): Promise<Language>;
-  analyzeLayout(regions: TextRegion[]): LayoutInfo;
   preprocessImage(imageData: ImageData): ImageData;
   cleanup(): Promise<void>;
 }
@@ -144,9 +142,7 @@ export class TesseractOCREngine implements OCREngine {
   }
 
   async detectText(imageData: ImageData, options: OCROptions = {}): Promise<TextRegion[]> {
-    if (options.language) {
-      await this.initialize({ languages: options.language });
-    } else if (!this.initialized) {
+    if (!this.initialized) {
       await this.initialize();
     }
 
@@ -341,37 +337,6 @@ export class TesseractOCREngine implements OCREngine {
     return regions;
   }
 
-  detectLanguage(text: string): Promise<Language> {
-    return Promise.resolve(this.detectLanguageFromText(text));
-  }
-
-  analyzeLayout(regions: TextRegion[]): LayoutInfo {
-    if (regions.length === 0) {
-      return {
-        regions,
-        readingDirection: 'ltr',
-        bubbleType: 'speech',
-        layoutComplexity: 'simple',
-      };
-    }
-
-    // Analyze reading direction based on text orientation and position
-    const readingDirection = this.determineReadingDirection(regions);
-
-    // Determine bubble type based on text characteristics
-    const bubbleType = this.determineBubbleType(regions);
-
-    // Assess layout complexity
-    const layoutComplexity = this.assessLayoutComplexity(regions);
-
-    return {
-      regions,
-      readingDirection,
-      bubbleType,
-      layoutComplexity,
-    };
-  }
-
   preprocessImage(imageData: ImageData): ImageData {
     return this.preprocessor.enhance(imageData);
   }
@@ -514,37 +479,6 @@ export class TesseractOCREngine implements OCREngine {
       fontSize: Math.max(...regions.map((r) => r.fontSize)),
       language: regions[0].language,
     };
-  }
-
-  private determineReadingDirection(regions: TextRegion[]): 'ltr' | 'rtl' | 'ttb' {
-    // Simple heuristic based on text orientation
-    const verticalCount = regions.filter((r) => r.orientation === 'vertical').length;
-    const horizontalCount = regions.filter((r) => r.orientation === 'horizontal').length;
-
-    if (verticalCount > horizontalCount) {
-      return 'ttb'; // top-to-bottom (common in Japanese manga)
-    }
-
-    return 'ltr'; // default to left-to-right
-  }
-
-  private determineBubbleType(
-    regions: TextRegion[]
-  ): 'speech' | 'thought' | 'narrative' | 'sound_effect' {
-    // Basic heuristic - can be enhanced with ML models
-    const avgFontSize = regions.reduce((sum, r) => sum + r.fontSize, 0) / regions.length;
-
-    if (avgFontSize > 24) {
-      return 'sound_effect';
-    }
-
-    return 'speech'; // default
-  }
-
-  private assessLayoutComplexity(regions: TextRegion[]): 'simple' | 'medium' | 'complex' {
-    if (regions.length <= 2) return 'simple';
-    if (regions.length <= 5) return 'medium';
-    return 'complex';
   }
 }
 
@@ -853,9 +787,4 @@ export async function imageDataToBlob(imageData: ImageData): Promise<Blob> {
   }
   ctx.putImageData(imageData, 0, 0);
   return canvas.convertToBlob({ type: 'image/png' });
-}
-
-// Factory function for creating OCR engine instances
-export function createOCREngine(config?: OCREngineConfig): OCREngine {
-  return new TesseractOCREngine(config);
 }

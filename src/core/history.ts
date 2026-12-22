@@ -19,12 +19,3 @@ export async function getHistory(): Promise<HistoryEntry[]> {
 export async function clearHistory(): Promise<void> {
   await chrome.storage.local.remove(STORAGE_KEY);
 }
-
-/** Pure helper for tests and callers: prepend + cap without touching storage. */
-export function pushCapped(
-  entries: HistoryEntry[],
-  entry: HistoryEntry,
-  limit = HISTORY_LIMIT
-): HistoryEntry[] {
-  return [entry, ...entries].slice(0, limit);
-}

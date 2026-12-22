@@ -240,7 +240,6 @@ async function aiTranslate(target: string): Promise<void> {
       source: { kind: 'dataUrl', dataUrl: currentDataUrl },
       naturalWidth: previewImage.naturalWidth,
       naturalHeight: previewImage.naturalHeight,
-      targetLanguage: target,
       options: { sourceLanguage: 'auto', targetLanguage: target },
     },
   });

@@ -212,7 +212,7 @@ describe('background service', () => {
   describe('startup', () => {
     it('registers every message type and declares the context menus', async () => {
       const loaded = await load();
-      const registered = loaded.service.messageRouter.getRegisteredTypes();
+      const registered = [...loaded.service.messageRouter.handlers.keys()];
       expect(registered).toEqual(
         expect.arrayContaining([
           'TRANSLATE_IMAGE',

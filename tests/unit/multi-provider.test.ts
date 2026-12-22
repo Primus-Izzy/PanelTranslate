@@ -29,8 +29,8 @@ describe('OpenAI and Claude key validation', () => {
   });
 
   it('strips whitespace from pasted keys', () => {
-    expect(sanitizeApiKey('openai', '  sk-abc def\n')).toBe('sk-abcdef');
-    expect(sanitizeApiKey('anthropic', ' sk-ant-xyz ')).toBe('sk-ant-xyz');
+    expect(sanitizeApiKey('  sk-abc def\n')).toBe('sk-abcdef');
+    expect(sanitizeApiKey(' sk-ant-xyz ')).toBe('sk-ant-xyz');
   });
 });
 

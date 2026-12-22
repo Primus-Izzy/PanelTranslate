@@ -35,8 +35,6 @@ const createMockProvider = (
       detectedLanguage: from,
       processingTime: 5,
     })),
-    detectLanguage: jest.fn(async () => 'ja'),
-    getSupportedLanguages: jest.fn(() => ['en', 'ja']),
     isAvailable: jest.fn(async () => true),
   };
 
@@ -142,43 +140,6 @@ describe('GoogleTranslateProvider', () => {
     });
   });
 
-  describe('detectLanguage', () => {
-    it('should detect language successfully', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue({
-          data: {
-            detections: [[{ language: 'ja' }]],
-          },
-        }),
-      } as any);
-
-      const language = await provider.detectLanguage('こんにちは');
-      expect(language).toBe('ja');
-    });
-
-    it('should handle detection errors gracefully', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        status: 400,
-      } as any);
-
-      const language = await provider.detectLanguage('test');
-      expect(language).toBe('auto');
-    });
-  });
-
-  describe('getSupportedLanguages', () => {
-    it('should return list of supported languages', () => {
-      const languages = provider.getSupportedLanguages();
-
-      expect(Array.isArray(languages)).toBe(true);
-      expect(languages.length).toBeGreaterThan(0);
-      expect(languages).toContain('en');
-      expect(languages).toContain('ja');
-    });
-  });
-
   describe('isAvailable', () => {
     it('should return false when API is unavailable', async () => {
       await withNodeEnv('production', async () => {
@@ -248,23 +209,6 @@ describe('DeepLProvider', () => {
       );
     });
   });
-
-  describe('detectLanguage', () => {
-    it('should detect language using dummy translation', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue({
-          translations: [{
-            text: 'Hello',
-            detected_source_language: 'JA',
-          }],
-        }),
-      } as any);
-
-      const language = await provider.detectLanguage('こんにちは');
-      expect(language).toBe('ja');
-    });
-  });
 });
 
 describe.each([
@@ -318,7 +262,7 @@ describe('TranslationEngineImpl', () => {
 
       googleProvider.translate.mockResolvedValueOnce(translation);
 
-      const result = await engine.translate('こんにちは', 'ja', 'en');
+      const [result] = await engine.translateBatch(['こんにちは'], 'ja', 'en');
 
       expect(googleProvider.translate).toHaveBeenCalledTimes(1);
       expect(result).toEqual(translation);
@@ -337,8 +281,8 @@ describe('TranslationEngineImpl', () => {
 
       googleProvider.translate.mockResolvedValueOnce(translation);
 
-      const first = await engine.translate('テスト', 'ja', 'en');
-      const second = await engine.translate('テスト', 'ja', 'en');
+      const [first] = await engine.translateBatch(['テスト'], 'ja', 'en');
+      const [second] = await engine.translateBatch(['テスト'], 'ja', 'en');
 
       expect(googleProvider.translate).toHaveBeenCalledTimes(1);
       expect(second).toEqual(first);
@@ -359,20 +303,19 @@ describe('TranslationEngineImpl', () => {
 
       deeplProvider.translate.mockResolvedValueOnce(fallbackTranslation);
 
-      const result = await engine.translate('こんにちは', 'ja', 'en', {
-        fallbackProviders: ['google', 'deepl'],
-      });
+      const [result] = await engine.translateBatch(['こんにちは'], 'ja', 'en');
 
       expect(googleProvider.translate).toHaveBeenCalled();
       expect(deeplProvider.translate).toHaveBeenCalled();
       expect(result).toEqual(fallbackTranslation);
     });
 
-    it('should throw error when all providers fail', async () => {
+    it('should report the last error when all providers fail', async () => {
       googleProvider.translate.mockRejectedValue(new Error('primary unavailable'));
       deeplProvider.translate.mockRejectedValue(new Error('secondary unavailable'));
 
-      await expect(engine.translate('fail', 'en', 'ja')).rejects.toThrow('secondary unavailable');
+      const [result] = await engine.translateBatch(['fail'], 'en', 'ja');
+      expect(result).toMatchObject({ failed: true, error: 'secondary unavailable' });
     });
   });
 
@@ -444,24 +387,6 @@ describe('TranslationEngineImpl', () => {
     });
   });
 
-  describe('detectLanguage', () => {
-    it('should detect language using current provider', async () => {
-      googleProvider.detectLanguage.mockResolvedValueOnce('ja');
-
-      const language = await engine.detectLanguage('こんにちは');
-
-      expect(googleProvider.detectLanguage).toHaveBeenCalledTimes(1);
-      expect(language).toBe('ja');
-    });
-
-    it('should fallback to simple detection on API failure', async () => {
-      googleProvider.detectLanguage.mockRejectedValueOnce(new Error('fail'));
-
-      const language = await engine.detectLanguage('こんにちは');
-      expect(language).toBe('ja');
-    });
-  });
-
   describe('cache management', () => {
     it('should clear cache', async () => {
       googleProvider.translate.mockResolvedValueOnce({
@@ -474,17 +399,17 @@ describe('TranslationEngineImpl', () => {
         processingTime: 5,
       });
 
-      await engine.translate('cache', 'en', 'ja');
+      await engine.translateBatch(['cache'], 'en', 'ja');
       engine.clearCache();
 
-      await engine.translate('cache', 'en', 'ja');
+      await engine.translateBatch(['cache'], 'en', 'ja');
       expect(googleProvider.translate).toHaveBeenCalledTimes(2);
     });
 
     it('asks the provider every time while the cache is off', async () => {
       engine.setCacheEnabled(false);
-      await engine.translate('again', 'en', 'ja');
-      await engine.translate('again', 'en', 'ja');
+      await engine.translateBatch(['again'], 'en', 'ja');
+      await engine.translateBatch(['again'], 'en', 'ja');
       expect(googleProvider.translate).toHaveBeenCalledTimes(2);
     });
   });
@@ -509,15 +434,8 @@ describe('TranslationEngineImpl', () => {
 
       googleProvider.translate.mockResolvedValueOnce(translation);
 
-      const result = await engine.translate('hello', 'en', 'ja');
+      const [result] = await engine.translateBatch(['hello'], 'en', 'ja');
       expect(result.provider).toBe('google');
-    });
-
-    it('should get supported languages from current provider', () => {
-      googleProvider.getSupportedLanguages.mockReturnValue(['en', 'ja']);
-
-      const languages = engine.getSupportedLanguages();
-      expect(languages).toEqual(['en', 'ja']);
     });
   });
 });
@@ -538,7 +456,6 @@ describe('Translation Integration Tests', () => {
     const text = 'こんにちは世界';
     const other = 'ありがとう';
 
-    googleProvider.detectLanguage.mockResolvedValueOnce('ja');
     googleProvider.translate.mockImplementation(async (input: string) => ({
       id: `google-${input}`,
       originalText: input,
@@ -549,13 +466,10 @@ describe('Translation Integration Tests', () => {
       processingTime: 6,
     }));
 
-    const detectedLang = await engine.detectLanguage(text);
-    expect(detectedLang).toBe('ja');
-
-    const result = await engine.translate(text, detectedLang, 'en');
+    const [result] = await engine.translateBatch([text], 'ja', 'en');
     expect(result.translatedText).toBe('Hello World');
 
-    const batchResults = await engine.translateBatch([text, other], detectedLang, 'en');
+    const batchResults = await engine.translateBatch([text, other], 'ja', 'en');
     expect(batchResults).toHaveLength(2);
     expect(batchResults[0].translatedText).toBe('Hello World');
     expect(batchResults[1].translatedText).toBe('Thank you');
@@ -564,9 +478,12 @@ describe('Translation Integration Tests', () => {
   it('should surface availability errors', async () => {
     googleProvider.isAvailable.mockResolvedValueOnce(false);
 
-    await expect(engine.translate('test', 'en', 'ja')).rejects.toThrow(
-      'Your translation provider could not be reached or did not accept the API key. Check the key in Settings.',
-    );
+    const [result] = await engine.translateBatch(['test'], 'en', 'ja');
+    expect(result).toMatchObject({
+      failed: true,
+      error:
+        'Your translation provider could not be reached or did not accept the API key. Check the key in Settings.',
+    });
   });
 
   it('says for each failed text why it failed', async () => {
@@ -602,10 +519,12 @@ describe('TranslationEngineImpl provider configuration', () => {
     engine = new TranslationEngineImpl();
   });
 
-  it('throws when no providers are configured', async () => {
-    await expect(engine.translate('hello', 'en', 'ja')).rejects.toThrow(
-      'No translation providers configured. Add an API key in Settings.',
-    );
+  it('says so when no providers are configured', async () => {
+    const [result] = await engine.translateBatch(['hello'], 'en', 'ja');
+    expect(result).toMatchObject({
+      failed: true,
+      error: 'No translation providers configured. Add an API key in Settings.',
+    });
   });
 
   it('uses dynamically registered providers', async () => {
@@ -623,7 +542,7 @@ describe('TranslationEngineImpl provider configuration', () => {
     engine.addProvider('google', googleProvider);
     engine.setProvider('google');
 
-    const result = await engine.translate('hello', 'en', 'ja');
+    const [result] = await engine.translateBatch(['hello'], 'en', 'ja');
 
     expect(result.provider).toBe('google');
     expect(result.translatedText).toBe('hello-google');
@@ -648,7 +567,7 @@ describe('TranslationEngineImpl provider configuration', () => {
     engine.addProvider('deepl', fallbackProvider);
     engine.setProvider('google');
 
-    const result = await engine.translate('hello', 'en', 'ja');
+    const [result] = await engine.translateBatch(['hello'], 'en', 'ja');
 
     expect(result.provider).toBe('deepl');
     expect(fallbackProvider.translate).toHaveBeenCalled();

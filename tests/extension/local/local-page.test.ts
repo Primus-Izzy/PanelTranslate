@@ -429,7 +429,6 @@ describe('local file page', () => {
         source: { kind: 'dataUrl', dataUrl: expect.stringContaining('base64,FILE') },
         naturalWidth: 400,
         naturalHeight: 300,
-        targetLanguage: 'en',
         options: { sourceLanguage: 'auto', targetLanguage: 'en' },
       });
       expect($('status').textContent).toMatch(/Sending to your AI provider/);

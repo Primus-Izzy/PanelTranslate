@@ -14,17 +14,7 @@ export interface TextRegion {
   confidence: number;
   orientation: 'horizontal' | 'vertical' | 'curved';
   fontSize: number;
-  fontFamily?: string;
-  backgroundColor?: string;
-  textColor?: string;
   language?: string;
-}
-
-export interface LayoutInfo {
-  regions: TextRegion[];
-  readingDirection: 'ltr' | 'rtl' | 'ttb';
-  bubbleType: 'speech' | 'thought' | 'narrative' | 'sound_effect';
-  layoutComplexity: 'simple' | 'medium' | 'complex';
 }
 
 export type Language = string; // ISO 639-1 codes (e.g., 'en', 'ja', 'ko')
@@ -71,30 +61,17 @@ export interface Translation {
   /** Why it failed, in the provider's words where it gave any. */
   error?: string;
   provider: TranslationProvider;
-  alternatives?: string[];
   detectedLanguage?: string;
   processingTime?: number;
 }
 
 export interface OCROptions {
-  language?: string;
   minConfidence?: number;
-  preserveInterwordSpaces?: boolean;
-  tesseractOptions?: {
-    tessjs_create_hocr?: '0' | '1';
-    tessjs_create_tsv?: '0' | '1';
-    preserve_interword_spaces?: '0' | '1';
-  };
 }
 
 export interface TranslationOptions {
   sourceLanguage?: Language;
   targetLanguage: Language;
-  provider?: TranslationProvider;
-  contextAware?: boolean;
-  preserveFormatting?: boolean;
-  fallbackProviders?: TranslationProvider[];
-  concurrency?: number;
 }
 
 export interface RenderOptions {
@@ -105,20 +82,6 @@ export interface RenderOptions {
   textColor?: string;
   /** Overlay text size multiplier chosen by the user (0.6-1.6, 1 = auto fit). */
   fontScale?: number;
-}
-
-export interface ProcessingTask {
-  id: string;
-  type: 'ocr' | 'translation' | 'rendering';
-  priority: 'low' | 'normal' | 'high';
-  status: 'pending' | 'processing' | 'completed' | 'failed';
-  imageData?: ImageData;
-  textRegions?: TextRegion[];
-  translations?: Translation[];
-  options?: OCROptions | TranslationOptions | RenderOptions;
-  startTime?: Date;
-  endTime?: Date;
-  error?: string;
 }
 
 /** What GET_USAGE_STATS returns to the popup. */
@@ -161,8 +124,6 @@ export interface PrivacySettings {
 export interface ExtensionMessage {
   type: string;
   payload?: unknown;
-  tabId?: number;
-  timestamp?: number;
 }
 
 export interface TranslateImageMessage extends ExtensionMessage {
@@ -172,7 +133,6 @@ export interface TranslateImageMessage extends ExtensionMessage {
     source: ImageSource;
     naturalWidth: number;
     naturalHeight: number;
-    targetLanguage: Language;
     options: TranslationOptions;
   };
 }
@@ -200,10 +160,6 @@ export interface ErrorMessage extends ExtensionMessage {
     code: string;
     details?: Record<string, unknown>;
   };
-}
-
-export interface ApiKeysRequestMessage extends ExtensionMessage {
-  type: 'GET_API_KEYS';
 }
 
 /** Every provider that takes a key. Kept in one place so adding one is a single edit. */
@@ -264,54 +220,5 @@ export interface SaveTranslatedImageMessage extends ExtensionMessage {
     regions: TextRegion[];
     translations: Translation[];
     pageUrl?: string;
-  };
-}
-
-export interface CacheEntry<T> {
-  key: string;
-  value: T;
-  timestamp: number;
-  ttl: number; // time to live in milliseconds
-  size?: number; // for memory management
-}
-
-// API Response types
-export interface APIResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: {
-    code: string;
-    message: string;
-    details?: unknown;
-  };
-  meta?: {
-    requestId: string;
-    timestamp: number;
-    processingTime: number;
-  };
-}
-
-export interface TranslationAPIResponse extends APIResponse<Translation[]> {
-  data: Translation[];
-}
-
-export interface LanguageDetectionResponse extends APIResponse<Language> {
-  data: Language;
-  confidence: number;
-}
-
-export interface UsageStatsResponse extends APIResponse {
-  data: {
-    currentPeriod: {
-      imagesTranslated: number;
-      charactersTranslated: number;
-      apiCalls: number;
-    };
-    limits: RateLimitSettings;
-    remaining: {
-      images: number;
-      characters: number;
-      apiCallsToday: number;
-    };
   };
 }

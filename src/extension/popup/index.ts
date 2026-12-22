@@ -6,7 +6,7 @@ import {
   UserSettings,
 } from '@core/types';
 import { initializeAnalytics, trackEvent } from '@core/analytics';
-import { PopupPerformanceMonitor } from './analytics';
+import { logButtonClicks } from './analytics';
 
 const TRANSLATION_PROVIDERS: readonly string[] = [
   'google',
@@ -37,7 +37,6 @@ class PopupApp {
   private usageStats: UsageSummary | undefined;
   /** null = the content script cannot be reached. */
   private pageCounts: PageCounts | null = null;
-  private performanceMonitor: PopupPerformanceMonitor | null = null;
 
   constructor() {
     this.initialize();
@@ -65,12 +64,11 @@ class PopupApp {
       // is recorded before the preference is loaded.
       initializeAnalytics({
         enabled: this.settings?.privacySettings?.enableTelemetry ?? false,
-        collectPerformanceMetrics: true,
         collectErrorReports: this.settings?.privacySettings?.shareUsageData ?? false,
       });
       trackEvent('popup_open', 'ui', 'show');
 
-      this.performanceMonitor = new PopupPerformanceMonitor();
+      logButtonClicks();
 
       // Setup UI
       this.setupEventListeners();

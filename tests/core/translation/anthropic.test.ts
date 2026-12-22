@@ -324,10 +324,4 @@ describe('AnthropicProvider', () => {
       process.env.NODE_ENV = previous;
     }
   });
-
-  it('exposes static metadata', async () => {
-    const provider = new AnthropicProvider('test-key');
-    expect(await provider.detectLanguage()).toBe('auto');
-    expect(provider.getSupportedLanguages()).toEqual(expect.arrayContaining(['en', 'ja', 'ko']));
-  });
 });

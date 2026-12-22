@@ -9,11 +9,12 @@ import {
   ApiKeysSaveMessage,
   ApiKeyTestMessage,
   TranslateTextsMessage,
+  OffscreenOcrRequest,
+  OffscreenComposeRequest,
   ImageSource,
   OcrRegionResult,
   TextRegion,
   Translation,
-  TranslationOptions,
   HistoryEntry,
   EngineMode,
   UsageSummary,
@@ -119,17 +120,8 @@ class BackgroundService {
     const keepErrors = privacySettings.shareUsageData ?? false;
 
     this.translationEngine.setCacheEnabled(privacySettings.cacheTranslations !== false);
-    initializeAnalytics({
-      enabled: keepStatistics,
-      collectPerformanceMetrics: true,
-      collectErrorReports: keepErrors,
-    });
-    initializeErrorReporter({
-      enabled: true,
-      autoReport: keepErrors,
-      includeUserData: false,
-      includeSystemInfo: true,
-    });
+    initializeAnalytics({ enabled: keepStatistics, collectErrorReports: keepErrors });
+    initializeErrorReporter({ autoReport: keepErrors });
 
     const unwanted = [
       ...(keepStatistics ? [] : ['paneltranslate_analytics']),
@@ -723,7 +715,7 @@ class BackgroundService {
             minConfidence: 0.6,
             langPath,
           },
-        })
+        } satisfies OffscreenOcrRequest)
     )) as { success: boolean; result?: OcrRegionResult; error?: string };
 
     if (!response?.success || !response.result) {
@@ -798,7 +790,7 @@ class BackgroundService {
 
         const texts = ocr.regions.map((region) => region.text);
         await reserveProviderCall();
-        const batch = await this.translateTexts(texts, sourceLanguage, targetLanguage, options);
+        const batch = await this.translateTexts(texts, sourceLanguage, targetLanguage);
 
         // A failed item carries the original text back as its "translation".
         // Rendering it would paint the source language over itself, so drop it.
@@ -822,11 +814,10 @@ class BackgroundService {
           translations,
           regions,
         },
-        tabId: sender.tab?.id,
       };
 
       await this.deliverToRequester(sender, response);
-      await this.settingsManager.incrementUsageCounter('translation');
+      await this.settingsManager.incrementUsageCounter();
       reservation.current?.release();
       trackEvent('image_translated', 'translation', engineMode, { value: translations.length });
 
@@ -884,7 +875,6 @@ class BackgroundService {
             ? { imageId, limit: limitError.kind, retryAfterMs: limitError.retryAfterMs }
             : { imageId },
         },
-        tabId: sender.tab?.id,
       };
 
       await this.deliverToRequester(sender, errorResponse);
@@ -1050,14 +1040,12 @@ class BackgroundService {
   private async translateTexts(
     texts: string[],
     sourceLanguage: string,
-    targetLanguage: string,
-    options: TranslationOptions
+    targetLanguage: string
   ): Promise<Translation[]> {
     const translations = await this.translationEngine.translateBatch(
       texts,
       sourceLanguage,
-      targetLanguage,
-      options
+      targetLanguage
     );
     if (translations.every((translation) => translation.failed)) {
       throw new Error(translations[0]?.error || 'Translation failed');
@@ -1084,11 +1072,10 @@ class BackgroundService {
       const translations = await this.translateTexts(
         texts,
         sourceLanguage || 'auto',
-        targetLanguage,
-        { targetLanguage }
+        targetLanguage
       );
       // A local-page image counts toward the daily total like any other.
-      await this.settingsManager.incrementUsageCounter('translation');
+      await this.settingsManager.incrementUsageCounter();
       return { translations };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Translation failed' };
@@ -1177,7 +1164,7 @@ class BackgroundService {
               translations,
               overlay: settings.overlaySettings,
             },
-          })
+          } satisfies OffscreenComposeRequest)
       )) as { success: boolean; dataUrl?: string; error?: string };
 
       if (!response?.success || !response.dataUrl) {

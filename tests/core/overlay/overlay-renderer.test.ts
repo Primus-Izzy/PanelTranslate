@@ -110,7 +110,6 @@ describe('CanvasOverlayRenderer', () => {
       expect(canvas.width).toBe(200);
       expect(canvas.height).toBe(100);
       expect(parent.children).toHaveLength(2);
-      expect(renderer.hasOverlay(image)).toBe(true);
     });
 
     it('scales region boxes from natural to display size', async () => {
@@ -357,13 +356,13 @@ describe('CanvasOverlayRenderer', () => {
       renderer.setAllOverlaysVisible(true);
       expect(canvasA.style.display).toBe('');
       expect(canvasB.style.display).toBe('');
-      expect(renderer.hasOverlay(a.image)).toBe(true);
+      expect(a.image.nextElementSibling).toBe(canvasA);
     });
 
     it('ignores visibility changes for images with no overlay', () => {
       const { image } = makeImage();
       expect(() => renderer.setOverlayVisible(image, false)).not.toThrow();
-      expect(renderer.hasOverlay(image)).toBe(false);
+      expect(image.nextElementSibling).toBeNull();
     });
 
     it('clearOverlay removes the canvas and stops following the image', async () => {
@@ -378,11 +377,13 @@ describe('CanvasOverlayRenderer', () => {
       renderer.clearOverlay(image);
 
       expect(parent.querySelector('canvas')).toBeNull();
-      expect(renderer.hasOverlay(image)).toBe(false);
       // `capture` is part of what identifies a listener
       expect(remove).toHaveBeenCalledWith('scroll', scroll[1], { capture: true });
       expect(remove).toHaveBeenCalledWith('resize', resize[1]);
       expect(layoutObserver().disconnect).toHaveBeenCalled();
+
+      renderer.setAllOverlaysVisible(true);
+      expect(parent.querySelector('canvas')).toBeNull();
     });
 
     it('repositions the canvas by the offset between image and canvas on scroll', async () => {
@@ -535,7 +536,9 @@ describe('CanvasOverlayRenderer', () => {
       ).rejects.toThrow('canvas broke');
       expect(parent.innerHTML).toBe(image.outerHTML);
       expect(image.style.width).toBe('');
-      expect(renderer.hasOverlay(image)).toBe(false);
+
+      expect(() => renderer.setAllOverlaysVisible(true)).not.toThrow();
+      expect(parent.querySelector('canvas')).toBeNull();
     });
 
     it('clearOverlay also removes a stray overlay canvas next to an untracked image', () => {
@@ -674,13 +677,6 @@ describe('CanvasOverlayRenderer', () => {
     });
   });
 
-  it('setRenderMode changes the mode used when none is passed explicitly', async () => {
-    const { image } = makeImage();
-    renderer.setRenderMode('replace');
-    await renderer.renderOverlay(image, [translation('Hi')], [region()]);
-    expect(ctx.drawImage).toHaveBeenCalled();
-  });
-
   it('updateAppearance changes defaults for later renders', async () => {
     const { image } = makeImage();
     const fills: string[] = [];
@@ -690,9 +686,9 @@ describe('CanvasOverlayRenderer', () => {
     expect(fills).toContain('#abcdef');
   });
 
-  it('createOverlayRenderer returns a working renderer', () => {
-    const created = createOverlayRenderer();
+  it('createOverlayRenderer returns a working renderer', async () => {
     const { image } = makeImage();
-    expect(created.hasOverlay(image)).toBe(false);
+    await createOverlayRenderer().renderOverlay(image, [translation('Hi')], [region()]);
+    expect(image.nextElementSibling!.tagName).toBe('CANVAS');
   });
 });

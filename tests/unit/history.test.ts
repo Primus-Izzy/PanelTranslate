@@ -1,4 +1,4 @@
-import { pushCapped, HISTORY_LIMIT, addHistoryEntry, getHistory } from '@core/history';
+import { HISTORY_LIMIT, addHistoryEntry, getHistory } from '@core/history';
 import { HistoryEntry } from '@core/types';
 
 function entry(id: string): HistoryEntry {
@@ -16,21 +16,7 @@ function entry(id: string): HistoryEntry {
 }
 
 describe('history', () => {
-  it('prepends new entries', () => {
-    const result = pushCapped([entry('old')], entry('new'));
-    expect(result[0].id).toBe('new');
-    expect(result[1].id).toBe('old');
-  });
-
-  it('caps the buffer at the limit', () => {
-    const many = Array.from({ length: HISTORY_LIMIT }, (_, i) => entry(`e${i}`));
-    const result = pushCapped(many, entry('newest'));
-    expect(result).toHaveLength(HISTORY_LIMIT);
-    expect(result[0].id).toBe('newest');
-    expect(result.find((e) => e.id === `e${HISTORY_LIMIT - 1}`)).toBeUndefined();
-  });
-
-  it('persists through chrome.storage.local', async () => {
+  beforeEach(() => {
     const stored: Record<string, unknown> = {};
     (chrome.storage.local.get as jest.Mock).mockImplementation((key: string) =>
       Promise.resolve({ [key]: stored[key] })
@@ -39,11 +25,24 @@ describe('history', () => {
       Object.assign(stored, obj);
       return Promise.resolve();
     });
+  });
 
+  it('keeps the newest entry first', async () => {
     await addHistoryEntry(entry('first'));
     await addHistoryEntry(entry('second'));
 
     const history = await getHistory();
     expect(history.map((e) => e.id)).toEqual(['second', 'first']);
+  });
+
+  it('drops the oldest entry once the limit is reached', async () => {
+    for (let i = 0; i <= HISTORY_LIMIT; i++) {
+      await addHistoryEntry(entry(`e${i}`));
+    }
+
+    const history = await getHistory();
+    expect(history).toHaveLength(HISTORY_LIMIT);
+    expect(history[0].id).toBe(`e${HISTORY_LIMIT}`);
+    expect(history.at(-1)!.id).toBe('e1');
   });
 });

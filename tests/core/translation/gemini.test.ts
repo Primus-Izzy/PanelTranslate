@@ -208,12 +208,6 @@ describe('GeminiProvider', () => {
       process.env.NODE_ENV = previous;
     }
   });
-
-  it('exposes static metadata', async () => {
-    const provider = new GeminiProvider('test-key');
-    expect(await provider.detectLanguage()).toBe('auto');
-    expect(provider.getSupportedLanguages()).toContain('en');
-  });
 });
 
 describe('PassthroughProvider', () => {
@@ -222,8 +216,6 @@ describe('PassthroughProvider', () => {
     const result = await provider.translate('hello', 'en', 'ja');
     expect(result.translatedText).toBe('[ja] hello');
     expect(result.provider).toBe('test');
-    expect(await provider.detectLanguage()).toBe('en');
     expect(await provider.isAvailable()).toBe(true);
-    expect(provider.getSupportedLanguages()).toEqual(['en', 'ja', 'ko', 'zh']);
   });
 });

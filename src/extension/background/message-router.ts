@@ -16,16 +16,6 @@ export class MessageRouter {
     this.handlers.get(messageType)!.push(handler);
   }
 
-  unregister(messageType: string, handler: MessageHandler): void {
-    const handlers = this.handlers.get(messageType);
-    if (handlers) {
-      const index = handlers.indexOf(handler);
-      if (index > -1) {
-        handlers.splice(index, 1);
-      }
-    }
-  }
-
   async route(
     message: ExtensionMessage,
     sender: chrome.runtime.MessageSender,
@@ -76,13 +66,5 @@ export class MessageRouter {
         sendResponse({ error: 'Message processing failed' });
       }
     }
-  }
-
-  getRegisteredTypes(): string[] {
-    return Array.from(this.handlers.keys());
-  }
-
-  hasHandler(messageType: string): boolean {
-    return this.handlers.has(messageType) && this.handlers.get(messageType)!.length > 0;
   }
 }

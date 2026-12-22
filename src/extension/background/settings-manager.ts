@@ -4,11 +4,10 @@ import { DEFAULT_ANTHROPIC_MODEL, isRetiredAnthropicModel } from '@core/translat
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StorageItems = Record<string, any>;
 
-/** One day's usage counters, stored under usage_<yyyy-mm-dd>. */
+/** What is counted for one day, stored under usage_<yyyy-mm-dd>. */
 export interface DailyUsage {
+  /** Images translated. */
   translations: number;
-  ocr: number;
-  api_calls: number;
 }
 
 export class SettingsManager {
@@ -74,12 +73,6 @@ export class SettingsManager {
       });
 
       console.log('Settings updated:', partialSettings);
-
-      // Notify other parts of the extension about settings change
-      chrome.runtime.sendMessage({
-        type: 'SETTINGS_CHANGED',
-        payload: { settings: this.settings },
-      });
     } catch (error) {
       console.error('Failed to save settings:', error);
       throw new Error('Failed to save settings');
@@ -292,35 +285,20 @@ export class SettingsManager {
   private usageWrites: Promise<void> = Promise.resolve();
 
   /** Adds one to today's counter. Calls run one after another so simultaneous increments are not lost. */
-  incrementUsageCounter(type: 'translation' | 'ocr' | 'api_call'): Promise<void> {
-    const run = this.usageWrites.then(() => this.writeUsageIncrement(type));
+  incrementUsageCounter(): Promise<void> {
+    const run = this.usageWrites.then(() => this.writeUsageIncrement());
     this.usageWrites = run.catch(() => undefined);
     return run;
   }
 
-  private async writeUsageIncrement(type: 'translation' | 'ocr' | 'api_call'): Promise<void> {
+  private async writeUsageIncrement(): Promise<void> {
     const today = new Date().toISOString().split('T')[0];
     const usageKey = `usage_${today}`;
 
     try {
-      const result = await chrome.storage.local.get(usageKey);
-      const usage = {
-        translations: 0,
-        ocr: 0,
-        api_calls: 0,
-        ...(result[usageKey] || {}),
-      };
-
-      const usageKeyMap: Record<typeof type, 'translations' | 'ocr' | 'api_calls'> = {
-        translation: 'translations',
-        ocr: 'ocr',
-        api_call: 'api_calls',
-      };
-
-      const metricKey = usageKeyMap[type];
-      usage[metricKey] = (Number(usage[metricKey]) || 0) + 1;
-
-      await chrome.storage.local.set({ [usageKey]: usage });
+      const result = await chrome.storage.local.get<StorageItems>(usageKey);
+      const translations = (Number(result[usageKey]?.translations) || 0) + 1;
+      await chrome.storage.local.set({ [usageKey]: { translations } });
     } catch (error) {
       console.error('Failed to update usage counter:', error);
     }
@@ -332,10 +310,10 @@ export class SettingsManager {
 
     try {
       const result = await chrome.storage.local.get<StorageItems>(usageKey);
-      return result[usageKey] || { translations: 0, ocr: 0, api_calls: 0 };
+      return result[usageKey] || { translations: 0 };
     } catch (error) {
       console.error('Failed to get usage stats:', error);
-      return { translations: 0, ocr: 0, api_calls: 0 };
+      return { translations: 0 };
     }
   }
 }

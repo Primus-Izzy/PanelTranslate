@@ -20,13 +20,11 @@ export interface OverlayRenderer {
   ): Promise<void>;
 
   clearOverlay(image: HTMLImageElement): void;
-  setRenderMode(mode: RenderOptions['mode']): void;
   updateAppearance(options: Partial<RenderOptions>): void;
   /** Show or hide one image's overlay without destroying it (view toggle). */
   setOverlayVisible(image: HTMLImageElement, visible: boolean): void;
   /** Show or hide every overlay this renderer manages. */
   setAllOverlaysVisible(visible: boolean): void;
-  hasOverlay(image: HTMLImageElement): boolean;
 }
 
 /**
@@ -222,7 +220,6 @@ class PlacedOverlay {
 
 /** Draws translations over the page's images. */
 export class CanvasOverlayRenderer implements OverlayRenderer {
-  private renderMode: RenderOptions['mode'] = 'overlay';
   private defaultOptions: RenderOptions = {
     mode: 'overlay',
     fontMatching: true,
@@ -264,10 +261,6 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     this.overlays.forEach((overlay) => overlay.setVisible(visible));
   }
 
-  hasOverlay(image: HTMLImageElement): boolean {
-    return this.overlays.has(image);
-  }
-
   clearOverlay(image: HTMLImageElement): void {
     this.overlays.get(image)?.remove();
     this.overlays.delete(image);
@@ -277,11 +270,6 @@ export class CanvasOverlayRenderer implements OverlayRenderer {
     if (stray?.classList.contains('paneltranslate-overlay')) {
       stray.remove();
     }
-  }
-
-  setRenderMode(mode: RenderOptions['mode']): void {
-    this.renderMode = mode;
-    this.defaultOptions.mode = mode;
   }
 
   updateAppearance(options: Partial<RenderOptions>): void {

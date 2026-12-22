@@ -1,6 +1,6 @@
 export type ProviderKey = 'google' | 'deepl' | 'gemini' | 'openai' | 'anthropic';
 
-export function sanitizeApiKey(provider: ProviderKey, value: string | null | undefined): string {
+export function sanitizeApiKey(value: string | null | undefined): string {
   if (typeof value !== 'string') {
     return '';
   }

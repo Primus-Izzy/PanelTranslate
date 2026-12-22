@@ -5,10 +5,7 @@ jest.mock('@core/analytics', () => ({ trackError: jest.fn() }));
 
 const chromeMock = chrome as unknown as {
   runtime: { getManifest: jest.Mock };
-  storage: {
-    sync: { get: jest.Mock };
-    local: { get: jest.Mock; set: jest.Mock };
-  };
+  storage: { local: { get: jest.Mock; set: jest.Mock } };
 };
 
 /** What is stored under error_reports. */
@@ -46,7 +43,6 @@ describe('ErrorReporter', () => {
   beforeEach(() => {
     stored = [];
     jest.mocked(trackError).mockClear();
-    chromeMock.storage.sync.get.mockResolvedValue({});
     chromeMock.storage.local.get.mockImplementation(async () => ({ error_reports: copy(stored) }));
     chromeMock.storage.local.set.mockImplementation(async (items) => {
       stored = copy(items.error_reports);
@@ -104,13 +100,6 @@ describe('ErrorReporter', () => {
       });
     });
 
-    it('returns an empty id and records nothing when disabled', async () => {
-      const { reporter } = createReporter({ enabled: false });
-      expect(await reporter.captureError(new Error('x'), 'a', 'b')).toBe('');
-      await settle();
-      expect(stored).toHaveLength(0);
-    });
-
     it('rate-limits the same error key inside the window but not different keys', async () => {
       jest.useFakeTimers();
       jest.setSystemTime(1_000_000);
@@ -135,39 +124,6 @@ describe('ErrorReporter', () => {
       await settle();
       expect(stored.map((report) => report.error.message)).toEqual(['1', '2']);
       expect(console.warn).toHaveBeenCalledWith('Error reporting limit reached for this session');
-    });
-
-    it('withholds system info when configured off', async () => {
-      const { reporter } = createReporter({ includeSystemInfo: false });
-      const { context } = await capture(reporter, new Error('a'), 'c', '1');
-      expect(context.userAgent).toBe('[withheld]');
-      expect(context.extensionVersion).toBe('[withheld]');
-      expect(context.url).toBeUndefined();
-    });
-
-    it('includes sanitized settings only when user data is allowed', async () => {
-      chromeMock.storage.sync.get.mockResolvedValue({
-        userSettings: {
-          defaultLanguage: 'en',
-          googleApiKey: 'test-key',
-          deeplApiKey: 'test-key-2',
-          userId: 'u1',
-        },
-      });
-
-      const without = await capture(createReporter().reporter, new Error('a'), 'c', '1');
-      expect(without.context.settings).toBeUndefined();
-
-      const { reporter } = createReporter({ includeUserData: true });
-      const withData = await capture(reporter, new Error('a'), 'c', '2');
-      expect(withData.context.settings).toEqual({ defaultLanguage: 'en' });
-    });
-
-    it('falls back to empty settings when storage fails', async () => {
-      chromeMock.storage.sync.get.mockRejectedValue(new Error('denied'));
-      const { reporter } = createReporter({ includeUserData: true });
-      const report = await capture(reporter, new Error('a'), 'c', '1');
-      expect(report.context.settings).toEqual({});
     });
 
     it('reports "unknown" version when the manifest cannot be read', async () => {
@@ -280,12 +236,10 @@ describe('ErrorReporter', () => {
     jest.isolateModules(() => {
       mod = require('@core/error-reporting/error-reporter');
     });
-    expect(mod.getErrorReporter()).toBeNull();
     expect(await mod.reportError(new Error('x'), 'c', 'a')).toBe('');
 
     const reporter = mod.initializeErrorReporter({ autoReport: true });
     expect(mod.initializeErrorReporter()).toBe(reporter);
-    expect(mod.getErrorReporter()).toBe(reporter);
     expect(await mod.reportError(new Error('x'), 'c', 'a')).toMatch(/^error_/);
     await settle();
     expect(stored).toHaveLength(1);

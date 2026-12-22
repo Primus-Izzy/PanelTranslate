@@ -249,39 +249,6 @@ export class OpenAIProvider implements TranslationProviderInterface {
     };
   }
 
-  async detectLanguage(): Promise<Language> {
-    return 'auto';
-  }
-
-  getSupportedLanguages(): Language[] {
-    // Not list-constrained; expose the common set the UI offers.
-    return [
-      'en',
-      'ja',
-      'ko',
-      'zh',
-      'zh-cn',
-      'zh-tw',
-      'es',
-      'fr',
-      'de',
-      'pt',
-      'it',
-      'ru',
-      'ar',
-      'hi',
-      'id',
-      'vi',
-      'th',
-      'tr',
-      'pl',
-      'nl',
-      'yo',
-      'ig',
-      'ha',
-    ];
-  }
-
   async isAvailable(): Promise<boolean> {
     if (!this.apiKey) return false;
     if (process.env.NODE_ENV === 'test') return true;

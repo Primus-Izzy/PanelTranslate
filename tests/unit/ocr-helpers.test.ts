@@ -3,7 +3,7 @@ import {
   languagesCoveredBy,
   AUTO_OCR_LANGUAGES,
 } from '@core/ocr/languages';
-import { TesseractOCREngine, dropSparseOversizedRegions } from '@core/ocr';
+import { dropSparseOversizedRegions } from '@core/ocr';
 import { TextRegion, BoundingBox } from '@core/types';
 
 describe('isoToTesseractLanguages', () => {
@@ -26,42 +26,6 @@ describe('isoToTesseractLanguages', () => {
     expect(isoToTesseractLanguages('auto')).toBe(AUTO_OCR_LANGUAGES);
     expect(isoToTesseractLanguages(undefined)).toBe(AUTO_OCR_LANGUAGES);
     expect(isoToTesseractLanguages('xx')).toBe(AUTO_OCR_LANGUAGES);
-  });
-});
-
-describe('TesseractOCREngine.analyzeLayout', () => {
-  const engine = new TesseractOCREngine();
-
-  function region(overrides: Partial<TextRegion>): TextRegion {
-    return {
-      id: 'r',
-      text: 'text',
-      boundingBox: { x: 0, y: 0, width: 100, height: 20 },
-      confidence: 0.9,
-      orientation: 'horizontal',
-      fontSize: 14,
-      ...overrides,
-    };
-  }
-
-  it('detects top-to-bottom reading for mostly vertical text', () => {
-    const layout = engine.analyzeLayout([
-      region({ orientation: 'vertical' }),
-      region({ orientation: 'vertical' }),
-      region({ orientation: 'horizontal' }),
-    ]);
-    expect(layout.readingDirection).toBe('ttb');
-  });
-
-  it('classifies large text as sound effects', () => {
-    const layout = engine.analyzeLayout([region({ fontSize: 40 })]);
-    expect(layout.bubbleType).toBe('sound_effect');
-  });
-
-  it('rates complexity by region count', () => {
-    expect(engine.analyzeLayout([region({})]).layoutComplexity).toBe('simple');
-    const six = Array.from({ length: 6 }, () => region({}));
-    expect(engine.analyzeLayout(six).layoutComplexity).toBe('complex');
   });
 });
 

@@ -417,13 +417,4 @@ export class ImageDetector {
         .some((word) => ImageDetector.AD_CLASS_WORDS.has(word))
     );
   }
-
-  getProcessedImageCount(): number {
-    // A WeakMap has no size; kept for interface compatibility.
-    return -1;
-  }
-
-  clearProcessedImages(): void {
-    this.processedImages = new WeakMap<HTMLImageElement, string>();
-  }
 }

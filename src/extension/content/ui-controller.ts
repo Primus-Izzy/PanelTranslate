@@ -1,12 +1,11 @@
 export class UIController {
-  private notificationContainer: HTMLElement | null = null;
+  private readonly notificationContainer: HTMLElement;
   private progressContainer: HTMLElement | null = null;
   private indicators = new Map<HTMLImageElement, HTMLElement>();
   private indicatorCleanups = new Map<HTMLImageElement, () => void>();
-  private currentNotification: HTMLElement | null = null;
 
   constructor() {
-    this.createNotificationContainer();
+    this.notificationContainer = this.createNotificationContainer();
     this.injectStyles();
   }
 
@@ -150,7 +149,7 @@ export class UIController {
     errorDiv.appendChild(content);
     errorDiv.appendChild(closeBtn);
 
-    this.showNotification(errorDiv, 'error', !action);
+    this.showNotification(errorDiv, 'error');
   }
 
   showMessage(message: string, type: 'info' | 'success' | 'warning' = 'info'): void {
@@ -258,59 +257,10 @@ export class UIController {
     }
   }
 
-  showLanguageSelector(onSelect: (language: string) => void): void {
-    const selector = document.createElement('div');
-    selector.className = 'paneltranslate-language-selector';
-
-    const languages = [
-      { code: 'en', name: 'English' },
-      { code: 'es', name: 'Spanish' },
-      { code: 'fr', name: 'French' },
-      { code: 'de', name: 'German' },
-      { code: 'ja', name: 'Japanese' },
-      { code: 'ko', name: 'Korean' },
-      { code: 'zh', name: 'Chinese' },
-      { code: 'ru', name: 'Russian' },
-    ];
-
-    const languageOptions = languages
-      .map((lang) => `<option value="${lang.code}">${lang.name}</option>`)
-      .join('');
-
-    selector.innerHTML = `
-      <div class="paneltranslate-selector-content">
-        <div class="paneltranslate-selector-title">Select target language:</div>
-        <select class="paneltranslate-language-select">
-          ${languageOptions}
-        </select>
-        <div class="paneltranslate-selector-actions">
-          <button class="paneltranslate-selector-ok">OK</button>
-          <button class="paneltranslate-selector-cancel">Cancel</button>
-        </div>
-      </div>
-    `;
-
-    // Add event listeners
-    const select = selector.querySelector('.paneltranslate-language-select') as HTMLSelectElement;
-    const okBtn = selector.querySelector('.paneltranslate-selector-ok') as HTMLElement;
-    const cancelBtn = selector.querySelector('.paneltranslate-selector-cancel') as HTMLElement;
-
-    okBtn.onclick = () => {
-      onSelect(select.value);
-      selector.remove();
-    };
-
-    cancelBtn.onclick = () => {
-      selector.remove();
-    };
-
-    this.showNotification(selector, 'language-selector', false);
-  }
-
-  private createNotificationContainer(): void {
-    this.notificationContainer = document.createElement('div');
-    this.notificationContainer.className = 'paneltranslate-notifications';
-    this.notificationContainer.style.cssText = `
+  private createNotificationContainer(): HTMLElement {
+    const container = document.createElement('div');
+    container.className = 'paneltranslate-notifications';
+    container.style.cssText = `
       position: fixed;
       top: 20px;
       right: 20px;
@@ -318,7 +268,8 @@ export class UIController {
       pointer-events: none;
     `;
 
-    document.body.appendChild(this.notificationContainer);
+    document.body.appendChild(container);
+    return container;
   }
 
   private createProgressContainer(): void {
@@ -341,25 +292,18 @@ export class UIController {
     document.body.appendChild(this.progressContainer);
   }
 
-  private showNotification(element: HTMLElement, type: string, autoHide: boolean = true): void {
-    if (!this.notificationContainer) return;
-
+  private showNotification(element: HTMLElement, type: string): void {
     element.style.pointerEvents = 'auto';
     element.style.marginBottom = '10px';
 
     // Add to container
     this.notificationContainer.appendChild(element);
 
-    // Auto-hide for certain types
-    if (autoHide && (type === 'info' || type === 'success')) {
+    // Warnings and errors stay until they are closed.
+    if (type === 'info' || type === 'success') {
       setTimeout(() => {
         element.remove();
       }, 5000);
-    }
-
-    // Store current notification reference
-    if (type === 'auto-translate' || type === 'language-selector') {
-      this.currentNotification = element;
     }
   }
 
@@ -557,27 +501,5 @@ export class UIController {
     `;
 
     document.head.appendChild(styles);
-  }
-
-  // Cleanup method
-  destroy(): void {
-    this.indicatorCleanups.forEach((cleanup) => cleanup());
-    this.indicatorCleanups.clear();
-
-    this.indicators.forEach((indicator) => indicator.remove());
-    this.indicators.clear();
-
-    if (this.notificationContainer) {
-      this.notificationContainer.remove();
-    }
-
-    if (this.progressContainer) {
-      this.progressContainer.remove();
-    }
-
-    const styles = document.querySelector('#paneltranslate-ui-styles');
-    if (styles) {
-      styles.remove();
-    }
   }
 }

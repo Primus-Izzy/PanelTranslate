@@ -294,56 +294,6 @@ global.TestUtils = {
     data: new Uint8ClampedArray(width * height * 4),
     width,
     height
-  }),
-  
-  // Create mock HTMLImageElement
-  createMockImage: (src = 'test.jpg', width = 100, height = 100) => ({
-    src,
-    width,
-    height,
-    naturalWidth: width,
-    naturalHeight: height,
-    complete: true,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    getBoundingClientRect: jest.fn(() => ({
-      top: 0,
-      left: 0,
-      width,
-      height,
-      right: width,
-      bottom: height
-    }))
-  }),
-  
-  // Create mock chrome response
-  createMockChromeResponse: (data = {}) => ({
-    success: true,
-    data
-  }),
-  
-  // Wait for async operations
-  waitFor: (ms = 0) => new Promise(resolve => setTimeout(resolve, ms)),
-  
-  // Mock translation result
-  createMockTranslation: (originalText = 'テスト', translatedText = 'Test') => ({
-    id: `mock_${Date.now()}`,
-    originalText,
-    translatedText,
-    confidence: 0.95,
-    provider: 'google' as const,
-    processingTime: 100
-  }),
-  
-  // Mock text region
-  createMockTextRegion: (text = 'テスト', x = 10, y = 10, width = 50, height = 20) => ({
-    id: `region_${Date.now()}`,
-    text,
-    boundingBox: { x, y, width, height },
-    confidence: 0.9,
-    orientation: 'horizontal' as const,
-    fontSize: 16,
-    language: 'ja'
   })
 };
 

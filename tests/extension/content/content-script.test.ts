@@ -229,7 +229,6 @@ describe('content script', () => {
         source: { kind: 'dataUrl', dataUrl: 'data:image/png;base64,PIXELS' },
         naturalWidth: 700,
         naturalHeight: 1000,
-        targetLanguage: 'fr',
         options: { sourceLanguage: 'auto', targetLanguage: 'fr' },
       });
       expect(q('.paneltranslate-indicator')).not.toBeNull();
@@ -238,7 +237,9 @@ describe('content script', () => {
     it('lets the message choose the target language', async () => {
       const img = addImage();
       await startTranslation(img, 'ko');
-      expect(sentOfType('TRANSLATE_IMAGE')[0].payload).toMatchObject({ targetLanguage: 'ko' });
+      expect(sentOfType('TRANSLATE_IMAGE')[0].payload).toMatchObject({
+        options: { targetLanguage: 'ko' },
+      });
       expect(sentOfType('GET_SETTINGS')).toHaveLength(0);
     });
 
@@ -921,13 +922,6 @@ describe('content script', () => {
       expect(reply).toEqual({ success: false, error: 'dom exploded' });
     });
 
-    it('answers a page-visibility change without throwing', () => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-      expect(() => document.dispatchEvent(new Event('visibilitychange'))).not.toThrow();
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
-      expect(() => document.dispatchEvent(new Event('visibilitychange'))).not.toThrow();
-    });
-
     describe('debug bridge', () => {
       const token = () => {
         const call = (console.log as jest.Mock).mock.calls.find((c) =>
@@ -965,7 +959,9 @@ describe('content script', () => {
         );
         await flush();
         expect(sentOfType('TRANSLATE_IMAGE')).toHaveLength(1);
-        expect(sentOfType('TRANSLATE_IMAGE')[0].payload).toMatchObject({ targetLanguage: 'es' });
+        expect(sentOfType('TRANSLATE_IMAGE')[0].payload).toMatchObject({
+          options: { targetLanguage: 'es' },
+        });
       });
 
       it('translateAll with the token runs the page-wide translation', async () => {

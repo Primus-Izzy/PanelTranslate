@@ -265,39 +265,6 @@ export class GeminiProvider implements TranslationProviderInterface {
     };
   }
 
-  async detectLanguage(): Promise<Language> {
-    return 'auto';
-  }
-
-  getSupportedLanguages(): Language[] {
-    // Gemini is not list-constrained; expose the common set the UI offers.
-    return [
-      'en',
-      'ja',
-      'ko',
-      'zh',
-      'zh-cn',
-      'zh-tw',
-      'es',
-      'fr',
-      'de',
-      'pt',
-      'it',
-      'ru',
-      'ar',
-      'hi',
-      'id',
-      'vi',
-      'th',
-      'tr',
-      'pl',
-      'nl',
-      'yo',
-      'ig',
-      'ha',
-    ];
-  }
-
   async isAvailable(): Promise<boolean> {
     if (!this.apiKey) return false;
     if (process.env.NODE_ENV === 'test') return true;
@@ -323,14 +290,6 @@ export class PassthroughProvider implements TranslationProviderInterface {
       detectedLanguage: from,
       processingTime: 0,
     };
-  }
-
-  async detectLanguage(): Promise<Language> {
-    return 'en';
-  }
-
-  getSupportedLanguages(): Language[] {
-    return ['en', 'ja', 'ko', 'zh'];
   }
 
   async isAvailable(): Promise<boolean> {

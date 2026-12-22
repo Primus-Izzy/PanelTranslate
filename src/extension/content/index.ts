@@ -2,6 +2,7 @@ import {
   ExtensionMessage,
   TranslateImageMessage,
   TranslationCompleteMessage,
+  SaveTranslatedImageMessage,
   ErrorMessage,
   ImageSource,
   UserSettings,
@@ -85,8 +86,8 @@ class ContentScript {
   private setupMessageHandlers(): void {
     if (!extensionContextAlive()) return;
 
-    chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
-      this.handleMessage(message, sender, sendResponse);
+    chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendResponse) => {
+      this.handleMessage(message, sendResponse);
       return true; // Will respond asynchronously
     });
   }
@@ -113,15 +114,6 @@ class ContentScript {
     // same chords ran in addition to that, so every shortcut toggled twice and
     // a boolean toggle landed back where it started.
 
-    // Page visibility change
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.pauseTranslations();
-      } else {
-        this.resumeTranslations();
-      }
-    });
-
     // Debug bridge: lets whoever holds the console-printed token (a human in
     // devtools, or automated debugging) drive translations via postMessage.
     // Page scripts cannot read the console, so pages cannot invoke this.
@@ -145,7 +137,6 @@ class ContentScript {
 
   private async handleMessage(
     message: ExtensionMessage,
-    sender: chrome.runtime.MessageSender,
     sendResponse: (response?: unknown) => void
   ): Promise<void> {
     try {
@@ -351,7 +342,7 @@ class ContentScript {
         translations: data.translations,
         pageUrl: window.location.href,
       },
-    });
+    } satisfies SaveTranslatedImageMessage);
 
     if (response?.success) {
       this.uiController.showMessage('Saved to Downloads/PanelTranslate', 'success');
@@ -631,13 +622,7 @@ class ContentScript {
           source: this.captureImageSource(imageElement, url),
           naturalWidth: imageElement.naturalWidth || imageElement.width,
           naturalHeight: imageElement.naturalHeight || imageElement.height,
-          targetLanguage: target,
-          options: {
-            sourceLanguage: 'auto',
-            targetLanguage: target,
-            contextAware: true,
-            preserveFormatting: true,
-          },
+          options: { sourceLanguage: 'auto', targetLanguage: target },
         },
       };
 
@@ -775,16 +760,6 @@ class ContentScript {
   }
 
   private lastRightClickedImage: HTMLImageElement | null = null;
-
-  private pauseTranslations(): void {
-    // Pause ongoing translations when page becomes hidden
-    console.log('Pausing translations - page hidden');
-  }
-
-  private resumeTranslations(): void {
-    // Resume translations when page becomes visible
-    console.log('Resuming translations - page visible');
-  }
 
   private async checkAutoTranslateStatus(): Promise<void> {
     // Check if auto-translate is enabled for current site

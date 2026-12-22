@@ -241,10 +241,4 @@ describe('OpenAIProvider', () => {
       process.env.NODE_ENV = previous;
     }
   });
-
-  it('exposes static metadata', async () => {
-    const provider = new OpenAIProvider('test-key');
-    expect(await provider.detectLanguage()).toBe('auto');
-    expect(provider.getSupportedLanguages()).toContain('ja');
-  });
 });

@@ -5,9 +5,6 @@ export interface ContextMenuItem {
   title: string;
   contexts: [MenuContext, ...MenuContext[]];
   onclick: (info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) => void;
-  parentId?: string;
-  enabled?: boolean;
-  visible?: boolean;
 }
 
 export class ContextMenuManager {
@@ -61,22 +58,12 @@ export class ContextMenuManager {
    * saw nothing and Chrome logged "Unchecked runtime.lastError" instead.
    */
   private createMenuItem(item: ContextMenuItem): void {
-    chrome.contextMenus.create(
-      {
-        id: item.id,
-        title: item.title,
-        contexts: item.contexts,
-        parentId: item.parentId,
-        enabled: item.enabled !== false,
-        visible: item.visible !== false,
-      },
-      () => {
-        const failure = chrome.runtime.lastError;
-        if (failure) {
-          console.error(`Failed to add context menu item ${item.id}:`, failure.message);
-        }
+    chrome.contextMenus.create({ id: item.id, title: item.title, contexts: item.contexts }, () => {
+      const failure = chrome.runtime.lastError;
+      if (failure) {
+        console.error(`Failed to add context menu item ${item.id}:`, failure.message);
       }
-    );
+    });
   }
 
   private handleMenuClick(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): void {

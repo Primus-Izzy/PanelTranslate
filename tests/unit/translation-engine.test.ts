@@ -18,12 +18,6 @@ function makeProvider(
         detectedLanguage: from,
       };
     },
-    async detectLanguage() {
-      return 'en';
-    },
-    getSupportedLanguages() {
-      return ['en', 'ja'];
-    },
     async isAvailable() {
       return behavior !== 'unavailable';
     },
@@ -31,11 +25,11 @@ function makeProvider(
 }
 
 describe('TranslationEngineImpl', () => {
-  it('throws a clear error when no providers are configured', async () => {
+  it('gives a clear error when no providers are configured', async () => {
     const engine = new TranslationEngineImpl();
-    await expect(engine.translate('hello', 'auto', 'en')).rejects.toThrow(
-      /No translation providers configured/
-    );
+    const [result] = await engine.translateBatch(['hello'], 'auto', 'en');
+    expect(result.failed).toBe(true);
+    expect(result.error).toMatch(/No translation providers configured/);
   });
 
   it('falls back to the next provider when the preferred one fails', async () => {
@@ -44,7 +38,7 @@ describe('TranslationEngineImpl', () => {
     engine.addProvider('deepl', makeProvider('deepl', 'ok'));
     engine.setProvider('google');
 
-    const result = await engine.translate('konnichiwa', 'ja', 'en');
+    const [result] = await engine.translateBatch(['konnichiwa'], 'ja', 'en');
     expect(result.translatedText).toBe('deepl:en:konnichiwa');
   });
 
@@ -54,7 +48,7 @@ describe('TranslationEngineImpl', () => {
     engine.addProvider('gemini', makeProvider('gemini', 'ok'));
     engine.setProvider('google');
 
-    const result = await engine.translate('text', 'auto', 'en');
+    const [result] = await engine.translateBatch(['text'], 'auto', 'en');
     expect(result.translatedText).toBe('gemini:en:text');
   });
 
@@ -64,8 +58,8 @@ describe('TranslationEngineImpl', () => {
     const spy = jest.spyOn(provider, 'translate');
     engine.addProvider('google', provider);
 
-    await engine.translate('cache me', 'ja', 'en');
-    await engine.translate('cache me', 'ja', 'en');
+    await engine.translateBatch(['cache me'], 'ja', 'en');
+    await engine.translateBatch(['cache me'], 'ja', 'en');
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -94,17 +88,6 @@ describe('TranslationEngineImpl', () => {
     expect(results[1].translatedText).toBe('boom'); // failed items fall back to original text
     expect(results[1].confidence).toBe(0);
     expect(results[2].translatedText).toBe('T(c)->en');
-  });
-
-  it('removing the active provider promotes the next one', async () => {
-    const engine = new TranslationEngineImpl();
-    engine.addProvider('google', makeProvider('google'));
-    engine.addProvider('deepl', makeProvider('deepl'));
-    engine.setProvider('google');
-    engine.removeProvider('google');
-
-    const result = await engine.translate('hi', 'auto', 'en');
-    expect(result.translatedText).toBe('deepl:en:hi');
   });
 });
 

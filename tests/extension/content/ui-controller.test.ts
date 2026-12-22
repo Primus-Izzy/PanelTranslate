@@ -25,7 +25,7 @@ describe('UIController', () => {
     jest.restoreAllMocks();
   });
 
-  describe('construction and destroy', () => {
+  describe('construction', () => {
     it('creates a fixed notification container and injects the stylesheet once', () => {
       expect(container()).not.toBeNull();
       expect(container().style.position).toBe('fixed');
@@ -33,17 +33,6 @@ describe('UIController', () => {
 
       new UIController();
       expect(document.querySelectorAll('#paneltranslate-ui-styles')).toHaveLength(1);
-    });
-
-    it('destroy removes containers, indicators and styles', () => {
-      ui.showTranslationIndicator(makeImg());
-      ui.showProgress('Working', 10);
-      ui.destroy();
-
-      expect(q('.paneltranslate-notifications')).toBeNull();
-      expect(q('.paneltranslate-indicator')).toBeNull();
-      expect(q('.paneltranslate-progress-container')).toBeNull();
-      expect(q('#paneltranslate-ui-styles')).toBeNull();
     });
   });
 
@@ -114,15 +103,6 @@ describe('UIController', () => {
       const scrollHandler = add.mock.calls.find((c) => c[0] === 'scroll')![1];
       ui.hideTranslationIndicator(img);
       expect(remove).toHaveBeenCalledWith('scroll', scrollHandler);
-    });
-
-    test('destroy() detaches the listeners of indicators still showing', () => {
-      const add = jest.spyOn(window, 'addEventListener');
-      const remove = jest.spyOn(window, 'removeEventListener');
-      ui.showTranslationIndicator(makeImg());
-      const resizeHandler = add.mock.calls.find((c) => c[0] === 'resize')![1];
-      ui.destroy();
-      expect(remove).toHaveBeenCalledWith('resize', resizeHandler);
     });
   });
 
@@ -350,46 +330,5 @@ describe('UIController', () => {
       ui.hideProgress();
       expect(q('.paneltranslate-progress-container')!.style.display).toBe('none');
     });
-  });
-
-  describe('language selector', () => {
-    it('lists the supported languages and passes the chosen code to the callback', () => {
-      const onSelect = jest.fn();
-      ui.showLanguageSelector(onSelect);
-
-      const select = q('.paneltranslate-language-select') as HTMLSelectElement;
-      const options = Array.from(select.options).map((o) => [o.value, o.textContent]);
-      expect(options).toEqual([
-        ['en', 'English'],
-        ['es', 'Spanish'],
-        ['fr', 'French'],
-        ['de', 'German'],
-        ['ja', 'Japanese'],
-        ['ko', 'Korean'],
-        ['zh', 'Chinese'],
-        ['ru', 'Russian'],
-      ]);
-
-      select.value = 'ja';
-      (q('.paneltranslate-selector-ok') as HTMLElement).click();
-
-      expect(onSelect).toHaveBeenCalledWith('ja');
-      expect(q('.paneltranslate-language-selector')).toBeNull();
-    });
-
-    it('Cancel removes the selector without a callback', () => {
-      const onSelect = jest.fn();
-      ui.showLanguageSelector(onSelect);
-      (q('.paneltranslate-selector-cancel') as HTMLElement).click();
-      expect(onSelect).not.toHaveBeenCalled();
-      expect(q('.paneltranslate-language-selector')).toBeNull();
-    });
-  });
-
-  it('shows nothing and does not throw if the notification container was removed', () => {
-    ui.destroy();
-    expect(() => ui.showMessage('x')).not.toThrow();
-    expect(() => ui.showError('x')).not.toThrow();
-    expect(q('.paneltranslate-message')).toBeNull();
   });
 });

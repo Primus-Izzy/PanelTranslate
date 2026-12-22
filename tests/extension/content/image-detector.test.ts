@@ -420,20 +420,6 @@ describe('ImageDetector', () => {
       await flush();
       expect(cb).not.toHaveBeenCalled();
     });
-
-    it('clearProcessedImages lets the same source be reported again', async () => {
-      const detector = createDetector();
-      const cb = jest.fn();
-      detector.onImageLoaded(cb);
-      detector.startMonitoring();
-      const img = makeImg();
-      mutationCallback([{ type: 'attributes', target: img }]);
-      await flush();
-      detector.clearProcessedImages();
-      mutationCallback([{ type: 'attributes', target: img }]);
-      await flush();
-      expect(cb).toHaveBeenCalledTimes(2);
-    });
   });
 
   describe('image loading', () => {
@@ -523,9 +509,5 @@ describe('ImageDetector', () => {
       await flush();
       expect(cb).not.toHaveBeenCalled();
     });
-  });
-
-  it('getProcessedImageCount reports -1 because a WeakMap has no size', () => {
-    expect(createDetector().getProcessedImageCount()).toBe(-1);
   });
 });

@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-Nothing changes for readers. This is a clean-up of the source.
+A clean-up of the source. What you see and how translating works stay the same.
 
 ### Fixed
 
+- **With Keep Error Details on, changing a setting could be kept as an error itself:** "Could not establish connection. Receiving end does not exist." The extension sent the new settings to its own pages as well, where nothing listens for them. They now go only to the open tabs, which do.
 - **`npm run lint`, and with it `npm run validate`, stopped with an error where bash runs npm's scripts.** Bash filled in the file patterns itself and gave ESLint one that matched nothing. The patterns in `lint`, `lint:fix`, `format` and `format:check` are now quoted.
 
 ### Removed
@@ -13,6 +14,10 @@ Nothing changes for readers. This is a clean-up of the source.
 - Parts of the first plan for the extension that were never put to use: the queue for auto-translate with its `CHECK_RATE_LIMIT` message, the sessions with `SESSION_START` and `SESSION_END`, the request queue, cost estimates and tips in `cost-optimizer.ts`, settings per site, and every function in `page-scanner.ts`, `error-reporter.ts` and `context-menu-manager.ts` that nothing called. `getRateLimit()` is gone from the translation providers. The cache of recent translations, the one part of `cost-optimizer.ts` in use, is now `src/core/translation/cache.ts`.
 - The settings `monthlyLimit`, `charactersPerDay`, `siteSpecificSettings` and `performance`. No page showed them and nothing read them. Settings and exported files from earlier versions that still hold them load as before.
 - `webpack.dev.js` and `webpack.prod.js`, which no script used and which could not run (they need a package that was never listed), the `@utils` alias, which pointed at a folder that does not exist, and `npm run build:analyze`, which made the same build as `npm run build`.
+- More code that nothing used, found while checking the list above: load times and memory use, which the activity log measured and never kept, language detection and the lists of supported languages in the translation providers, layout analysis in the text recognition, a language selector for the page, and the message fields, types and functions that nothing read.
+- 38 of the 80 rules in `content.css`, written for elements that no code creates, and `src/extension/onboarding/`, a stylesheet that no page loaded.
+- The numbers of text recognitions and requests that were stored beside the day's count of translated images. Nothing read them, and the count itself carries on from what 1.1.8 stored.
+- The `@` alias. `@core` and `@extension` stay.
 
 ## [1.1.8] - 2026-12-22
 
