@@ -1,7 +1,6 @@
 import {
   ExtensionMessage,
   RenderOptions,
-  SessionStats,
   TranslationProvider,
   UsageSummary,
   UserSettings,
@@ -24,13 +23,20 @@ function isTranslationProvider(value: string): value is TranslationProvider {
   return TRANSLATION_PROVIDERS.includes(value);
 }
 
+/** What the content script says about the page in the current tab. */
+interface PageCounts {
+  /** Images that Translate Page would translate. */
+  images: number;
+  translatedImages: number;
+  translatedTexts: number;
+}
+
 class PopupApp {
   private settings: UserSettings | null = null;
   private currentTab: chrome.tabs.Tab | null = null;
-  private sessionStats: SessionStats | null = null;
   private usageStats: UsageSummary | undefined;
-  /** Translatable images the content script sees; null = script unreachable. */
-  private pageImageCount: number | null = null;
+  /** null = the content script cannot be reached. */
+  private pageCounts: PageCounts | null = null;
   private performanceMonitor: PopupPerformanceMonitor | null = null;
 
   constructor() {
@@ -46,12 +52,7 @@ class PopupApp {
       this.currentTab = tab;
 
       // Load settings and stats
-      await Promise.all([
-        this.loadSettings(),
-        this.loadSessionStats(),
-        this.loadUsageStats(),
-        this.loadPageImageCount(),
-      ]);
+      await Promise.all([this.loadSettings(), this.loadUsageStats(), this.loadPageCounts()]);
 
       // The limit comes from settings, which load alongside the usage numbers.
       this.updateUsageDisplay(this.usageStats);
@@ -100,27 +101,14 @@ class PopupApp {
     }
   }
 
-  private async loadSessionStats(): Promise<void> {
-    try {
-      const response = await this.sendMessage<SessionStats | null>({
-        type: 'GET_SESSION_STATS',
-        payload: { tabId: this.currentTab?.id },
-      });
-      this.sessionStats = response;
-    } catch (error) {
-      console.error('Failed to load session stats:', error);
-    }
-  }
-
   /**
-   * Ask the page's content script how many translatable images it currently
-   * sees. Replaces a session counter that nothing ever populated, which made
-   * the popup claim "No images found" on every page. null means the script is
-   * unreachable: a browser-internal page, or a tab that was open before the
-   * extension loaded and needs one refresh.
+   * Ask the page's content script what it sees and what it has translated. It is
+   * the only one that knows. null means that the script is unreachable: a
+   * browser-internal page, or a tab that was open before the extension loaded
+   * and needs one refresh.
    */
-  private async loadPageImageCount(): Promise<void> {
-    this.pageImageCount = null;
+  private async loadPageCounts(): Promise<void> {
+    this.pageCounts = null;
     const url = this.currentTab?.url || '';
     if (!this.currentTab?.id || !/^https?:/i.test(url)) {
       return;
@@ -131,10 +119,14 @@ class PopupApp {
         type: 'GET_PAGE_INFO',
       });
       if (response?.success) {
-        this.pageImageCount = Number(response.primaryImages ?? response.processableImages ?? 0);
+        this.pageCounts = {
+          images: Number(response.primaryImages) || 0,
+          translatedImages: Number(response.translatedImages) || 0,
+          translatedTexts: Number(response.translatedTexts) || 0,
+        };
       }
     } catch {
-      this.pageImageCount = null;
+      this.pageCounts = null;
     }
   }
 
@@ -223,7 +215,7 @@ class PopupApp {
 
   private updateUI(): void {
     this.updateSettingsDisplay();
-    this.updateSessionDisplay();
+    this.updatePageCounts();
     this.updateCurrentPageInfo();
     this.updateQuickActions();
   }
@@ -258,29 +250,25 @@ class PopupApp {
     }
   }
 
-  private updateSessionDisplay(): void {
-    const sessionContainer = document.getElementById('sessionStats');
-    if (!sessionContainer) return;
+  private updatePageCounts(): void {
+    const container = document.getElementById('pageStats');
+    if (!container) return;
 
-    if (this.sessionStats) {
-      sessionContainer.innerHTML = `
+    if (this.pageCounts?.translatedImages) {
+      container.innerHTML = `
         <div class="stat-item">
-          <span class="stat-label">Images Processed:</span>
-          <span class="stat-value">${this.sessionStats.imagesProcessed || 0}</span>
+          <span class="stat-label">Images:</span>
+          <span class="stat-value">${this.pageCounts.translatedImages}</span>
         </div>
         <div class="stat-item">
-          <span class="stat-label">Translations:</span>
-          <span class="stat-value">${this.sessionStats.translationsCompleted || 0}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">Session Time:</span>
-          <span class="stat-value">${this.formatDuration(this.sessionStats.duration || 0)}</span>
+          <span class="stat-label">Texts:</span>
+          <span class="stat-value">${this.pageCounts.translatedTexts}</span>
         </div>
       `;
     } else {
-      sessionContainer.innerHTML = `
+      container.innerHTML = `
         <div class="stat-item">
-          <span class="stat-label">No active session</span>
+          <span class="stat-label">Nothing yet</span>
         </div>
       `;
     }
@@ -309,15 +297,15 @@ class PopupApp {
       return;
     }
 
-    if (this.pageImageCount === null) {
+    if (this.pageCounts === null) {
       translatePageBtn.disabled = true;
       translatePageBtn.textContent = 'Refresh the page to activate';
-    } else if (this.pageImageCount === 0) {
+    } else if (this.pageCounts.images === 0) {
       translatePageBtn.disabled = true;
       translatePageBtn.textContent = 'No images on this page';
     } else {
       translatePageBtn.disabled = false;
-      const count = this.pageImageCount;
+      const count = this.pageCounts.images;
       translatePageBtn.textContent = `Translate Page (${count} image${count === 1 ? '' : 's'})`;
     }
   }
@@ -393,7 +381,8 @@ class PopupApp {
 
     try {
       await this.updateSetting('defaultLanguage', language);
-      this.showSuccess(`Target language changed to ${this.getLanguageName(language)}`);
+      const label = select.selectedOptions[0]?.textContent || language;
+      this.showSuccess(`Target language changed to ${label}`);
     } catch (error) {
       console.error('Failed to change language:', error);
       this.showError('Failed to update language setting');
@@ -441,21 +430,24 @@ class PopupApp {
       translateBtn.disabled = true;
       translateBtn.textContent = 'Translating...';
 
+      // The page answers when it has been through all its images, and shows
+      // itself how that went.
       await chrome.tabs.sendMessage(this.currentTab.id, {
         type: 'TRANSLATE_ALL_IMAGES',
       });
-
-      this.showSuccess('Page translation started');
-
-      // Refresh stats after a delay
-      setTimeout(() => {
-        void this.loadSessionStats();
-        void this.loadPageImageCount().then(() => this.updateQuickActions());
-      }, 2000);
+      this.showSuccess('Page translation finished');
     } catch (error) {
       console.error('Failed to translate page:', error);
-      this.showError('Failed to start page translation');
+      this.showError('Failed to translate this page');
     }
+
+    await this.refreshCounts();
+  }
+
+  private async refreshCounts(): Promise<void> {
+    await Promise.all([this.loadPageCounts(), this.loadUsageStats()]);
+    this.updatePageCounts();
+    this.updateQuickActions();
   }
 
   private async handleClearCache(): Promise<void> {
@@ -488,9 +480,7 @@ class PopupApp {
     refreshBtn.disabled = true;
 
     try {
-      await Promise.all([this.loadSessionStats(), this.loadUsageStats()]);
-
-      this.updateSessionDisplay();
+      await this.refreshCounts();
       this.showSuccess('Stats refreshed');
     } catch (error) {
       console.error('Failed to refresh stats:', error);
@@ -536,34 +526,6 @@ class PopupApp {
 
   private isAutoTranslateEnabledForSite(hostname: string): boolean {
     return this.settings?.autoTranslateSites?.includes(hostname) || false;
-  }
-
-  private getLanguageName(code: string): string {
-    const languages: Record<string, string> = {
-      en: 'English',
-      es: 'Spanish',
-      fr: 'French',
-      de: 'German',
-      ja: 'Japanese',
-      ko: 'Korean',
-      zh: 'Chinese',
-      ru: 'Russian',
-      pt: 'Portuguese',
-      it: 'Italian',
-    };
-
-    return languages[code] || code;
-  }
-
-  private formatDuration(seconds: number): string {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-
-    if (minutes > 0) {
-      return `${minutes}m ${remainingSeconds}s`;
-    } else {
-      return `${remainingSeconds}s`;
-    }
   }
 
   private showSuccess(message: string): void {

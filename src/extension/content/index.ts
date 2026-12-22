@@ -190,12 +190,15 @@ class ContentScript {
           break;
 
         case 'GET_PAGE_INFO': {
-          // Live counts for the popup: what this page actually offers.
+          // Live counts for the popup: what this page offers, and what is translated.
           const primary = this.getPrimaryContentImages();
+          const translated = [...this.translatedImages.values()];
           sendResponse({
             success: true,
             processableImages: this.pageScanner.getAllImages().length,
             primaryImages: primary.length,
+            translatedImages: translated.length,
+            translatedTexts: translated.reduce((sum, { regions }) => sum + regions.length, 0),
           });
           return;
         }

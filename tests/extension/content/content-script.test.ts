@@ -841,13 +841,21 @@ describe('content script', () => {
       await run;
     });
 
-    it('GET_PAGE_INFO reports processable and primary image counts', async () => {
-      addImage({ width: 900, height: 1400 });
+    it('GET_PAGE_INFO counts what there is to translate and what has been translated', async () => {
+      const big = addImage({ width: 900, height: 1400 });
       addImage({ width: 120, height: 120 });
       expect(await deliver({ type: 'GET_PAGE_INFO' } as never)).toEqual({
         success: true,
         processableImages: 2,
         primaryImages: 1,
+        translatedImages: 0,
+        translatedTexts: 0,
+      });
+
+      await complete(await startTranslation(big), 4);
+      expect(await deliver({ type: 'GET_PAGE_INFO' } as never)).toMatchObject({
+        translatedImages: 1,
+        translatedTexts: 4,
       });
     });
   });
