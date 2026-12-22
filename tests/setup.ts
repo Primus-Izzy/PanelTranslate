@@ -62,21 +62,6 @@ const mockChrome = {
     }
   },
   
-  notifications: {
-    create: jest.fn(),
-    clear: jest.fn(),
-    update: jest.fn(),
-    onClicked: {
-      addListener: jest.fn()
-    },
-    onButtonClicked: {
-      addListener: jest.fn()
-    },
-    onClosed: {
-      addListener: jest.fn()
-    }
-  },
-  
   scripting: {
     executeScript: jest.fn(),
     insertCSS: jest.fn()

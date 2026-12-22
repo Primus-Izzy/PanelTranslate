@@ -1352,12 +1352,6 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason === 'install') {
-    chrome.notifications.create({
-      type: 'basic',
-      iconUrl: '/icons/icon-48.png',
-      title: 'Welcome to PanelTranslate!',
-      message: 'Right-click on any image to translate text automatically.',
-    });
     chrome.runtime.openOptionsPage();
   }
   await backgroundService.ensureInitialized();

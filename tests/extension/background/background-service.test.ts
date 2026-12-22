@@ -298,15 +298,12 @@ describe('background service', () => {
       expect(await send(loaded, { type: 'NOPE' })).toEqual({ error: 'Unknown message type: NOPE' });
     });
 
-    it('opens options and welcomes the user on first install only', async () => {
+    it('opens the options page on first install only', async () => {
       const loaded = await load();
       await loaded.onInstalled({ reason: 'update' });
-      expect(chromeAny.notifications.create).not.toHaveBeenCalled();
+      expect(chromeAny.runtime.openOptionsPage).not.toHaveBeenCalled();
 
       await loaded.onInstalled({ reason: 'install' });
-      expect(chromeAny.notifications.create).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Welcome to PanelTranslate!' })
-      );
       expect(chromeAny.runtime.openOptionsPage).toHaveBeenCalledTimes(1);
     });
 

@@ -25,6 +25,7 @@ These came out of taking the store screenshots, which led to checking what every
 - **Classic mode stopped translating after 1,000 texts in one sitting,** even with no limits set under Settings > Usage Limits. That hidden cap is gone.
 - **"Share Anonymous Usage Data" and "Enable Telemetry" promised to send data. Nothing is ever sent,** and switching them could have no effect. They are now called Keep Error Details (which includes failed translations) and Keep an Activity Log, say that everything stays on this device, take effect when you save, and delete what they kept when you switch them off. Both are still off by default.
 - **"Preserve Original Text" did nothing** and is gone. To see both versions, set Display Mode to Side by Side, or press Alt+Shift+O to switch between them.
+- **The extension no longer asks for permission to show notifications.** It only used it for a welcome message on install, when the settings page opens anyway.
 
 These came out of the new unit tests (each one is now a test that fails without its fix):
 
