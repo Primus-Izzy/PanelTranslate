@@ -47,7 +47,7 @@ Five providers are supported, and you only need one. If you save several keys, *
 - **The service worker assumes it just woke up.** Every message waits on `ensureInitialized()`, which rebuilds providers from storage, so a killed-and-restarted worker behaves like a fresh one.
 - **Request and response are joined by `imageId`**, stamped on the `<img>` as `data-paneltranslate-id` and echoed back by the background.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes all of it: the parts, the messages between them, what is stored where, and the code that nothing uses.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes all of it: the parts, the messages between them, and what is stored where.
 
 ## Development
 
