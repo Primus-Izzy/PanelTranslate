@@ -101,7 +101,8 @@ export class GoogleTranslateProvider implements TranslationProviderInterface {
     } catch (error) {
       console.error('Google Translate error:', error);
       throw new Error(
-        `Translation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+        `Translation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error }
       );
     }
   }
@@ -199,7 +200,8 @@ export class DeepLProvider implements TranslationProviderInterface {
     } catch (error) {
       console.error('DeepL error:', error);
       throw new Error(
-        `Translation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+        `Translation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error }
       );
     }
   }
@@ -330,7 +332,6 @@ export class TranslationEngineImpl implements TranslationEngine {
     const worker = async () => {
       // Drains a shared index; the break below is guaranteed once the index
       // passes the end of the array, so the constant condition is deliberate.
-      // eslint-disable-next-line no-constant-condition
       while (true) {
         const index = currentIndex++;
         if (index >= texts.length) {

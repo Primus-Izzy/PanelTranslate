@@ -203,7 +203,7 @@ export class TesseractOCREngine implements OCREngine {
     } catch (error) {
       console.error('OCR detection failed:', error);
       const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`Text detection failed: ${detail}`);
+      throw new Error(`Text detection failed: ${detail}`, { cause: error });
     }
   }
 

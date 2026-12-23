@@ -21,6 +21,12 @@ A clean-up of the source. What you see and how translating works stay the same.
 - The `@` alias. `@core` and `@extension` stay.
 - Nine npm packages that nothing used, and 88 more that only they needed: `css-minimizer-webpack-plugin`, `html-webpack-plugin`, `mini-css-extract-plugin`, `css-loader`, `style-loader` and four with Tesseract's language data, which the tests have their own copy of. The rules for stylesheets and pictures in `webpack.config.js` are gone too. No source file imports either: the build copies them. One of the nine had brought along `jest-util`, which `ts-jest` needs but does not install, so `jest-util` is now listed itself: without that, updating a package with npm 11 left it out and stopped the unit tests.
 
+### Changed
+
+- **ESLint 10 checks the code**, with version 8 of its TypeScript rules. ESLint 8 gets no more fixes. The settings moved from `package.json` to `eslint.config.js`, and `eslint-plugin-prettier` is gone, because its only rule was turned off.
+- An error that replaces another one now carries the original as its `cause`, which helps when debugging. This concerns the text recognition, Google Translate, DeepL and the settings. The messages are the same.
+- Working on the extension needs Node 22.18 or newer, the first version of Node 22 that every package accepts.
+
 ## [1.1.8] - 2026-12-22
 
 ### Fixed

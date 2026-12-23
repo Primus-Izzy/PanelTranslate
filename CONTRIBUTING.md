@@ -4,7 +4,7 @@ Bug reports, fixes, tests, better documentation and ideas are all welcome. This 
 
 ## Set it up
 
-You need Node.js 22 or newer with npm, Git, and Chrome 116 or newer.
+You need Node.js 22.18 or newer with npm, Git, and Chrome 116 or newer.
 
 1. Fork the repository on GitHub, then clone your fork:
 
@@ -58,7 +58,7 @@ You add API keys on the extension's own settings page. No `.env` file is needed;
 
 - **TypeScript** for everything in `src/`. A message from another part of the extension arrives as `unknown`: check it before you use it, with `src/core/message-payload.ts`.
 - **Prettier** decides the format: 2 spaces, single quotes, semicolons, lines of up to 100 characters. `npm run format` applies it.
-- **ESLint** uses the recommended rules for JavaScript and TypeScript. An unused variable is an error unless its name starts with `_`.
+- **ESLint** uses the recommended rules for JavaScript and TypeScript; `eslint.config.js` has the settings. An unused variable is an error unless its name starts with `_`.
 - **Names:** camelCase for variables and functions, PascalCase for classes and types.
 - **Comments** say why the code is the way it is, not what it does.
 - **Everything that runs is in the package.** Chrome does not allow an extension to load code from elsewhere.

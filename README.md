@@ -52,7 +52,7 @@ Five providers are supported, and you only need one. If you save several keys, *
 ## Development
 
 ```bash
-npm ci                 # install (Node 22+)
+npm ci                 # install (Node 22.18+)
 npm run build          # clean production build into dist/ (no keys, store-safe)
 npm run build:personal # same build with YOUR keys from .env seeded in (see below)
 npm test               # unit tests (Jest)

@@ -237,7 +237,7 @@ export class ImageDetector {
       const analysis = this.analyzeImageData(data);
 
       return analysis.likelyHasText;
-    } catch (error) {
+    } catch {
       // If analysis fails, err on the side of caution
       return true;
     }

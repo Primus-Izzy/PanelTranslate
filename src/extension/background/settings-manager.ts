@@ -75,7 +75,7 @@ export class SettingsManager {
       console.log('Settings updated:', partialSettings);
     } catch (error) {
       console.error('Failed to save settings:', error);
-      throw new Error('Failed to save settings');
+      throw new Error('Failed to save settings', { cause: error });
     }
   }
 
@@ -90,7 +90,7 @@ export class SettingsManager {
       console.log('Settings reset to defaults');
     } catch (error) {
       console.error('Failed to reset settings:', error);
-      throw new Error('Failed to reset settings');
+      throw new Error('Failed to reset settings', { cause: error });
     }
   }
 
@@ -105,7 +105,7 @@ export class SettingsManager {
       console.log('Settings imported successfully');
     } catch (error) {
       console.error('Failed to import settings:', error);
-      throw new Error('Invalid settings format');
+      throw new Error('Invalid settings format', { cause: error });
     }
   }
 

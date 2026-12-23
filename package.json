@@ -56,18 +56,17 @@
         "tesseract.js": "^4.1.4"
     },
     "devDependencies": {
+        "@eslint/js": "^10.0.1",
         "@playwright/test": "^1.66.1",
         "@types/chrome": "^0.3.10",
         "@types/jest": "^30.0.0",
         "@types/node": "^20.9.0",
-        "@typescript-eslint/eslint-plugin": "^6.11.0",
-        "@typescript-eslint/parser": "^6.11.0",
         "archiver": "^6.0.1",
         "copy-webpack-plugin": "^14.0.0",
         "cross-env": "^10.1.0",
-        "eslint": "^8.53.0",
-        "eslint-config-prettier": "^9.0.0",
-        "eslint-plugin-prettier": "^5.5.7",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "globals": "^17.15.1",
         "jest": "^30.5.2",
         "jest-environment-jsdom": "^30.5.2",
         "jest-util": "^30.5.1",
@@ -77,12 +76,13 @@
         "ts-jest": "^29.1.1",
         "ts-loader": "^9.6.2",
         "typescript": "^5.2.2",
+        "typescript-eslint": "^8.77.0",
         "web-ext": "^10.10.0",
         "webpack": "^5.114.1",
         "webpack-cli": "^7.3.3"
     },
     "engines": {
-        "node": ">=22",
+        "node": ">=22.18",
         "npm": ">=9.0.0"
     },
     "browserslist": [
@@ -117,43 +117,6 @@
         },
         "testPathIgnorePatterns": [
             "<rootDir>/tests/e2e/"
-        ]
-    },
-    "eslintConfig": {
-        "extends": [
-            "eslint:recommended",
-            "plugin:@typescript-eslint/recommended",
-            "prettier"
-        ],
-        "parser": "@typescript-eslint/parser",
-        "plugins": [
-            "@typescript-eslint",
-            "prettier"
-        ],
-        "rules": {
-            "prettier/prettier": "off",
-            "@typescript-eslint/no-unused-vars": [
-                "error",
-                {
-                    "argsIgnorePattern": "^_",
-                    "varsIgnorePattern": "^_"
-                }
-            ],
-            "no-console": "off"
-        },
-        "env": {
-            "browser": true,
-            "node": true,
-            "es6": true,
-            "webextensions": true
-        },
-        "root": true,
-        "ignorePatterns": [
-            "dist/",
-            "dist-live/",
-            "coverage/",
-            "node_modules/",
-            "*.js"
         ]
     },
     "prettier": {
