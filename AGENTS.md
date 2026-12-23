@@ -31,3 +31,4 @@
 ## Environment & Configuration
 - No configuration is needed to build and test. API keys are entered on the extension's settings page. Only `npm run build:personal` reads a `.env` file, with the key names listed in `README.md`; never commit one.
 - Use Node 22.18+ with npm 9+.
+- Take package versions that are at least three days old: `npm install --save-dev <package> --before=<date>`. Dependabot waits as long before it offers one, and its updates fail while `package-lock.json` holds a younger one.
