@@ -25,4 +25,6 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           files: paneltranslate-*.zip
+          # Keep a description that was written on GitHub, and add the notes below it.
+          append_body: true
           generate_release_notes: true

@@ -104,7 +104,7 @@ dist/
 ## Releasing
 
 1. Set the new version in `manifest.json` and `package.json`, and describe the changes in `CHANGELOG.md`.
-2. Push a tag with the same number, such as `v1.1.8`. GitHub then runs the checks, builds the extension, and publishes a release with `paneltranslate-v1.1.8.zip` attached (`.github/workflows/release.yml`).
+2. Push a tag with the same number, such as `v1.1.8`, or [publish a release](https://github.com/Primus-Izzy/PanelTranslate/releases/new) with that tag if you want to write its description first. GitHub then runs the checks, builds the extension, and attaches `paneltranslate-v1.1.8.zip` to the release (`.github/workflows/release.yml`).
 3. Upload that file to the [Chrome Developer Dashboard](https://chrome.google.com/webstore/devconsole). [STORE_LISTING.md](STORE_LISTING.md) has the texts and pictures.
 
 `.github/workflows/ci.yml` runs on every push: type check, lint, format check and unit tests, the build with `npm run verify`, the browser tests, and an audit of the packages that ship in the extension.

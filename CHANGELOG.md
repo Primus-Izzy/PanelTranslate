@@ -8,6 +8,7 @@ A clean-up of the source. What you see and how translating works stay the same.
 
 - **With Keep Error Details on, changing a setting could be kept as an error itself:** "Could not establish connection. Receiving end does not exist." The extension sent the new settings to its own pages as well, where nothing listens for them. They now go only to the open tabs, which do.
 - **`npm run lint`, and with it `npm run validate`, stopped with an error where bash runs npm's scripts.** Bash filled in the file patterns itself and gave ESLint one that matched nothing. The patterns in `lint`, `lint:fix`, `format` and `format:check` are now quoted.
+- **The release workflow replaced a description written on GitHub** with a link to the list of commits, as it did with the one for 1.1.8. It now keeps the description and puts the link below it.
 
 ### Removed
 
