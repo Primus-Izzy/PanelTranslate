@@ -4,7 +4,7 @@ Translate text inside manga, comics, and images right on the page. A Manifest V3
 
 ![The same comic page in Japanese and, translated by PanelTranslate, in English](store/1-before-and-after.png)
 
-**Status: v1.1.8.** It works, and it is not in the Chrome Web Store yet: install it from the [latest release](https://github.com/Primus-Izzy/PanelTranslate/releases/latest), or build it yourself. Every push is checked on GitHub by over 850 unit tests and by browser tests that load the built extension into a real Chromium and translate images with it. [TESTING_NOTES.md](TESTING_NOTES.md) says what they cover and how to run them.
+**Status: v1.1.8.** It works, and it is not in the Chrome Web Store yet: install it from the [latest release](https://github.com/Primus-Izzy/PanelTranslate/releases/latest), or build it yourself. Every push is checked on GitHub by over 700 unit tests and by browser tests that load the built extension into a real Chromium and translate images with it. [TESTING_NOTES.md](TESTING_NOTES.md) says what they cover and how to run them.
 
 ## Install
 

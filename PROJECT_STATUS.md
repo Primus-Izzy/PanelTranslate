@@ -1,10 +1,10 @@
 # Project Status
 
-Updated: 22 December 2026, for version 1.1.8.
+Updated: 29 December 2026, for version 1.1.8.
 
 ## Where this project actually stands
 
-The extension works end to end, and tests check that on every push: over 850 unit tests, and browser tests that load the built extension into Chromium, run real Tesseract OCR on a fixture image and look at what a reader sees on the page. The tests use stand-ins for the translation providers. Translating with a real key was last checked by hand in December 2026, with OpenAI, while recording the how-to video.
+The extension works end to end, and tests check that on every push: over 700 unit tests, and browser tests that load the built extension into Chromium, run real Tesseract OCR on a fixture image and look at what a reader sees on the page. The tests use stand-ins for the translation providers. Translating with a real key was last checked by hand in December 2026, with OpenAI, while recording the how-to video.
 
 It is not in the Chrome Web Store yet. 1.1.8 is the first version published as a GitHub release.
 

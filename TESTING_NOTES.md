@@ -1,11 +1,11 @@
 # Testing Notes
 
-Updated: 22 December 2026, for version 1.1.8.
+Updated: 29 December 2026, for version 1.1.8.
 
 ## The automated tests
 
 ```bash
-npm test                             # unit tests: 875 tests in 38 files
+npm test                             # unit tests: over 700
 npm run build && npm run test:e2e    # browser tests: 15 tests on the built extension
 ```
 
